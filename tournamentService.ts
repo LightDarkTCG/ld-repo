@@ -1442,5 +1442,96 @@ export async function syncAllRegisteredUsersIntoOpenLeagues(
   }
 }
 
+/**
+ * Desmarca / cancela uma partida agendada ou em andamento (não finalizada).
+ * Remove a partida de `tournaments/{tournamentId}.matches`, marca qualquer solicitação
+ * de duelo vinculada em `leagueDuelRequests` como `cancelled` e remove a sala em
+ * `duelRooms/{roomId}` para que ela suma imediatamente das telas Ao Vivo e da Liga.
+ */
+export async function cancelScheduledMatchInTournament(
+  tournamentId: string,
+  matchId: string,
+  liveRoomId?: string
+): Promise<{ matches: Match[]; requests: LeagueDuelRequest[] }> {
+  const tRef = doc(db, 'tournaments', tournamentId);
+  let removedMatchLiveRoomId: string | undefined;
+  let resultMatches: Match[] = [];
+  let resultRequests: LeagueDuelRequest[] = [];
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(tRef);
+    if (!snap.exists()) {
+      return;
+    }
+    const fresh = snap.data() as TournamentData;
+    const currentMatches: Match[] = Array.isArray(fresh.matches) ? fresh.matches : [];
+    const currentRequests: LeagueDuelRequest[] = Array.isArray(fresh.leagueDuelRequests)
+      ? fresh.leagueDuelRequests
+      : [];
+
+    const targetMatch = currentMatches.find((m) => m.id === matchId);
+    if (targetMatch && targetMatch.status === 'completed') {
+      throw new Error(
+        'Não é possível desmarcar uma partida já finalizada. Reabra a partida primeiro se precisar cancelar.'
+      );
+    }
+
+    removedMatchLiveRoomId = targetMatch?.liveRoomId;
+    resultMatches = currentMatches.filter((m) => m.id !== matchId);
+    resultRequests = currentRequests.map((req) =>
+      req.matchId === matchId
+        ? {
+            ...req,
+            status: 'cancelled' as const,
+            respondedAtMs: Date.now()
+          }
+        : req
+    );
+
+    const payload = JSON.parse(
+      JSON.stringify({
+        matches: resultMatches,
+        leagueDuelRequests: resultRequests,
+        updatedAt: new Date().toISOString()
+      })
+    );
+    tx.update(tRef, payload);
+  });
+
+  // Limpa qualquer sala de transmissão associada para sair de "Jogos Ao Vivo Agora"
+  await clearLiveDuelRoom(tournamentId, matchId, liveRoomId || removedMatchLiveRoomId);
+
+  return {
+    matches: resultMatches,
+    requests: resultRequests
+  };
+}
+
+/**
+ * Remove documentos residuais de `duelRooms` ligados a uma partida para que
+ * transmissões encerradas ou desmarcadas saiam imediatamente da aba Ao Vivo.
+ */
+export async function clearLiveDuelRoom(
+  tournamentId: string,
+  matchId: string,
+  liveRoomId?: string
+): Promise<void> {
+  const roomIdsToDelete = Array.from(
+    new Set(
+      [liveRoomId, `live_${tournamentId}_${matchId}`].filter(
+        (id): id is string => typeof id === 'string' && id.trim().length > 0
+      )
+    )
+  );
+
+  await Promise.all(
+    roomIdsToDelete.map((rid) =>
+      deleteDoc(doc(db, 'duelRooms', rid)).catch(() => {
+        // Ignora caso a sala nunca tenha sido aberta ou já tenha sido removida
+      })
+    )
+  );
+}
+
 
 

@@ -23,7 +23,7 @@ const RTC_CONFIG: RTCConfiguration = {
   iceCandidatePoolSize: 4
 };
 
-type StreamSlot = 'p1' | 'p2';
+export type StreamSlot = 'p1' | 'p2' | 'judge_audio';
 
 interface RtcPeerDoc {
   slot: StreamSlot;
@@ -82,7 +82,7 @@ export interface UseDuelStreamBroadcasterOptions {
   roomId: string;
   slot: StreamSlot | null;
   fieldStream: MediaStream | null;
-  fieldVideoRef: RefObject<HTMLVideoElement | null>;
+  fieldVideoRef?: RefObject<HTMLVideoElement | null>;
   onSessionChange?: (slot: StreamSlot, sessionId: string) => void;
 }
 
@@ -319,9 +319,9 @@ export function useDuelStreamBroadcaster({
     };
   }, [enabled, roomId, slot, fieldStream]);
 
-  // 2. Isolated Lightweight Fallback Frame Publisher (native aspect ratio, never bloats main duelRooms doc!)
+  // 2. Isolated Lightweight Fallback Frame Publisher (video slots p1/p2 only; audio-only slots skip frames)
   useEffect(() => {
-    if (!enabled || !roomId || !slot || !fieldStream) return;
+    if (!enabled || !roomId || !slot || slot === 'judge_audio' || !fieldStream || !fieldVideoRef) return;
 
     let cancelled = false;
     let inFlight = false;
@@ -563,9 +563,9 @@ export function useDuelStreamViewer({
     };
   }, [enabled, roomId, slot, broadcasterSessionId]);
 
-  // 2. Fallback Frame Listener (only active when WebRTC isn't streaming yet)
+  // 2. Fallback Frame Listener (only active for video slots when WebRTC isn't streaming yet)
   useEffect(() => {
-    if (!enabled || !roomId || connectionMode === 'webrtc') {
+    if (!enabled || !roomId || slot === 'judge_audio' || connectionMode === 'webrtc') {
       return;
     }
 
@@ -593,3 +593,159 @@ export function useDuelStreamViewer({
     connectionMode
   };
 }
+
+// ============================================================================
+// REAL-TIME ONLINE PRESENCE (PLAYERS, JUDGES & SPECTATORS WATCHING THE MATCH)
+// ============================================================================
+
+export type DuelPresenceRole = 'p1' | 'p2' | 'admin' | 'spectator';
+
+export interface DuelRoomViewer {
+  id: string;
+  uid?: string;
+  name: string;
+  photoURL?: string;
+  role: DuelPresenceRole;
+  joinedAt: number;
+  lastSeenAt: number;
+}
+
+export interface UseDuelRoomPresenceOptions {
+  enabled: boolean;
+  roomId: string;
+  uid?: string;
+  name: string;
+  photoURL?: string;
+  role: DuelPresenceRole;
+}
+
+const PRESENCE_HEARTBEAT_MS = 20_000;
+const PRESENCE_STALE_MS = 55_000;
+
+export function useDuelRoomPresence({
+  enabled,
+  roomId,
+  uid,
+  name,
+  photoURL,
+  role
+}: UseDuelRoomPresenceOptions) {
+  const [rawViewers, setRawViewers] = useState<DuelRoomViewer[]>([]);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  const guestSessionIdRef = useRef<string>(
+    `g_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+  );
+  const joinedAtRef = useRef<number>(Date.now());
+
+  const cleanUid = (uid || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  const presenceId = cleanUid ? `u_${cleanUid.slice(0, 90)}` : guestSessionIdRef.current;
+
+  // 1. Publish own presence + heartbeat + clean leave
+  useEffect(() => {
+    if (!enabled || !roomId) return;
+
+    const presenceRef = doc(db, 'duelRooms', roomId, 'presence', presenceId);
+    const safeName = (name || 'Visitante').trim().slice(0, 80) || 'Visitante';
+    const safePhoto = (photoURL || '').trim().slice(0, 500);
+
+    const writeHeartbeat = () => {
+      void setDoc(
+        presenceRef,
+        {
+          id: presenceId,
+          uid: cleanUid,
+          name: safeName,
+          photoURL: safePhoto,
+          role,
+          joinedAt: joinedAtRef.current,
+          lastSeenAt: Date.now()
+        },
+        { merge: true }
+      ).catch(() => {});
+    };
+
+    writeHeartbeat();
+    const interval = setInterval(writeHeartbeat, PRESENCE_HEARTBEAT_MS);
+
+    const handleLeave = () => {
+      void deleteDoc(presenceRef).catch(() => {});
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', handleLeave);
+      window.addEventListener('beforeunload', handleLeave);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', handleLeave);
+        window.removeEventListener('beforeunload', handleLeave);
+      }
+      handleLeave();
+    };
+  }, [enabled, roomId, presenceId, cleanUid, name, photoURL, role]);
+
+  // 2. Subscribe to everyone currently in the room
+  useEffect(() => {
+    if (!enabled || !roomId) {
+      setRawViewers([]);
+      return;
+    }
+
+    const presenceCol = collection(db, 'duelRooms', roomId, 'presence');
+    const unsub = onSnapshot(
+      presenceCol,
+      (snap) => {
+        const list: DuelRoomViewer[] = [];
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() as Partial<DuelRoomViewer> | undefined;
+          if (!data || typeof data.lastSeenAt !== 'number') return;
+          list.push({
+            id: data.id || docSnap.id,
+            uid: data.uid || '',
+            name: (data.name || 'Visitante').trim(),
+            photoURL: data.photoURL || '',
+            role: (data.role as DuelPresenceRole) || 'spectator',
+            joinedAt: typeof data.joinedAt === 'number' ? data.joinedAt : data.lastSeenAt,
+            lastSeenAt: data.lastSeenAt
+          });
+        });
+        setRawViewers(list);
+        setNowTick(Date.now());
+      },
+      () => {}
+    );
+
+    const freshnessTimer = setInterval(() => {
+      setNowTick(Date.now());
+    }, 15_000);
+
+    return () => {
+      unsub();
+      clearInterval(freshnessTimer);
+    };
+  }, [enabled, roomId]);
+
+  const rolePriority: Record<DuelPresenceRole, number> = {
+    admin: 0,
+    p1: 1,
+    p2: 2,
+    spectator: 3
+  };
+
+  const onlineViewers = rawViewers
+    .filter((v) => v.id === presenceId || nowTick - v.lastSeenAt <= PRESENCE_STALE_MS)
+    .sort((a, b) => {
+      const rp = rolePriority[a.role] - rolePriority[b.role];
+      if (rp !== 0) return rp;
+      return a.name.localeCompare(b.name, 'pt-BR');
+    });
+
+  return {
+    presenceId,
+    onlineViewers
+  };
+}
+

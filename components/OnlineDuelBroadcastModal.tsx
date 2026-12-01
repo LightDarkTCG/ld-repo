@@ -36,14 +36,27 @@ import {
   Dices,
   Skull,
   Trophy,
-  Play
+  Play,
+  Users,
+  Headphones
 } from 'lucide-react';
 import { doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../authService';
+import { useCards } from '../CardContext';
 import { CardData } from '../types';
 import { Match, Referee, setTournamentMatchLiveStatus } from '../tournamentService';
-import { useDuelStreamBroadcaster, useDuelStreamViewer } from '../hooks/useDuelLiveStream';
+import {
+  useDuelStreamBroadcaster,
+  useDuelStreamViewer,
+  useDuelRoomPresence,
+  DuelRoomViewer
+} from '../hooks/useDuelLiveStream';
+import { useLiveKitDuelRoom } from '../hooks/useLiveKitDuelRoom';
+import {
+  CameraBoardMarkersOverlay,
+  CameraBoardMarker
+} from './CameraBoardMarkersOverlay';
 
 export interface OnlineDuelBroadcastModalProps {
   isOpen: boolean;
@@ -153,6 +166,13 @@ interface LiveDuelRoomState {
   p2CamFit?: CameraFitMode;
   p2CamScaleX?: number;
   p2CamScaleY?: number;
+  // Judge / Admin Live Voice Microphone Broadcast Metadata
+  judgeAudioSessionId?: string;
+  judgeAudioBroadcasterName?: string;
+  judgeAudioMuted?: boolean;
+  // Interactive Minimalist Board Markers Overlaid on P1 & P2 Cameras
+  p1BoardMarkers?: CameraBoardMarker[];
+  p2BoardMarkers?: CameraBoardMarker[];
   // Legacy fallback fields (read-only compatibility)
   p1DeckFrame?: string;
   p2DeckFrame?: string;
@@ -314,6 +334,48 @@ const RemoteLiveVideo: React.FC<{
   );
 };
 
+/**
+ * Dedicated WebRTC remote audio element for Judge / Admin live voice broadcast across the site.
+ */
+const RemoteLiveAudio: React.FC<{
+  stream: MediaStream;
+  muted: boolean;
+  onAutoplayBlocked?: (blocked: boolean) => void;
+  audioElRef?: React.MutableRefObject<HTMLAudioElement | null>;
+}> = ({ stream, muted, onAutoplayBlocked, audioElRef }) => {
+  const localRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const el = localRef.current;
+    if (!el) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+    el.muted = muted;
+    el.volume = 1;
+    if (!muted) {
+      el.play()
+        .then(() => onAutoplayBlocked?.(false))
+        .catch(() => onAutoplayBlocked?.(true));
+    } else {
+      onAutoplayBlocked?.(false);
+    }
+  }, [stream, muted, onAutoplayBlocked]);
+
+  return (
+    <audio
+      ref={(el) => {
+        localRef.current = el;
+        if (audioElRef) audioElRef.current = el;
+      }}
+      autoPlay
+      playsInline
+      muted={muted}
+      className="hidden"
+    />
+  );
+};
+
 export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> = ({
   isOpen,
   onClose,
@@ -331,6 +393,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
   onSaveMatchScore
 }) => {
   const { user, isAdmin, isJudge, canManageTournaments } = useAuth();
+  const { archetypes } = useCards();
 
   const roomId = useMemo(
     () => match.liveRoomId || `live_${tournamentId}_${match.id}`,
@@ -464,6 +527,11 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     p2CamFit: 'contain',
     p2CamScaleX: 1,
     p2CamScaleY: 1,
+    judgeAudioSessionId: '',
+    judgeAudioBroadcasterName: '',
+    judgeAudioMuted: false,
+    p1BoardMarkers: [],
+    p2BoardMarkers: [],
     spotlightCard: null,
     spotlightHistory: [],
     actionLogs: [],
@@ -515,7 +583,24 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
   const [showSpotlightOverlay, setShowSpotlightOverlay] = useState(true);
   const [showSideDrawer, setShowSideDrawer] = useState(true);
 
+  // Online Viewers Popover + Judge Live Microphone State
+  const [showOnlineViewersPanel, setShowOnlineViewersPanel] = useState(false);
+  const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedJudgeMicId, setSelectedJudgeMicId] = useState<string>('');
+  const [judgeAudioStream, setJudgeAudioStream] = useState<MediaStream | null>(null);
+  const [isJudgeMicMuted, setIsJudgeMicMuted] = useState(false);
+  const [isJudgeSpeaking, setIsJudgeSpeaking] = useState(false);
+  const [judgeMicError, setJudgeMicError] = useState<string | null>(null);
+  const [judgeListenerMuted, setJudgeListenerMuted] = useState(false);
+  const [judgeAutoplayBlocked, setJudgeAutoplayBlocked] = useState(false);
+
+  const judgeAudioStreamRef = useRef<MediaStream | null>(null);
+  const judgeAudioElRef = useRef<HTMLAudioElement | null>(null);
+  const judgeAudioCtxRef = useRef<AudioContext | null>(null);
+  const judgeVoiceMeterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const isFieldCamActive = Boolean(fieldStream);
+  const isLocalJudgeMicActive = Boolean(judgeAudioStream);
 
   // Sync Firestore Room
   useEffect(() => {
@@ -577,15 +662,44 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     [roomId]
   );
 
-  // --- REAL-TIME WEBRTC STREAMING (SINGLE PLAYFIELD CAMERA / SCREEN) ---
+  // --- REAL-TIME ONLINE PRESENCE (PLAYERS, JUDGES & SPECTATORS) ---
+  const presenceDisplayName = useMemo(() => {
+    if (myRole === 'p1') return roomState.p1Name || currentUserName || user?.displayName || 'Jogador 1';
+    if (myRole === 'p2') return roomState.p2Name || currentUserName || user?.displayName || 'Jogador 2';
+    if (myRole === 'admin') return currentUserName || user?.displayName || roomState.refereeName || 'Juiz / Admin';
+    return (currentUserName || user?.displayName || '').trim() || 'Visitante';
+  }, [myRole, roomState.p1Name, roomState.p2Name, roomState.refereeName, currentUserName, user?.displayName]);
+
+  const { presenceId, onlineViewers } = useDuelRoomPresence({
+    enabled: isOpen && Boolean(roomId),
+    roomId,
+    uid: effectiveUid,
+    name: presenceDisplayName,
+    photoURL: user?.photoURL || '',
+    role: myRole
+  });
+
+  // --- REAL-TIME LIVEKIT CLOUD (SFU) WITH AUTOMATIC WEBRTC P2P FALLBACK ---
+  const liveKit = useLiveKitDuelRoom({
+    enabled: isOpen && Boolean(roomId),
+    roomId,
+    role: myRole,
+    participantName: presenceDisplayName,
+    broadcasterSlot: authorizedBroadcasterSlot,
+    fieldStream,
+    judgeAudioStream: isJudgeOrAdmin ? judgeAudioStream : null
+  });
+
+  const useP2PFallback = liveKit.status === 'unavailable' || liveKit.status === 'error';
+
   const handleBroadcasterSessionChange = useCallback(
-    (slot: 'p1' | 'p2', newSessionId: string) => {
+    (slot: 'p1' | 'p2' | 'judge_audio', newSessionId: string) => {
       if (slot === 'p1') {
         void patchRoom({
           p1StreamSessionId: newSessionId,
           p1StreamMode: newSessionId ? streamSourceMode || 'camera' : ''
         });
-      } else {
+      } else if (slot === 'p2') {
         void patchRoom({
           p2StreamSessionId: newSessionId,
           p2StreamMode: newSessionId ? streamSourceMode || 'camera' : ''
@@ -595,8 +709,19 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     [patchRoom, streamSourceMode]
   );
 
-  const { connectedViewersCount } = useDuelStreamBroadcaster({
-    enabled: isOpen && Boolean(authorizedBroadcasterSlot) && Boolean(fieldStream),
+  // Mantém os indicadores de transmissão sincronizados no Firestore quando LiveKit está ativo
+  useEffect(() => {
+    if (!liveKit.isActive || !authorizedBroadcasterSlot || !fieldStream) return;
+    const lkSession = `lk_${authorizedBroadcasterSlot}_${Date.now()}`;
+    handleBroadcasterSessionChange(authorizedBroadcasterSlot, lkSession);
+    return () => {
+      handleBroadcasterSessionChange(authorizedBroadcasterSlot, '');
+    };
+  }, [liveKit.isActive, authorizedBroadcasterSlot, fieldStream, handleBroadcasterSessionChange]);
+
+  const { connectedViewersCount: p2pConnectedViewersCount } = useDuelStreamBroadcaster({
+    enabled:
+      useP2PFallback && isOpen && Boolean(authorizedBroadcasterSlot) && Boolean(fieldStream),
     roomId,
     slot: authorizedBroadcasterSlot,
     fieldStream,
@@ -604,19 +729,261 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     onSessionChange: handleBroadcasterSessionChange
   });
 
-  const remoteP1 = useDuelStreamViewer({
-    enabled: isOpen && authorizedBroadcasterSlot !== 'p1',
+  const p2pRemoteP1 = useDuelStreamViewer({
+    enabled: useP2PFallback && isOpen && authorizedBroadcasterSlot !== 'p1',
     roomId,
     slot: 'p1',
     broadcasterSessionId: roomState.p1StreamSessionId
   });
 
-  const remoteP2 = useDuelStreamViewer({
-    enabled: isOpen && authorizedBroadcasterSlot !== 'p2',
+  const p2pRemoteP2 = useDuelStreamViewer({
+    enabled: useP2PFallback && isOpen && authorizedBroadcasterSlot !== 'p2',
     roomId,
     slot: 'p2',
     broadcasterSessionId: roomState.p2StreamSessionId
   });
+
+  // --- REAL-TIME JUDGE / ADMIN LIVE MICROPHONE ---
+  const isJudgeMicMutedRef = useRef(isJudgeMicMuted);
+  isJudgeMicMutedRef.current = isJudgeMicMuted;
+
+  const handleJudgeAudioSessionChange = useCallback(
+    (_slot: 'p1' | 'p2' | 'judge_audio', newSessionId: string) => {
+      if (!isJudgeOrAdmin) return;
+      void patchRoom({
+        judgeAudioSessionId: newSessionId,
+        judgeAudioBroadcasterName: newSessionId ? effectiveName : '',
+        judgeAudioMuted: newSessionId ? isJudgeMicMutedRef.current : false
+      });
+    },
+    [isJudgeOrAdmin, patchRoom, effectiveName]
+  );
+
+  useEffect(() => {
+    if (!liveKit.isActive || !isJudgeOrAdmin || !judgeAudioStream) return;
+    const lkJudgeSession = `lk_judge_${Date.now()}`;
+    handleJudgeAudioSessionChange('judge_audio', lkJudgeSession);
+    return () => {
+      handleJudgeAudioSessionChange('judge_audio', '');
+    };
+  }, [liveKit.isActive, isJudgeOrAdmin, judgeAudioStream, handleJudgeAudioSessionChange]);
+
+  const { connectedViewersCount: p2pJudgeListenersCount } = useDuelStreamBroadcaster({
+    enabled: useP2PFallback && isOpen && isJudgeOrAdmin && Boolean(judgeAudioStream),
+    roomId,
+    slot: 'judge_audio',
+    fieldStream: judgeAudioStream,
+    onSessionChange: handleJudgeAudioSessionChange
+  });
+
+  const p2pRemoteJudgeAudio = useDuelStreamViewer({
+    enabled:
+      useP2PFallback &&
+      isOpen &&
+      !isLocalJudgeMicActive &&
+      Boolean(roomState.judgeAudioSessionId),
+    roomId,
+    slot: 'judge_audio',
+    broadcasterSessionId: roomState.judgeAudioSessionId
+  });
+
+  const connectedViewersCount = liveKit.isActive
+    ? liveKit.remoteParticipantsCount
+    : p2pConnectedViewersCount;
+
+  const judgeListenersCount = liveKit.isActive
+    ? liveKit.remoteParticipantsCount
+    : p2pJudgeListenersCount;
+
+  const remoteP1 = useMemo(
+    () =>
+      liveKit.isActive
+        ? {
+            remoteStream: liveKit.p1RemoteStream,
+            fallbackFieldFrame: '',
+            connectionMode: liveKit.p1RemoteStream ? ('webrtc' as const) : ('connecting' as const)
+          }
+        : p2pRemoteP1,
+    [liveKit.isActive, liveKit.p1RemoteStream, p2pRemoteP1]
+  );
+
+  const remoteP2 = useMemo(
+    () =>
+      liveKit.isActive
+        ? {
+            remoteStream: liveKit.p2RemoteStream,
+            fallbackFieldFrame: '',
+            connectionMode: liveKit.p2RemoteStream ? ('webrtc' as const) : ('connecting' as const)
+          }
+        : p2pRemoteP2,
+    [liveKit.isActive, liveKit.p2RemoteStream, p2pRemoteP2]
+  );
+
+  const remoteJudgeAudio = useMemo(
+    () =>
+      liveKit.isActive
+        ? {
+            remoteStream: liveKit.judgeAudioRemoteStream,
+            fallbackFieldFrame: '',
+            connectionMode: liveKit.judgeAudioRemoteStream
+              ? ('webrtc' as const)
+              : ('offline' as const)
+          }
+        : p2pRemoteJudgeAudio,
+    [liveKit.isActive, liveKit.judgeAudioRemoteStream, p2pRemoteJudgeAudio]
+  );
+
+  const refreshAudioInputDevices = useCallback(async () => {
+    if (!isJudgeOrAdmin) return;
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const mics = devices.filter((d) => d.kind === 'audioinput');
+      setAudioInputDevices(mics);
+      if (mics.length > 0 && !selectedJudgeMicId) {
+        setSelectedJudgeMicId(mics[0].deviceId);
+      }
+    } catch {
+      // ignore audio enumeration errors
+    }
+  }, [isJudgeOrAdmin, selectedJudgeMicId]);
+
+  const stopJudgeVoiceMeter = useCallback(() => {
+    if (judgeVoiceMeterTimerRef.current) {
+      clearInterval(judgeVoiceMeterTimerRef.current);
+      judgeVoiceMeterTimerRef.current = null;
+    }
+    if (judgeAudioCtxRef.current) {
+      judgeAudioCtxRef.current.close().catch(() => {});
+      judgeAudioCtxRef.current = null;
+    }
+    setIsJudgeSpeaking(false);
+  }, []);
+
+  const stopJudgeMic = useCallback(() => {
+    stopJudgeVoiceMeter();
+    if (judgeAudioStreamRef.current) {
+      judgeAudioStreamRef.current.getTracks().forEach((t) => t.stop());
+      judgeAudioStreamRef.current = null;
+    }
+    setJudgeAudioStream(null);
+    setIsJudgeMicMuted(false);
+    setJudgeMicError(null);
+    if (isJudgeOrAdmin) {
+      void patchRoom({
+        judgeAudioSessionId: '',
+        judgeAudioBroadcasterName: '',
+        judgeAudioMuted: false
+      });
+    }
+  }, [isJudgeOrAdmin, patchRoom, stopJudgeVoiceMeter]);
+
+  const startJudgeMic = async (customDeviceId?: string) => {
+    if (!isJudgeOrAdmin) return;
+    setJudgeMicError(null);
+    try {
+      stopJudgeVoiceMeter();
+      if (judgeAudioStreamRef.current) {
+        judgeAudioStreamRef.current.getTracks().forEach((t) => t.stop());
+        judgeAudioStreamRef.current = null;
+      }
+
+      const targetId = customDeviceId ?? selectedJudgeMicId;
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          ...(targetId ? { deviceId: { ideal: targetId } } : {}),
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        },
+        video: false
+      });
+
+      judgeAudioStreamRef.current = stream;
+      setJudgeAudioStream(stream);
+      setIsJudgeMicMuted(false);
+
+      // Lightweight voice activity monitor (120ms interval, zero heavy animation overhead)
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          judgeAudioCtxRef.current = ctx;
+          const dataArray = new Uint8Array(analyser.frequencyBinCount);
+          judgeVoiceMeterTimerRef.current = setInterval(() => {
+            if (isJudgeMicMutedRef.current) {
+              setIsJudgeSpeaking(false);
+              return;
+            }
+            analyser.getByteTimeDomainData(dataArray);
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+              const v = (dataArray[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / dataArray.length);
+            setIsJudgeSpeaking(rms > 0.035);
+          }, 120);
+        }
+      } catch {
+        // voice indicator is optional
+      }
+
+      await refreshAudioInputDevices();
+    } catch (err: any) {
+      setJudgeMicError(
+        err?.message || 'Permissão de microfone negada. Libere o microfone no navegador para falar como Juiz.'
+      );
+    }
+  };
+
+  const toggleJudgeMicMute = () => {
+    if (!judgeAudioStreamRef.current) return;
+    const nextMuted = !isJudgeMicMuted;
+    judgeAudioStreamRef.current.getAudioTracks().forEach((t) => {
+      t.enabled = !nextMuted;
+    });
+    setIsJudgeMicMuted(nextMuted);
+    if (nextMuted) setIsJudgeSpeaking(false);
+    void patchRoom({ judgeAudioMuted: nextMuted });
+  };
+
+  const handleJudgeListenerAudioClick = () => {
+    if (judgeAutoplayBlocked) {
+      setJudgeListenerMuted(false);
+      setJudgeAutoplayBlocked(false);
+      if (judgeAudioElRef.current) {
+        judgeAudioElRef.current.muted = false;
+        judgeAudioElRef.current.volume = 1;
+        judgeAudioElRef.current.play().catch(() => setJudgeAutoplayBlocked(true));
+      }
+      return;
+    }
+    setJudgeListenerMuted((prev) => !prev);
+  };
+
+  useEffect(() => {
+    if (isOpen && isJudgeOrAdmin) {
+      void refreshAudioInputDevices();
+    }
+    return () => {
+      stopJudgeVoiceMeter();
+      if (judgeAudioStreamRef.current) {
+        judgeAudioStreamRef.current.getTracks().forEach((t) => t.stop());
+        judgeAudioStreamRef.current = null;
+      }
+    };
+  }, [isOpen, isJudgeOrAdmin, refreshAudioInputDevices, stopJudgeVoiceMeter]);
+
+  useEffect(() => {
+    if (!roomState.judgeAudioSessionId) {
+      setJudgeAutoplayBlocked(false);
+    }
+  }, [roomState.judgeAudioSessionId]);
 
   // Enumerate cameras ONLY for authorized players
   const refreshVideoDevices = useCallback(async () => {
@@ -1137,7 +1504,9 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
         p2CtReduction: 0,
         p2DeckDamage: 0,
         p2Runes: 0,
-        p2Insanity: 100
+        p2Insanity: 100,
+        p1BoardMarkers: [],
+        p2BoardMarkers: []
       }
     );
   };
@@ -1758,6 +2127,21 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
               </button>
             </div>
           )}
+
+          {/* INTERACTIVE MINIMALIST BOARD MARKERS OVERLAY (ATAQUE / VIDA / CT / ARQUÉTIPOS) */}
+          <CameraBoardMarkersOverlay
+            markers={(isP1 ? roomState.p1BoardMarkers : roomState.p2BoardMarkers) || []}
+            archetypes={archetypes}
+            canEdit={canEditCounters}
+            onChangeMarkers={(nextMarkers) => {
+              if (!canEditCounters) return;
+              if (isP1) {
+                void patchRoom({ p1BoardMarkers: nextMarkers });
+              } else {
+                void patchRoom({ p2BoardMarkers: nextMarkers });
+              }
+            }}
+          />
         </div>
 
         {/* SINGLE CAMERA DEVICE SELECTOR (ONLY shown to the authorized local player when multiple cameras exist) */}
@@ -2059,8 +2443,219 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
           </div>
         </div>
 
-        {/* RIGHT HEADER: ROLE SWITCHER ONLY FOR AUTHORIZED USERS, ZERO CLUTTER FOR PUBLIC */}
+        {/* RIGHT HEADER: ONLINE VIEWERS, JUDGE LIVE MIC / AUDIO, ROLE SWITCHER */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* Hidden WebRTC Remote Judge Voice Audio Element */}
+          {!isLocalJudgeMicActive && remoteJudgeAudio.remoteStream && (
+            <RemoteLiveAudio
+              stream={remoteJudgeAudio.remoteStream}
+              muted={judgeListenerMuted}
+              onAutoplayBlocked={setJudgeAutoplayBlocked}
+              audioElRef={judgeAudioElRef}
+            />
+          )}
+
+          {/* Online Viewers Button & Dropdown (Visible to Players, Spectators & Judges) */}
+          <div className="relative">
+            <button
+              onClick={() => setShowOnlineViewersPanel((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                showOnlineViewersPanel
+                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                  : 'bg-slate-900/90 hover:bg-slate-800 border-emerald-500/40 text-emerald-300'
+              }`}
+              title="Ver quem está online assistindo esta partida"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <Users size={13} />
+              <span className="font-mono font-black">{onlineViewers.length}</span>
+              <span className="hidden sm:inline">Online</span>
+            </button>
+
+            {showOnlineViewersPanel && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowOnlineViewersPanel(false)}
+                />
+                <div className="fixed sm:absolute right-3 sm:right-0 top-14 sm:top-full sm:mt-2 z-50 w-72 sm:w-80 bg-[#0d081c] border border-emerald-500/50 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                  <div className="px-3.5 py-2.5 bg-gradient-to-r from-emerald-950/70 to-slate-900 border-b border-emerald-500/30 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="text-xs font-cinzel font-black text-emerald-200 uppercase tracking-wider">
+                        Online na Partida ({onlineViewers.length})
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => setShowOnlineViewersPanel(false)}
+                      className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+
+                  <div className="max-h-72 overflow-y-auto divide-y divide-white/5 p-2 space-y-1">
+                    {onlineViewers.length === 0 ? (
+                      <div className="text-center py-4 text-xs text-slate-500">
+                        Conectando lista de presença...
+                      </div>
+                    ) : (
+                      onlineViewers.map((viewer: DuelRoomViewer) => {
+                        const isMe = viewer.id === presenceId;
+                        const roleBadge =
+                          viewer.role === 'admin'
+                            ? {
+                                label: 'Juiz',
+                                cls: 'bg-amber-500/20 border-amber-400/50 text-amber-300'
+                              }
+                            : viewer.role === 'p1'
+                              ? {
+                                  label: 'P1',
+                                  cls: 'bg-purple-500/25 border-purple-400/50 text-purple-200'
+                                }
+                              : viewer.role === 'p2'
+                                ? {
+                                    label: 'P2',
+                                    cls: 'bg-cyan-500/25 border-cyan-400/50 text-cyan-200'
+                                  }
+                                : {
+                                    label: 'Espectador',
+                                    cls: 'bg-slate-800 border-slate-600 text-slate-300'
+                                  };
+
+                        return (
+                          <div
+                            key={viewer.id}
+                            className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl hover:bg-white/5 transition"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              {viewer.photoURL ? (
+                                <img
+                                  src={viewer.photoURL}
+                                  alt=""
+                                  className="w-7 h-7 rounded-full object-cover border border-emerald-400/60 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-7 h-7 rounded-full bg-purple-950 border border-purple-500/50 flex items-center justify-center text-[11px] font-black text-amber-200 uppercase shrink-0">
+                                  {(viewer.name || 'V').charAt(0)}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-white truncate flex items-center gap-1">
+                                  <span className="truncate">{viewer.name}</span>
+                                  {isMe && (
+                                    <span className="text-[9px] font-mono text-emerald-400 shrink-0">
+                                      (Você)
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <span
+                              className={`px-2 py-0.5 rounded-md border text-[9px] font-mono font-black uppercase shrink-0 ${roleBadge.cls}`}
+                            >
+                              {roleBadge.label}
+                            </span>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Judge Live Voice Status / Audio Button (for Players, Spectators & non-broadcasting users) */}
+          {!isLocalJudgeMicActive && roomState.judgeAudioSessionId && (
+            <button
+              onClick={handleJudgeListenerAudioClick}
+              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition shadow ${
+                judgeAutoplayBlocked
+                  ? 'bg-amber-500 hover:bg-amber-400 border-amber-200 text-slate-950 font-black animate-pulse'
+                  : judgeListenerMuted
+                    ? 'bg-slate-900 hover:bg-slate-800 border-slate-600 text-slate-400'
+                    : roomState.judgeAudioMuted
+                      ? 'bg-slate-900/90 border-amber-500/40 text-amber-300'
+                      : 'bg-emerald-950/90 hover:bg-emerald-900 border-emerald-400/60 text-emerald-200'
+              }`}
+              title={
+                judgeAutoplayBlocked
+                  ? 'Clique para liberar o áudio do Juiz no seu navegador'
+                  : judgeListenerMuted
+                    ? 'Ativar som do Juiz'
+                    : 'Silenciar som do Juiz para você'
+              }
+            >
+              {judgeAutoplayBlocked ? (
+                <>
+                  <Volume2 size={13} />
+                  <span>Ouvir Juiz</span>
+                </>
+              ) : judgeListenerMuted ? (
+                <>
+                  <VolumeX size={13} />
+                  <span className="hidden sm:inline">Juiz Silenciado</span>
+                </>
+              ) : roomState.judgeAudioMuted ? (
+                <>
+                  <MicOff size={13} />
+                  <span className="hidden sm:inline">Juiz (Mudo)</span>
+                </>
+              ) : (
+                <>
+                  <Headphones size={13} className="text-emerald-400 animate-pulse" />
+                  <span>Juiz no Ar</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {/* Judge / Admin Direct Microphone Toggle in Header */}
+          {isJudgeOrAdmin && (
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => (isLocalJudgeMicActive ? stopJudgeMic() : void startJudgeMic())}
+                className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition shadow ${
+                  isLocalJudgeMicActive
+                    ? isJudgeMicMuted
+                      ? 'bg-amber-950/90 hover:bg-amber-900 border-amber-400/60 text-amber-200'
+                      : isJudgeSpeaking
+                        ? 'bg-emerald-500 hover:bg-emerald-400 border-emerald-200 text-slate-950 font-black shadow-[0_0_15px_rgba(16,185,129,0.75)]'
+                        : 'bg-emerald-700 hover:bg-emerald-600 border-emerald-400 text-white'
+                    : 'bg-slate-900 hover:bg-slate-800 border-amber-500/40 text-amber-200'
+                }`}
+                title={
+                  isLocalJudgeMicActive
+                    ? 'Desligar microfone do Juiz'
+                    : 'Ligar microfone do Juiz para ser ouvido por todos na sala'
+                }
+              >
+                {isLocalJudgeMicActive ? <Mic size={13} /> : <MicOff size={13} />}
+                <span>
+                  {isLocalJudgeMicActive
+                    ? `Mic Juiz (${judgeListenersCount})`
+                    : 'Mic Juiz'}
+                </span>
+              </button>
+
+              {isLocalJudgeMicActive && (
+                <button
+                  onClick={toggleJudgeMicMute}
+                  className={`p-1.5 rounded-xl border transition ${
+                    isJudgeMicMuted
+                      ? 'bg-red-950/90 border-red-500/60 text-red-300'
+                      : 'bg-slate-900 border-emerald-500/40 text-emerald-300 hover:text-white'
+                  }`}
+                  title={isJudgeMicMuted ? 'Desmutar microfone do Juiz' : 'Mutar microfone do Juiz'}
+                >
+                  {isJudgeMicMuted ? <MicOff size={13} /> : <Volume2 size={13} />}
+                </button>
+              )}
+            </div>
+          )}
+
           {canSwitchRoles && (
             <div className="flex items-center bg-black/70 p-1 rounded-xl border border-purple-500/30 text-[10px] font-bold">
               <button
@@ -2166,14 +2761,17 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
         </div>
       </div>
 
-      {cameraError && !isPublicSpectator && (
+      {(cameraError || judgeMicError) && !isPublicSpectator && (
         <div className="bg-amber-950/90 border-b border-amber-500/50 px-4 py-2 text-xs text-amber-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertTriangle size={14} className="text-amber-400 shrink-0" />
-            <span>{cameraError}</span>
+            <span>{judgeMicError || cameraError}</span>
           </div>
           <button
-            onClick={() => setCameraError(null)}
+            onClick={() => {
+              setCameraError(null);
+              setJudgeMicError(null);
+            }}
             className="text-amber-300 hover:text-white font-bold"
           >
             Fechar
@@ -2476,6 +3074,98 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
             {isActiveAdminView ? (
               /* PAINEL EXCLUSIVO DO ADMIN / JUIZ */
               <>
+                {/* Section -1: Microfone do Juiz (Voz ao Vivo pelo Site) */}
+                <div className="p-4 border-b border-purple-500/30 space-y-2.5 bg-emerald-950/15">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-cinzel font-black text-xs sm:text-sm text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <Mic size={15} className="text-emerald-400" />
+                      <span>Microfone do Juiz</span>
+                    </h3>
+                    {isLocalJudgeMicActive && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-mono font-bold text-emerald-300 flex items-center gap-1">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isJudgeMicMuted
+                              ? 'bg-red-400'
+                              : isJudgeSpeaking
+                                ? 'bg-emerald-300 animate-ping'
+                                : 'bg-emerald-400'
+                          }`}
+                        />
+                        {judgeListenersCount} ouvindo
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => (isLocalJudgeMicActive ? stopJudgeMic() : void startJudgeMic())}
+                      className={`py-2 px-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 border transition shadow ${
+                        isLocalJudgeMicActive
+                          ? 'bg-red-950/90 hover:bg-red-800 border-red-500/60 text-red-200'
+                          : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400 text-white'
+                      }`}
+                    >
+                      {isLocalJudgeMicActive ? <MicOff size={13} /> : <Mic size={13} />}
+                      <span>{isLocalJudgeMicActive ? 'Desligar Mic' : 'Ligar Microfone'}</span>
+                    </button>
+
+                    <button
+                      onClick={toggleJudgeMicMute}
+                      disabled={!isLocalJudgeMicActive}
+                      className={`py-2 px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 border transition disabled:opacity-40 ${
+                        isJudgeMicMuted
+                          ? 'bg-amber-600 hover:bg-amber-500 border-amber-300 text-slate-950 font-black'
+                          : 'bg-slate-900 hover:bg-slate-800 border-slate-600 text-slate-200'
+                      }`}
+                    >
+                      {isJudgeMicMuted ? <Volume2 size={13} /> : <MicOff size={13} />}
+                      <span>{isJudgeMicMuted ? 'Desmutar' : 'Mutar'}</span>
+                    </button>
+                  </div>
+
+                  {audioInputDevices.length > 1 && (
+                    <select
+                      value={selectedJudgeMicId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSelectedJudgeMicId(nextId);
+                        if (isLocalJudgeMicActive) {
+                          void startJudgeMic(nextId);
+                        }
+                      }}
+                      className="w-full bg-black/80 border border-emerald-500/35 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 outline-none focus:border-emerald-400"
+                    >
+                      {audioInputDevices.map((dev, idx) => (
+                        <option key={dev.deviceId || idx} value={dev.deviceId}>
+                          {dev.label || `Microfone ${idx + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {isLocalJudgeMicActive && (
+                    <div className="flex items-center justify-between text-[10px] font-mono px-2.5 py-1.5 rounded-lg bg-black/50 border border-white/10">
+                      <span className="text-slate-400">Status de Voz:</span>
+                      <span
+                        className={
+                          isJudgeMicMuted
+                            ? 'text-red-400 font-bold'
+                            : isJudgeSpeaking
+                              ? 'text-emerald-300 font-black'
+                              : 'text-emerald-400/80'
+                        }
+                      >
+                        {isJudgeMicMuted
+                          ? 'SILENCIADO'
+                          : isJudgeSpeaking
+                            ? 'FALANDO NO AR'
+                            : 'MICROFONE ABERTO'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
                 {/* Section 0: Admin Defeat Trigger & MD3 Starter Control */}
                 <div className="p-4 border-b border-purple-500/30 space-y-2.5 bg-red-950/15">
                   <h3 className="font-cinzel font-black text-xs sm:text-sm text-red-300 uppercase tracking-wider flex items-center gap-1.5">

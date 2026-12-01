@@ -1,8 +1,10 @@
 import express from 'express';
+import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer, loadEnv } from 'vite';
+import { AccessToken } from 'livekit-server-sdk';
 import {
   getWhatsAppBotStatus,
   startWhatsAppBot,
@@ -32,6 +34,73 @@ const getMpPublicKey = (): string => {
   ).trim();
 };
 
+const normalizeLiveKitUrl = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('https://')) {
+    return `wss://${trimmed.slice('https://'.length)}`;
+  }
+  if (trimmed.startsWith('http://')) {
+    return `ws://${trimmed.slice('http://'.length)}`;
+  }
+  if (trimmed.startsWith('wss://') || trimmed.startsWith('ws://')) {
+    return trimmed;
+  }
+  return '';
+};
+
+const getLiveKitConfig = () => {
+  const url = normalizeLiveKitUrl(process.env.LIVEKIT_URL || env.LIVEKIT_URL || '');
+  const apiKey = (process.env.LIVEKIT_API_KEY || env.LIVEKIT_API_KEY || '').trim();
+  const apiSecret = (process.env.LIVEKIT_API_SECRET || env.LIVEKIT_API_SECRET || '').trim();
+  return {
+    url,
+    apiKey,
+    apiSecret,
+    configured: Boolean(url && apiKey && apiSecret)
+  };
+};
+
+const getFirebaseWebApiKey = (): string => {
+  const fromEnv = (process.env.FIREBASE_WEB_API_KEY || env.FIREBASE_WEB_API_KEY || '').trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.apiKey === 'string' ? parsed.apiKey.trim() : '';
+  } catch {
+    return '';
+  }
+};
+
+const verifyFirebaseIdToken = async (
+  idToken: string
+): Promise<{ uid: string; email?: string; displayName?: string } | null> => {
+  const apiKey = getFirebaseWebApiKey();
+  if (!apiKey || !idToken || idToken.length > 8192) return null;
+  try {
+    const resp = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken })
+      }
+    );
+    if (!resp.ok) return null;
+    const data: any = await resp.json();
+    const user = Array.isArray(data?.users) ? data.users[0] : null;
+    if (!user || typeof user.localId !== 'string' || !user.localId) return null;
+    return {
+      uid: user.localId,
+      email: typeof user.email === 'string' ? user.email.toLowerCase() : undefined,
+      displayName: typeof user.displayName === 'string' ? user.displayName : undefined
+    };
+  } catch {
+    return null;
+  }
+};
+
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
@@ -46,6 +115,99 @@ async function startServer() {
       configured: hasToken,
       publicKey
     });
+  });
+
+  // LiveKit Cloud Secure Token Route (SFU Audio & Video Broadcast)
+  const LIVEKIT_ALLOWED_ROLES = new Set(['p1', 'p2', 'admin', 'spectator']);
+  const LIVEKIT_ROOM_ID_PATTERN = /^[a-zA-Z0-9_-]{3,120}$/;
+
+  app.get('/api/livekit/token', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    const cfg = getLiveKitConfig();
+    res.json({ configured: cfg.configured });
+  });
+
+  app.post('/api/livekit/token', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    const cfg = getLiveKitConfig();
+    if (!cfg.configured) {
+      res.json({ configured: false });
+      return;
+    }
+
+    try {
+      const body = req.body || {};
+      const roomId = typeof body.roomId === 'string' ? body.roomId.trim() : '';
+      const requestedRole =
+        typeof body.role === 'string' ? body.role.trim().toLowerCase() : 'spectator';
+
+      if (!LIVEKIT_ROOM_ID_PATTERN.test(roomId)) {
+        res.status(400).json({ error: 'Identificador da sala inválido.' });
+        return;
+      }
+
+      if (!LIVEKIT_ALLOWED_ROLES.has(requestedRole)) {
+        res.status(400).json({ error: 'Função de participante inválida.' });
+        return;
+      }
+
+      const authHeader = String(req.headers.authorization || '');
+      const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const verifiedUser = bearerToken ? await verifyFirebaseIdToken(bearerToken) : null;
+
+      const wantsPublish =
+        requestedRole === 'p1' || requestedRole === 'p2' || requestedRole === 'admin';
+      if (wantsPublish && !verifiedUser) {
+        res.status(401).json({
+          error: 'Autenticação necessária para transmitir vídeo ou áudio nesta sala.'
+        });
+        return;
+      }
+
+      const sessionSuffix = crypto.randomBytes(4).toString('hex');
+      const safeUid = (verifiedUser?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+      const identity = safeUid
+        ? `${requestedRole}_${safeUid}_${sessionSuffix}`
+        : `spectator_${crypto.randomBytes(8).toString('hex')}`;
+
+      const rawName = typeof body.participantName === 'string' ? body.participantName : '';
+      const participantName =
+        rawName.replace(/[\r\n\t<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 64) ||
+        verifiedUser?.displayName ||
+        (requestedRole === 'spectator' ? 'Visitante' : requestedRole.toUpperCase());
+
+      const canPublish = wantsPublish && Boolean(verifiedUser);
+
+      const tokenGenerator = new AccessToken(cfg.apiKey, cfg.apiSecret, {
+        identity,
+        name: participantName,
+        ttl: '2h',
+        metadata: JSON.stringify({ role: requestedRole })
+      });
+
+      tokenGenerator.addGrant({
+        room: roomId,
+        roomJoin: true,
+        canPublish,
+        canSubscribe: true,
+        canPublishData: false
+      });
+
+      const token = await tokenGenerator.toJwt();
+
+      res.json({
+        configured: true,
+        token,
+        url: cfg.url,
+        identity,
+        canPublish
+      });
+    } catch (err) {
+      console.error('Erro ao gerar token LiveKit:', err);
+      res.status(500).json({
+        error: 'Não foi possível gerar o token de conexão da transmissão.'
+      });
+    }
   });
 
   // Official Light Dark Spotify Artist Tracks Proxy

@@ -31,6 +31,9 @@ import {
   Match,
   LiveRoomSummary,
   Participant,
+  cancelScheduledMatchInTournament,
+  clearLiveDuelRoom,
+  setTournamentMatchLiveStatus,
   OFFICIAL_ADMIN_EMAIL
 } from '../tournamentService';
 import {
@@ -112,6 +115,46 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmCancelHubKey, setConfirmCancelHubKey] = useState<string | null>(null);
+  const [cancellingHubKey, setCancellingHubKey] = useState<string | null>(null);
+
+  const canUnscheduleHubItem = (item: LiveMatchItem): boolean => {
+    if (!user) return false;
+    const isCreator = Boolean(item.tournament.creatorId && item.tournament.creatorId === user.uid);
+    const isMatchPlayerInLeague =
+      item.tournament.format === 'liga_pontos' &&
+      Boolean(
+        (item.match.player1?.userId && item.match.player1.userId === user.uid) ||
+          (item.match.player2?.userId && item.match.player2.userId === user.uid)
+      );
+    return canManageTournaments || isCreator || isMatchPlayerInLeague;
+  };
+
+  const handleCancelHubMatch = async (item: LiveMatchItem) => {
+    if (cancellingHubKey) return;
+    setCancellingHubKey(item.key);
+    try {
+      if (item.tournament.format === 'single_elimination') {
+        await setTournamentMatchLiveStatus(item.tournament.id, item.match.id, false);
+        await clearLiveDuelRoom(
+          item.tournament.id,
+          item.match.id,
+          item.room?.roomId || item.match.liveRoomId
+        );
+      } else {
+        await cancelScheduledMatchInTournament(
+          item.tournament.id,
+          item.match.id,
+          item.room?.roomId || item.match.liveRoomId
+        );
+      }
+      setConfirmCancelHubKey(null);
+    } catch {
+      // Erros silenciosos; onSnapshot mantém o estado consistente
+    } finally {
+      setCancellingHubKey(null);
+    }
+  };
 
   // Judge Manager State (Admin only)
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredSiteUser[]>([]);
@@ -963,7 +1006,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                               )}
                             </div>
 
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                               <button
                                 type="button"
                                 onClick={() => onWatchLiveMatch(item.tournament, item.match, 'spectator')}
@@ -983,6 +1026,46 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                                   <Gavel size={13} />
                                   <span>Juiz</span>
                                 </button>
+                              )}
+
+                              {canUnscheduleHubItem(item) && (
+                                confirmCancelHubKey === item.key ? (
+                                  <div className="flex items-center gap-1 bg-red-950/90 border border-red-400/70 rounded-xl p-1">
+                                    <button
+                                      type="button"
+                                      disabled={cancellingHubKey === item.key}
+                                      onClick={() => handleCancelHubMatch(item)}
+                                      className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white font-black text-[11px] cursor-pointer"
+                                    >
+                                      {cancellingHubKey === item.key ? '...' : 'Confirmar?'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={cancellingHubKey === item.key}
+                                      onClick={() => setConfirmCancelHubKey(null)}
+                                      className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                                      title="Cancelar"
+                                    >
+                                      <X size={12} />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmCancelHubKey(item.key)}
+                                    className="px-2.5 py-2 rounded-xl bg-red-950/60 hover:bg-red-900/80 border border-red-500/40 text-red-300 hover:text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                                    title={
+                                      item.tournament.format === 'single_elimination'
+                                        ? 'Encerrar transmissão Ao Vivo desta partida'
+                                        : 'Desmarcar e remover esta partida agendada'
+                                    }
+                                  >
+                                    <Trash2 size={13} />
+                                    <span>
+                                      {item.tournament.format === 'single_elimination' ? 'Encerrar' : 'Desmarcar'}
+                                    </span>
+                                  </button>
+                                )
                               )}
                             </div>
                           </div>
@@ -1028,7 +1111,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                           >
                             Ver Tabela
                           </button>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap justify-end">
                             <button
                               type="button"
                               onClick={() => onWatchLiveMatch(item.tournament, item.match, 'spectator')}
@@ -1044,6 +1127,38 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                               >
                                 <Gavel size={12} /> Arbitrar
                               </button>
+                            )}
+                            {item.tournament.format !== 'single_elimination' && canUnscheduleHubItem(item) && (
+                              confirmCancelHubKey === item.key ? (
+                                <div className="flex items-center gap-1 bg-red-950/90 border border-red-400/70 rounded-lg px-1 py-0.5">
+                                  <button
+                                    type="button"
+                                    disabled={cancellingHubKey === item.key}
+                                    onClick={() => handleCancelHubMatch(item)}
+                                    className="px-1.5 py-0.5 rounded bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white font-black text-[10px] cursor-pointer"
+                                  >
+                                    {cancellingHubKey === item.key ? '...' : 'Confirmar?'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={cancellingHubKey === item.key}
+                                    onClick={() => setConfirmCancelHubKey(null)}
+                                    className="p-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                                    title="Cancelar"
+                                  >
+                                    <X size={11} />
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmCancelHubKey(item.key)}
+                                  className="px-2 py-1 rounded-lg bg-red-950/60 hover:bg-red-900/80 border border-red-500/35 text-red-300 hover:text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                  title="Desmarcar e remover esta partida agendada"
+                                >
+                                  <Trash2 size={11} /> Desmarcar
+                                </button>
+                              )
                             )}
                           </div>
                         </div>

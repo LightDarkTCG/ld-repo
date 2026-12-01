@@ -68,6 +68,7 @@ import {
   calculateDynamicLeagueDelta,
   autoEnrollRegisteredUserInOpenLeagues,
   syncAllRegisteredUsersIntoOpenLeagues,
+  cancelScheduledMatchInTournament,
   OFFICIAL_ADMIN_EMAIL 
 } from '../tournamentService';
 import { ChampionshipHistoryModal } from './ChampionshipHistoryModal';
@@ -1068,6 +1069,33 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     const updated = matches.map((m) => (m.id === matchId ? { ...m, scheduledAt } : m));
     setMatches(updated);
     persistTournament({ matches: updated });
+  };
+
+  const [confirmCancelMatchId, setConfirmCancelMatchId] = useState<string | null>(null);
+  const [cancellingMatchId, setCancellingMatchId] = useState<string | null>(null);
+
+  const handleCancelScheduledMatch = async (matchToCancel: Match) => {
+    if (cancellingMatchId) return;
+    setCancellingMatchId(matchToCancel.id);
+    try {
+      const res = await cancelScheduledMatchInTournament(
+        tournamentId,
+        matchToCancel.id,
+        matchToCancel.liveRoomId
+      );
+      setMatches(res.matches);
+      setLeagueDuelRequests(res.requests);
+      setConfirmCancelMatchId(null);
+      const p1Label = matchToCancel.player1?.name || 'Jogador 1';
+      const p2Label = matchToCancel.player2?.name || 'Jogador 2';
+      setLinkSuccessMessage(`Partida desmarcada e removida: ${p1Label} vs ${p2Label}.`);
+      setTimeout(() => setLinkSuccessMessage(null), 3500);
+    } catch (err: any) {
+      setLinkSuccessMessage(err?.message || 'Não foi possível desmarcar esta partida.');
+      setTimeout(() => setLinkSuccessMessage(null), 4000);
+    } finally {
+      setCancellingMatchId(null);
+    }
   };
 
   // Recalcula pontuação de todos os participantes e deltas das partidas (suporta Liga com Pontos de Liga Dinâmicos / Zebra, Bônus de Vitória, Penalidade por Inatividade Semanal e Copa por Pontos Corridos)
@@ -2692,8 +2720,58 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                     )}
                   </div>
 
-                  {/* Direita: Botão Assistir Ao Vivo (Convidados) & Estúdio de Duelo Online */}
+                  {/* Direita: Botão Assistir Ao Vivo (Convidados), Estúdio de Duelo Online & Desmarcar Partida */}
                   <div className="flex flex-wrap items-center gap-2 self-end lg:self-auto">
+                    {(() => {
+                      const isMyMatchParticipant = Boolean(
+                        myLinkedParticipant &&
+                          (p1.id === myLinkedParticipant.id || p2.id === myLinkedParticipant.id)
+                      );
+                      const canUnscheduleMatch =
+                        !isCompleted && (canConfigure || (isLeagueMode && isMyMatchParticipant));
+                      if (!canUnscheduleMatch) return null;
+
+                      const isConfirming = confirmCancelMatchId === m.id;
+                      const isBusy = cancellingMatchId === m.id;
+
+                      if (isConfirming) {
+                        return (
+                          <div className="flex items-center gap-1 bg-red-950/90 border border-red-400/70 rounded-xl p-1">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleCancelScheduledMatch(m)}
+                              className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white font-black text-xs transition cursor-pointer"
+                              title="Confirmar remoção definitiva desta partida agendada"
+                            >
+                              {isBusy ? 'Removendo...' : 'Confirmar?'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setConfirmCancelMatchId(null)}
+                              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
+                              title="Cancelar"
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmCancelMatchId(m.id)}
+                          className="px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 border bg-[#14111d] hover:bg-red-950/70 border-red-500/35 hover:border-red-400 text-red-300 hover:text-red-200 transition cursor-pointer"
+                          title="Desmarcar e remover esta partida agendada"
+                        >
+                          <Trash2 size={13} />
+                          <span>Desmarcar</span>
+                        </button>
+                      );
+                    })()}
+
                     {canConfigure && !isCompleted && (
                       <button
                         onClick={() => handleUpdateMatchLiveFlag(m.id, !isLiveNow)}

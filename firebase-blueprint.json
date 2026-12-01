@@ -242,24 +242,40 @@
       "schema": {
         "type": "object",
         "properties": {
-          "slot": { "type": "string", "description": "Broadcaster slot (p1 or p2)" },
+          "slot": { "type": "string", "description": "Broadcaster slot (p1, p2, or judge_audio)" },
           "sessionId": { "type": "string", "description": "Active broadcaster WebRTC session ID" },
           "viewerId": { "type": "string", "description": "Unique viewer identifier" },
           "status": { "type": "string", "description": "requesting, offered, or answered" }
         }
       },
-      "description": "WebRTC P2P signaling documents for low-latency live video broadcast."
+      "description": "WebRTC P2P signaling documents for low-latency live video and Judge microphone audio broadcast."
     },
     "duelRooms/{roomId}/liveFrames": {
       "schema": {
         "type": "object",
         "properties": {
-          "slot": { "type": "string", "description": "p1, p2, p1_face, or p2_face" },
-          "frame": { "type": "string", "description": "Compact WebP/JPEG fallback or Cam 2 PiP frame" },
+          "slot": { "type": "string", "description": "p1 or p2" },
+          "frame": { "type": "string", "description": "Compact WebP/JPEG fallback frame" },
           "updatedAt": { "type": "number", "description": "Frame timestamp in ms" }
         }
       },
-      "description": "Isolated lightweight frame documents for Cam 2 PiP and WebRTC fallback."
+      "description": "Isolated lightweight frame documents for WebRTC fallback."
+    },
+    "duelRooms/{roomId}/presence": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "Presence session or user ID" },
+          "uid": { "type": "string", "description": "Firebase Auth UID if logged in" },
+          "name": { "type": "string", "description": "Viewer display name" },
+          "photoURL": { "type": "string", "description": "Optional avatar URL" },
+          "role": { "type": "string", "description": "p1, p2, admin, or spectator" },
+          "joinedAt": { "type": "number", "description": "Join timestamp in ms" },
+          "lastSeenAt": { "type": "number", "description": "Last heartbeat timestamp in ms" }
+        },
+        "required": ["id", "name", "role", "lastSeenAt"]
+      },
+      "description": "Real-time online presence entries for players, judges, and spectators watching a match."
     },
     "tournaments": {
       "schema": { "$ref": "#/entities/Tournament" },
