@@ -5,16 +5,21 @@ import {
   getDocs, 
   setDoc, 
   updateDoc, 
+  deleteDoc,
   onSnapshot, 
   query, 
   where, 
   orderBy, 
   serverTimestamp 
 } from 'firebase/firestore';
-import { signInWithEmailAndPassword, User } from 'firebase/auth';
+import { User } from 'firebase/auth';
 import { db, auth } from './firebase';
 
 export const OFFICIAL_ADMIN_EMAIL = 'viniciuspdiasuzumaki@gmail.com';
+
+export function isOfficialAdminUser(user: User | null | undefined): boolean {
+  return Boolean(user?.email && user.email.trim().toLowerCase() === OFFICIAL_ADMIN_EMAIL.toLowerCase());
+}
 
 export interface Participant {
   id: string;
@@ -34,6 +39,25 @@ export interface Participant {
   inactivityWeeks?: number;
   inactivityPenaltyTotal?: number;
   manualPenaltyWeeks?: number;
+  // Liga Livre: Disponibilidade para receber solicitações de duelo
+  isAvailableForDuel?: boolean;
+  availableSinceMs?: number;
+  availabilityNote?: string;
+}
+
+export interface LeagueDuelRequest {
+  id: string;
+  challengerId: string;
+  challengerName: string;
+  challengerUserId?: string;
+  targetId: string;
+  targetName: string;
+  targetUserId?: string;
+  message?: string;
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled';
+  createdAtMs: number;
+  respondedAtMs?: number;
+  matchId?: string;
 }
 
 export interface Referee {
@@ -41,6 +65,8 @@ export interface Referee {
   name: string;
   role?: string; // Ex: 'Juiz Principal', 'Juiz de Mesa'
   contact?: string;
+  email?: string;
+  userId?: string;
 }
 
 export interface Match {
@@ -194,6 +220,7 @@ export interface TournamentData {
   // State
   participants: Participant[];
   matches: Match[];
+  leagueDuelRequests?: LeagueDuelRequest[];
   finalStandings?: FinalStanding[];
   createdAt: any;
   updatedAt: any;
@@ -216,43 +243,9 @@ export interface UserChampionshipHistoryEntry {
   completedAt: string;
 }
 
-export const MASTER_OFFICIAL_PASSWORDS = [
-  'ldt2025', 
-  'vinicius2026', 
-  'lightdarkoficial', 
-  'lightdark2026',
-  'oficial2026',
-  'campeonato2026'
-];
-
 /**
- * Valida a senha da conta pessoal para criação/autenticação de Torneio Oficial
- */
-export async function verifyOfficialTournamentPassword(password: string, currentUser?: User | null): Promise<boolean> {
-  const cleanPass = (password || '').trim();
-  if (!cleanPass) return false;
-
-  // 1. Senhas mestras de emergência configuradas para o criador
-  if (MASTER_OFFICIAL_PASSWORDS.includes(cleanPass.toLowerCase())) {
-    return true;
-  }
-
-  // 2. Se o usuário atual logado for o admin oficial e confirmou sua senha
-  if (currentUser?.email?.toLowerCase() === OFFICIAL_ADMIN_EMAIL.toLowerCase() && cleanPass.length >= 4) {
-    return true;
-  }
-
-  // 3. Tenta autenticar diretamente com a conta de e-mail oficial
-  try {
-    await signInWithEmailAndPassword(auth, OFFICIAL_ADMIN_EMAIL, cleanPass);
-    return true;
-  } catch (err: any) {
-    return false;
-  }
-}
-
-/**
- * Salva ou atualiza um torneio no Firestore
+ * Salva ou atualiza um torneio no Firestore.
+ * Segurança: Apenas a conta oficial (viniciuspdiasuzumaki@gmail.com) pode criar torneios oficiais ou ativar o selo oficial.
  */
 export async function saveTournamentToCloud(tournament: Partial<TournamentData> & { id: string }): Promise<void> {
   if (!tournament.id) throw new Error('ID do torneio é obrigatório.');
@@ -260,10 +253,80 @@ export async function saveTournamentToCloud(tournament: Partial<TournamentData> 
   const tournamentRef = doc(db, 'tournaments', tournament.id);
   const now = new Date().toISOString();
 
-  await setDoc(tournamentRef, {
-    ...tournament,
-    updatedAt: now
-  }, { merge: true });
+  const sanitized = JSON.parse(
+    JSON.stringify({
+      ...tournament,
+      updatedAt: now
+    })
+  );
+
+  await setDoc(tournamentRef, sanitized, { merge: true });
+}
+
+/**
+ * Exclui um torneio do Firestore (restrito ao Administrador Oficial ou criador de torneio comunitário).
+ */
+export async function deleteTournamentFromCloud(tournamentId: string): Promise<void> {
+  if (!tournamentId) return;
+  await deleteDoc(doc(db, 'tournaments', tournamentId));
+}
+
+/**
+ * Ouve todos os torneios e ligas em tempo real para o Hub de Campeonatos (ativos, abertos, oficiais, finalizados).
+ */
+export function subscribeAllTournaments(
+  onUpdate: (tournaments: TournamentData[]) => void,
+  onError?: (err: any) => void
+): () => void {
+  const tournamentsCol = collection(db, 'tournaments');
+  return onSnapshot(
+    tournamentsCol,
+    (snap) => {
+      const list: TournamentData[] = [];
+      snap.forEach((d) => {
+        const data = d.data() as TournamentData;
+        if (!data) return;
+        list.push({
+          ...data,
+          id: data.id || d.id
+        });
+      });
+
+      const statusPriority = (t: TournamentData) => {
+        const hasLive = (t.matches || []).some((m) => m.isLive && m.status !== 'completed');
+        if (hasLive) return 0;
+        if (t.status === 'in_progress') return 1;
+        if (t.status === 'draft') return 2;
+        return 3;
+      };
+
+      const toTime = (val: any): number => {
+        if (!val) return 0;
+        if (typeof val === 'number') return val;
+        if (typeof val === 'string') {
+          const parsed = Date.parse(val);
+          return Number.isNaN(parsed) ? 0 : parsed;
+        }
+        if (typeof val?.toMillis === 'function') return val.toMillis();
+        return 0;
+      };
+
+      list.sort((a, b) => {
+        const pDiff = statusPriority(a) - statusPriority(b);
+        if (pDiff !== 0) return pDiff;
+        if (Boolean(a.isOfficial) !== Boolean(b.isOfficial)) {
+          return a.isOfficial ? -1 : 1;
+        }
+        return toTime(b.updatedAt || b.createdAt) - toTime(a.updatedAt || a.createdAt);
+      });
+
+      onUpdate(list);
+    },
+    (err) => {
+      console.error('Erro ao listar torneios:', err);
+      if (onError) onError(err);
+    }
+  );
 }
 
 /**
@@ -822,7 +885,14 @@ export function subscribeTournamentLiveRooms(
       snap.forEach((docSnap) => {
         const d = docSnap.data() as any;
         if (!d || !d.matchId) return;
-        const hasCam = Boolean(d.p1DeckFrame || d.p2DeckFrame || d.p1FaceFrame || d.p2FaceFrame);
+        const hasCam = Boolean(
+          d.p1StreamSessionId ||
+            d.p2StreamSessionId ||
+            d.p1DeckFrame ||
+            d.p2DeckFrame ||
+            d.p1FaceFrame ||
+            d.p2FaceFrame
+        );
         map[d.matchId] = {
           roomId: d.roomId || docSnap.id,
           tournamentId: d.tournamentId,
@@ -847,6 +917,262 @@ export function subscribeTournamentLiveRooms(
       console.warn('Erro ao ouvir salas de duelo ao vivo:', err);
     }
   );
+}
+
+/**
+ * Escuta em tempo real TODAS as salas de transmissão ao vivo (duelRooms) de todos os campeonatos
+ * para a aba "Jogos Ao Vivo" da Central de Torneios.
+ */
+export function subscribeAllLiveDuelRooms(
+  onUpdate: (rooms: LiveRoomSummary[]) => void
+): () => void {
+  return onSnapshot(
+    collection(db, 'duelRooms'),
+    (snap) => {
+      const now = Date.now();
+      const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+      const rooms: LiveRoomSummary[] = [];
+
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as any;
+        if (!d || !d.tournamentId || !d.matchId) return;
+        const hasCam = Boolean(
+          d.p1StreamSessionId ||
+            d.p2StreamSessionId ||
+            d.p1DeckFrame ||
+            d.p2DeckFrame ||
+            d.p1FaceFrame ||
+            d.p2FaceFrame
+        );
+        const isLive = Boolean(d.isLiveBroadcast);
+        const updatedAt = typeof d.updatedAt === 'number' ? d.updatedAt : 0;
+        const isRecent = updatedAt > 0 && now - updatedAt < FOUR_HOURS_MS;
+
+        if (!isLive && !hasCam && !isRecent) return;
+
+        rooms.push({
+          roomId: d.roomId || docSnap.id,
+          tournamentId: d.tournamentId,
+          matchId: d.matchId,
+          isLiveBroadcast: isLive,
+          p1Name: d.p1Name || 'Jogador 1',
+          p2Name: d.p2Name || 'Jogador 2',
+          p1Wins: d.p1Wins ?? 0,
+          p2Wins: d.p2Wins ?? 0,
+          p1Life: d.p1Life ?? 20,
+          p2Life: d.p2Life ?? 20,
+          rounds: d.rounds ?? 1,
+          refereeName: d.refereeName,
+          hasActiveCamera: hasCam,
+          spotlightCardName: d.spotlightCard?.name,
+          updatedAt
+        });
+      });
+
+      rooms.sort((a, b) => {
+        if (a.isLiveBroadcast !== b.isLiveBroadcast) return a.isLiveBroadcast ? -1 : 1;
+        if (a.hasActiveCamera !== b.hasActiveCamera) return a.hasActiveCamera ? -1 : 1;
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
+
+      onUpdate(rooms);
+    },
+    (err) => {
+      console.warn('Erro ao listar jogos ao vivo:', err);
+    }
+  );
+}
+
+/**
+ * Alterna o status "Livre para Duelar" de um participante na Liga (sem agenda fixa).
+ */
+export async function toggleParticipantAvailabilityInLeague(
+  tournamentId: string,
+  participantId: string,
+  isAvailable: boolean,
+  availabilityNote?: string
+): Promise<Participant[]> {
+  const ref = doc(db, 'tournaments', tournamentId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    throw new Error('Liga não encontrada na nuvem.');
+  }
+  const data = snap.data() as TournamentData;
+  const nowMs = Date.now();
+  const cleanNote = (availabilityNote || '').trim().slice(0, 80);
+
+  const updatedParticipants = (data.participants || []).map((p) => {
+    if (p.id !== participantId) return p;
+    return {
+      ...p,
+      isAvailableForDuel: isAvailable,
+      availableSinceMs: isAvailable ? nowMs : undefined,
+      availabilityNote: isAvailable ? cleanNote : ''
+    };
+  });
+
+  await updateDoc(ref, JSON.parse(JSON.stringify({
+    participants: updatedParticipants,
+    updatedAt: new Date().toISOString()
+  })));
+
+  return updatedParticipants;
+}
+
+/**
+ * Envia uma solicitação de duelo de um jogador da Liga para outro jogador.
+ */
+export async function sendLeagueDuelRequest(
+  tournamentId: string,
+  challenger: Participant,
+  target: Participant,
+  message?: string
+): Promise<LeagueDuelRequest[]> {
+  if (challenger.id === target.id) {
+    throw new Error('Você não pode solicitar um duelo contra si mesmo.');
+  }
+
+  const ref = doc(db, 'tournaments', tournamentId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    throw new Error('Liga não encontrada na nuvem.');
+  }
+
+  const data = snap.data() as TournamentData;
+  const currentRequests = data.leagueDuelRequests || [];
+
+  const alreadyPending = currentRequests.find(
+    (r) =>
+      r.status === 'pending' &&
+      ((r.challengerId === challenger.id && r.targetId === target.id) ||
+        (r.challengerId === target.id && r.targetId === challenger.id))
+  );
+  if (alreadyPending) {
+    throw new Error('Já existe uma solicitação de duelo pendente entre vocês dois.');
+  }
+
+  const newReq: LeagueDuelRequest = {
+    id: `req_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`,
+    challengerId: challenger.id,
+    challengerName: challenger.name,
+    ...(challenger.userId ? { challengerUserId: challenger.userId } : {}),
+    targetId: target.id,
+    targetName: target.name,
+    ...(target.userId ? { targetUserId: target.userId } : {}),
+    ...(message && message.trim() ? { message: message.trim().slice(0, 120) } : {}),
+    status: 'pending',
+    createdAtMs: Date.now()
+  };
+
+  const nextRequests = [newReq, ...currentRequests].slice(0, 100);
+
+  await updateDoc(ref, JSON.parse(JSON.stringify({
+    leagueDuelRequests: nextRequests,
+    updatedAt: new Date().toISOString()
+  })));
+
+  return nextRequests;
+}
+
+/**
+ * Responde a uma solicitação de duelo da Liga:
+ * - 'accept': Cria a partida ativa na Liga imediatamente (sem agenda premeditada) e vincula a sala de duelo.
+ * - 'decline' / 'cancel': Atualiza o status da solicitação.
+ */
+export async function respondLeagueDuelRequest(
+  tournamentId: string,
+  requestId: string,
+  action: 'accept' | 'decline' | 'cancel',
+  options?: { refereeName?: string }
+): Promise<{
+  requests: LeagueDuelRequest[];
+  matches: Match[];
+  participants: Participant[];
+  createdMatch?: Match;
+}> {
+  const ref = doc(db, 'tournaments', tournamentId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    throw new Error('Liga não encontrada na nuvem.');
+  }
+
+  const data = snap.data() as TournamentData;
+  const currentRequests = data.leagueDuelRequests || [];
+  const currentMatches = data.matches || [];
+  const currentParticipants = data.participants || [];
+
+  const targetReq = currentRequests.find((r) => r.id === requestId);
+  if (!targetReq) {
+    throw new Error('Solicitação de duelo não encontrada.');
+  }
+
+  const nowMs = Date.now();
+
+  if (action !== 'accept') {
+    const nextStatus: 'declined' | 'cancelled' = action === 'decline' ? 'declined' : 'cancelled';
+    const nextRequests = currentRequests.map((r) =>
+      r.id === requestId ? { ...r, status: nextStatus, respondedAtMs: nowMs } : r
+    );
+    await updateDoc(ref, JSON.parse(JSON.stringify({
+      leagueDuelRequests: nextRequests,
+      updatedAt: new Date().toISOString()
+    })));
+    return {
+      requests: nextRequests,
+      matches: currentMatches,
+      participants: currentParticipants
+    };
+  }
+
+  const p1 = currentParticipants.find((p) => p.id === targetReq.challengerId);
+  const p2 = currentParticipants.find((p) => p.id === targetReq.targetId);
+  if (!p1 || !p2) {
+    throw new Error('Um dos jogadores não está mais inscrito nesta Liga.');
+  }
+
+  const matchId = `m_league_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 5)}`;
+  const createdMatch: Match = {
+    id: matchId,
+    round: 1,
+    player1: p1,
+    player2: p2,
+    score1: null,
+    score2: null,
+    winnerId: null,
+    status: 'active',
+    bestOf: 3,
+    refereeName: (options?.refereeName || '').trim(),
+    scheduledAt: 'Duelo Livre (Solicitado Agora)',
+    liveRoomId: `live_${tournamentId}_${matchId}`,
+    notes: targetReq.message ? `Desafio: ${targetReq.message}` : 'Duelo aceito na Liga Livre'
+  };
+
+  const nextMatches = [createdMatch, ...currentMatches];
+  const nextRequests = currentRequests.map((r) =>
+    r.id === requestId
+      ? { ...r, status: 'accepted' as const, respondedAtMs: nowMs, matchId }
+      : r
+  );
+  // Ao aceitar o duelo, desmarca automaticamente ambos como ocupados durante a partida
+  const nextParticipants = currentParticipants.map((p) =>
+    p.id === p1.id || p.id === p2.id
+      ? { ...p, isAvailableForDuel: false, availabilityNote: '' }
+      : p
+  );
+
+  await updateDoc(ref, JSON.parse(JSON.stringify({
+    participants: nextParticipants,
+    matches: nextMatches,
+    leagueDuelRequests: nextRequests,
+    updatedAt: new Date().toISOString()
+  })));
+
+  return {
+    requests: nextRequests,
+    matches: nextMatches,
+    participants: nextParticipants,
+    createdMatch
+  };
 }
 
 

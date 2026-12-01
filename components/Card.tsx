@@ -61,7 +61,7 @@ export const Card: React.FC<CardProps> = React.memo(({ name, type, archetype, ct
   if (imageUrl) {
     return (
       <div 
-        className={`group relative w-full max-w-[18rem] aspect-[704/987] rounded-xl overflow-hidden shadow-2xl border border-white/10 transition-all duration-500 hover:scale-105 cursor-pointer perspective-1000 transform-gpu ${styles.glow}`}
+        className={`group relative w-full max-w-[18rem] aspect-[704/987] rounded-xl overflow-hidden shadow-xl border border-white/10 transition-transform duration-200 hover:scale-105 cursor-pointer transform-gpu ${styles.glow}`}
         style={{ WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
       >
         <LazyCardImage 
@@ -72,18 +72,18 @@ export const Card: React.FC<CardProps> = React.memo(({ name, type, archetype, ct
           className="w-full h-full object-cover block select-none pointer-events-none"
         />
         {tier && (
-          <div className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-amber-500/60 text-[10px] font-black text-amber-300 shadow-lg tracking-wider">
+          <div className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full bg-slate-950/95 border border-amber-500/60 text-[10px] font-black text-amber-300 shadow tracking-wider">
             TIER {tier}
           </div>
         )}
-        <div className="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition duration-300 pointer-events-none"></div>
+        <div className="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition-colors duration-200 pointer-events-none"></div>
       </div>
     );
   }
 
   // MODO GERADOR (Placeholder visual se não houver imagem)
   return (
-    <div className={`group relative w-full max-w-[18rem] h-auto aspect-[704/987] transition-all duration-500 hover:scale-105 cursor-pointer perspective-1000 ${styles.glow}`}>
+    <div className={`group relative w-full max-w-[18rem] h-auto aspect-[704/987] transition-transform duration-200 hover:scale-105 cursor-pointer ${styles.glow}`}>
       <div className={`relative h-full w-full bg-slate-900 border-2 ${styles.border} rounded-xl p-3 flex flex-col shadow-2xl overflow-hidden`}>
         <div className="w-full flex justify-between items-start mb-2">
           <div className="flex flex-col max-w-[80%]">

@@ -163,6 +163,38 @@
         "updatedAt": { "type": "number", "description": "Timestamp in ms" }
       },
       "required": ["roomCode", "duelMode", "rounds", "turns", "activePlayer"]
+    },
+    "Tournament": {
+      "title": "Tournament or League",
+      "description": "Official or community championship with participants, matches, standings, and live broadcast flags.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique tournament identifier" },
+        "name": { "type": "string", "description": "Tournament or league title" },
+        "format": { "type": "string", "description": "liga_pontos, copa_pontos_corridos, single_elimination, round_robin, swiss, or leaderboard" },
+        "isOfficial": { "type": "boolean", "description": "Official status restricted exclusively to Admin account" },
+        "creatorId": { "type": "string", "description": "Firebase UID of the tournament creator" },
+        "creatorName": { "type": "string", "description": "Creator display name" },
+        "status": { "type": "string", "description": "draft, in_progress, or completed" },
+        "participants": { "type": "array", "description": "Enrolled participants, standings stats, and open-league duel availability" },
+        "matches": { "type": "array", "description": "Scheduled, live, and completed matches" },
+        "leagueDuelRequests": { "type": "array", "description": "Player-initiated open-league duel requests (pending, accepted, declined, cancelled)" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of last update" }
+      },
+      "required": ["id", "name", "format", "isOfficial", "creatorId", "status"]
+    },
+    "OfficialJudge": {
+      "title": "Official Judge",
+      "description": "Authorized tournament judge with permissions to view and manage all championships.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the judge" },
+        "email": { "type": "string", "description": "Judge account email" },
+        "displayName": { "type": "string", "description": "Judge display name" },
+        "roleTitle": { "type": "string", "description": "Judge role label" },
+        "createdAt": { "type": "string", "description": "ISO timestamp when judge was added" }
+      },
+      "required": ["email", "displayName"]
     }
   },
   "firestore": {
@@ -204,7 +236,38 @@
     },
     "duelRooms": {
       "schema": { "$ref": "#/entities/DuelRoom" },
-      "description": "Real-time online duel rooms for the Duel Assistant."
+      "description": "Real-time online duel rooms for the Duel Assistant and live broadcasts."
+    },
+    "duelRooms/{roomId}/rtcPeers": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "slot": { "type": "string", "description": "Broadcaster slot (p1 or p2)" },
+          "sessionId": { "type": "string", "description": "Active broadcaster WebRTC session ID" },
+          "viewerId": { "type": "string", "description": "Unique viewer identifier" },
+          "status": { "type": "string", "description": "requesting, offered, or answered" }
+        }
+      },
+      "description": "WebRTC P2P signaling documents for low-latency live video broadcast."
+    },
+    "duelRooms/{roomId}/liveFrames": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "slot": { "type": "string", "description": "p1, p2, p1_face, or p2_face" },
+          "frame": { "type": "string", "description": "Compact WebP/JPEG fallback or Cam 2 PiP frame" },
+          "updatedAt": { "type": "number", "description": "Frame timestamp in ms" }
+        }
+      },
+      "description": "Isolated lightweight frame documents for Cam 2 PiP and WebRTC fallback."
+    },
+    "tournaments": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "Official and community tournaments and leagues."
+    },
+    "judges": {
+      "schema": { "$ref": "#/entities/OfficialJudge" },
+      "description": "Authorized official tournament judges indexed by UID."
     }
   }
 }

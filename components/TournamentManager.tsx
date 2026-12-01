@@ -41,23 +41,26 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { useAuth } from '../authService';
-import { CardData } from '../cardService';
+import { CardData } from '../types';
 import { 
   TournamentData, 
   TournamentPrizes,
   Participant, 
+  LeagueDuelRequest,
   Match, 
   Referee,
   FinalStanding,
   LiveRoomSummary,
   saveTournamentToCloud, 
+  deleteTournamentFromCloud,
   subscribeTournament, 
+  subscribeAllTournaments,
   subscribeTournamentLiveRooms,
+  subscribeAllLiveDuelRooms,
   setTournamentMatchLiveStatus,
   linkPlayerAccountToParticipant, 
   registerGuestPlayerInTournament,
   finalizeTournamentAndRecordHistory, 
-  verifyOfficialTournamentPassword, 
   getTournamentShareUrl,
   calculateSwissTiebreakers,
   sortSwissParticipants,
@@ -67,6 +70,8 @@ import {
 } from '../tournamentService';
 import { ChampionshipHistoryModal } from './ChampionshipHistoryModal';
 import { OnlineDuelBroadcastModal } from './OnlineDuelBroadcastModal';
+import { TournamentHubView } from './TournamentHubView';
+import { LeagueChallengeArena } from './LeagueChallengeArena';
 
 interface TournamentManagerProps {
   onClose: () => void;
@@ -83,7 +88,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
   allCards = [],
   tourForceTab
 }) => {
-  const { user } = useAuth();
+  const { user, isAdmin, isJudge, canManageTournaments } = useAuth();
   
   // Detecta se o acesso veio através do Link de Convidados (?torneio=...&convite=1)
   const [isInviteLinkMode, setIsInviteLinkMode] = useState<boolean>(() => {
@@ -91,6 +96,19 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     const sp = new URLSearchParams(window.location.search);
     return sp.get('convite') === '1' || sp.get('guest') === '1';
   });
+
+  // Modo de visualização: 'hub' (Central de Torneios, Ligas & Jogos Ao Vivo) ou 'tournament' (Campeonato aberto)
+  const [viewMode, setViewMode] = useState<'hub' | 'tournament'>(() =>
+    initialTournamentId || tourForceTab ? 'tournament' : 'hub'
+  );
+  const [allTournaments, setAllTournaments] = useState<TournamentData[]>([]);
+  const [loadingAllTournaments, setLoadingAllTournaments] = useState(true);
+  const [allLiveRooms, setAllLiveRooms] = useState<LiveRoomSummary[]>([]);
+  const [hubBroadcastContext, setHubBroadcastContext] = useState<{
+    tournament: TournamentData;
+    match: Match;
+    role: 'spectator' | 'admin';
+  } | null>(null);
 
   // Navigation / Tabs
   const [activeTab, setActiveTab] = useState<'config' | 'participants' | 'bracket'>(() => {
@@ -108,20 +126,35 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   useEffect(() => {
     if (tourForceTab) {
+      setViewMode('tournament');
       setIsTopBarMinimized(false);
       setActiveTab(tourForceTab);
     }
   }, [tourForceTab]);
 
+  // Escuta todos os torneios e salas ao vivo em tempo real para a Central de Torneios
+  useEffect(() => {
+    const unsubTournaments = subscribeAllTournaments(
+      (list) => {
+        setAllTournaments(list);
+        setLoadingAllTournaments(false);
+      },
+      () => {
+        setLoadingAllTournaments(false);
+      }
+    );
+    const unsubRooms = subscribeAllLiveDuelRooms((rooms) => {
+      setAllLiveRooms(rooms);
+    });
+    return () => {
+      unsubTournaments();
+      unsubRooms();
+    };
+  }, []);
+
   // Tournament Identity & Persistence
   const [tournamentId, setTournamentId] = useState<string>(() => {
-    const newId = initialTournamentId || `ldt_t_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-    if (!initialTournamentId && typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(`ldt_creator_${newId}`, 'true');
-      } catch {}
-    }
-    return newId;
+    return initialTournamentId || `ldt_t_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
   });
   const [creatorId, setCreatorId] = useState<string>('');
   const [isOfficial, setIsOfficial] = useState(false);
@@ -178,6 +211,8 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   // Bracket State
   const [matches, setMatches] = useState<Match[]>([]);
+  const [leagueDuelRequests, setLeagueDuelRequests] = useState<LeagueDuelRequest[]>([]);
+  const [leagueMatchFilter, setLeagueMatchFilter] = useState<'all' | 'active' | 'completed'>('all');
   const [currentRound, setCurrentRound] = useState(1);
   const [totalRounds, setTotalRounds] = useState(1);
   const [tournamentStarted, setTournamentStarted] = useState(false);
@@ -185,10 +220,6 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   // Modals & Popups
   const [showShareModal, setShowShareModal] = useState(false);
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [passwordInput, setPasswordInput] = useState('');
-  const [passwordError, setPasswordError] = useState('');
-  const [isVerifyingPassword, setIsVerifyingPassword] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
@@ -206,21 +237,39 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
   const isLeagueMode = format === 'liga_pontos';
   const canLateJoin = isLeagueMode || allowLateJoin;
 
-  // Verifica se o usuário atual é o criador/organizador real deste campeonato
-  const isLocalCreator =
-    typeof window !== 'undefined' && localStorage.getItem(`ldt_creator_${tournamentId}`) === 'true';
-  const isOfficialAdmin = Boolean(
-    user?.email && user.email.toLowerCase() === OFFICIAL_ADMIN_EMAIL.toLowerCase()
+  // Permissões rigorosas:
+  // 1) Somente a conta oficial (viniciuspdiasuzumaki@gmail.com) pode criar ou alterar selo Oficial.
+  // 2) Admin + Juízes Oficiais (globais ou listados no torneio) podem ver e gerenciar TODOS os campeonatos.
+  // 3) Criador de um torneio comunitário pode gerenciar seu próprio torneio comunitário.
+  const isOfficialAdmin = isAdmin;
+  const isTournamentListedJudge = Boolean(
+    user?.email &&
+      referees.some(
+        (r) =>
+          (r.email && r.email.trim().toLowerCase() === user.email!.trim().toLowerCase()) ||
+          (r.userId && r.userId === user.uid)
+      )
   );
   const isCloudCreator = Boolean(user?.uid && creatorId && user.uid === creatorId);
-  const isOrganizer =
-    isOfficialAdmin || isCloudCreator || isLocalCreator || (!initialTournamentId && !isCloudLoaded);
+  const isLocalUnsavedCreator =
+    !isCloudLoaded &&
+    Boolean(user?.uid) &&
+    typeof window !== 'undefined' &&
+    localStorage.getItem(`ldt_creator_${tournamentId}`) === 'true';
 
-  // Se abriu pelo link de convidado (&convite=1) ou se não é o organizador, fica bloqueado no Modo Convidado (sem acesso a configurações)
+  const isOrganizer =
+    isOfficialAdmin ||
+    isJudge ||
+    canManageTournaments ||
+    isTournamentListedJudge ||
+    isCloudCreator ||
+    isLocalUnsavedCreator;
+
+  // Se abriu pelo link de convidado (&convite=1) ou se não é organizador/juiz/admin, fica no Modo Jogador/Convidado
   const canConfigure = isOrganizer && !isInviteLinkMode;
   const isAdminOrCreator = canConfigure;
 
-  // Garante que convidados nunca fiquem na aba 'config'
+  // Garante que convidados/jogadores nunca fiquem na aba 'config'
   useEffect(() => {
     if (!canConfigure && activeTab === 'config') {
       setActiveTab(tournamentStarted ? 'bracket' : 'participants');
@@ -232,10 +281,114 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   // Sincroniza initialTournamentId quando o prop mudar externamente
   useEffect(() => {
-    if (initialTournamentId && initialTournamentId !== tournamentId) {
-      setTournamentId(initialTournamentId);
+    if (initialTournamentId) {
+      setViewMode('tournament');
+      if (initialTournamentId !== tournamentId) {
+        setTournamentId(initialTournamentId);
+      }
     }
   }, [initialTournamentId]);
+
+  const handleOpenTournamentFromHub = (
+    t: TournamentData,
+    preferredTab?: 'config' | 'participants' | 'bracket'
+  ) => {
+    isIncomingUpdate.current = true;
+    setTournamentId(t.id);
+    setName(t.name || '');
+    setFormat(t.format || 'liga_pontos');
+    setCreatorId(t.creatorId || '');
+    setIsOfficial(Boolean(t.isOfficial));
+    setStatus(t.status || 'draft');
+    setStartDate(t.startDate || '');
+    setEndDate(t.endDate || '');
+    setPrizes({
+      top1: t.prizes?.top1 || '',
+      top2: t.prizes?.top2 || '',
+      top3: t.prizes?.top3 || '',
+      top4to8: t.prizes?.top4to8 || ''
+    });
+    setCurrentRound(t.currentRound || 1);
+    setTotalRounds(t.totalRounds || 1);
+    setParticipants(t.participants || []);
+    setMatches(t.matches || []);
+    setLeagueDuelRequests(t.leagueDuelRequests || []);
+    setReferees(t.referees || []);
+    if (typeof t.leagueInitialPoints === 'number') setLeagueInitialPoints(t.leagueInitialPoints);
+    if (typeof t.leagueKFactor === 'number') setLeagueKFactor(t.leagueKFactor);
+    if (typeof t.leagueWinBonusPoints === 'number') setLeagueWinBonusPoints(t.leagueWinBonusPoints);
+    if (typeof t.leagueInactivityPenaltyEnabled === 'boolean') setLeagueInactivityPenaltyEnabled(t.leagueInactivityPenaltyEnabled);
+    if (typeof t.leagueInactivityPenaltyPointsPerWeek === 'number') setLeagueInactivityPenaltyPointsPerWeek(t.leagueInactivityPenaltyPointsPerWeek);
+    if (typeof t.allowLateJoin === 'boolean') setAllowLateJoin(t.allowLateJoin);
+    setFinalStandings(t.finalStandings || []);
+    setTournamentStarted(t.status === 'in_progress' || t.status === 'completed');
+    setIsCloudLoaded(true);
+    setIsInviteLinkMode(false);
+    setViewMode('tournament');
+
+    const canManageThis =
+      isOfficialAdmin ||
+      isJudge ||
+      canManageTournaments ||
+      Boolean(user?.uid && t.creatorId === user.uid);
+    if (preferredTab && (preferredTab !== 'config' || canManageThis)) {
+      setActiveTab(preferredTab);
+    } else {
+      setActiveTab(t.status === 'draft' ? (canManageThis ? 'config' : 'participants') : 'bracket');
+    }
+
+    setTimeout(() => {
+      isIncomingUpdate.current = false;
+    }, 250);
+  };
+
+  const handleCreateNewTournamentFromHub = (asOfficial: boolean) => {
+    if (!user) {
+      if (onOpenAuth) onOpenAuth();
+      return;
+    }
+    const safeOfficial = Boolean(asOfficial && isOfficialAdmin);
+    const freshId = `ldt_t_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`ldt_creator_${freshId}`, 'true');
+      } catch {}
+    }
+
+    isIncomingUpdate.current = true;
+    setTournamentId(freshId);
+    setCreatorId(user.uid);
+    setIsOfficial(safeOfficial);
+    setStatus('draft');
+    setName('');
+    setFormat('liga_pontos');
+    setStartDate('');
+    setEndDate('');
+    setPrizes({ top1: '', top2: '', top3: '', top4to8: '' });
+    setParticipants([]);
+    setMatches([]);
+    setLeagueDuelRequests([]);
+    setReferees([]);
+    setFinalStandings([]);
+    setCurrentRound(1);
+    setTotalRounds(1);
+    setTournamentStarted(false);
+    setIsCloudLoaded(false);
+    setIsInviteLinkMode(false);
+    setActiveTab('config');
+    setViewMode('tournament');
+    setTimeout(() => {
+      isIncomingUpdate.current = false;
+    }, 200);
+  };
+
+  const handleDeleteTournamentFromHub = async (idToDelete: string) => {
+    try {
+      await deleteTournamentFromCloud(idToDelete);
+    } catch (err) {
+      console.error('Erro ao excluir campeonato:', err);
+    }
+  };
 
   // Participante vinculado à conta do usuário logado
   const myLinkedParticipant = user ? participants.find(p => p.userId === user.uid) : null;
@@ -337,9 +490,9 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     setShowPickParticipantModal(false);
   };
 
-  // Sincronização em tempo real se um ID for fornecido
+  // Sincronização em tempo real do torneio aberto
   useEffect(() => {
-    if (!tournamentId) return;
+    if (!tournamentId || viewMode !== 'tournament') return;
 
     const unsubscribe = subscribeTournament(tournamentId, (data) => {
       if (!data) return;
@@ -363,6 +516,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
       setTotalRounds(data.totalRounds || 1);
       setParticipants(data.participants || []);
       setMatches(data.matches || []);
+      setLeagueDuelRequests(data.leagueDuelRequests || []);
       setReferees(data.referees || []);
       if (typeof data.leagueInitialPoints === 'number') setLeagueInitialPoints(data.leagueInitialPoints);
       if (typeof data.leagueKFactor === 'number') setLeagueKFactor(data.leagueKFactor);
@@ -378,7 +532,6 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
       if (data.swissPhase) setSwissPhase(data.swissPhase);
       if (data.status === 'in_progress' || data.status === 'completed') {
         setTournamentStarted(true);
-        // Se for convidado e ainda não estiver inscrito numa Liga, mantém na aba de inscrição ou chave
         setActiveTab((prev) => (prev === 'config' ? 'bracket' : prev));
       }
       setIsCloudLoaded(true);
@@ -388,7 +541,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     });
 
     return () => unsubscribe();
-  }, [tournamentId]);
+  }, [tournamentId, viewMode]);
 
   // Escuta em tempo real as salas de transmissão ao vivo (duelRooms) deste campeonato para exibir aos convidados
   useEffect(() => {
@@ -433,27 +586,39 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     await setTournamentMatchLiveStatus(tournamentId, matchId, nextLive);
   };
 
-  // Salva no Firestore quando houver modificação local do organizador
+  // Salva no Firestore quando houver modificação do organizador/juiz/admin
   const persistTournament = async (override?: Partial<TournamentData>) => {
     if (isIncomingUpdate.current) return;
+    if (!user) {
+      if (onOpenAuth) onOpenAuth();
+      return;
+    }
     setIsSavingCloud(true);
     try {
-      if (typeof window !== 'undefined' && isOrganizer) {
+      if (typeof window !== 'undefined' && isOrganizer && !isCloudLoaded) {
         try {
           localStorage.setItem(`ldt_creator_${tournamentId}`, 'true');
         } catch {}
       }
-      const effectiveCreatorId = creatorId || user?.uid || 'organizer';
+      const effectiveCreatorId = creatorId || user.uid;
       if (!creatorId && effectiveCreatorId) setCreatorId(effectiveCreatorId);
+
+      // Segurança rigorosa: Apenas o Administrador Oficial pode definir isOfficial = true em torneios novos ou alterar o selo oficial
+      const requestedOfficial =
+        override?.isOfficial !== undefined ? override.isOfficial : isOfficial;
+      const safeOfficial = isOfficialAdmin
+        ? Boolean(requestedOfficial)
+        : isCloudLoaded
+        ? Boolean(isOfficial)
+        : false;
 
       const payload: Partial<TournamentData> & { id: string } = {
         id: tournamentId,
         name: name || 'Torneio Light Dark TCG',
         format: format as any,
-        isOfficial,
         creatorId: effectiveCreatorId,
-        creatorName: user?.displayName || 'Organizador',
-        creatorEmail: user?.email || '',
+        creatorName: user.displayName || 'Organizador',
+        creatorEmail: user.email || '',
         status: tournamentStarted ? (status === 'completed' ? 'completed' : 'in_progress') : 'draft',
         startDate,
         endDate,
@@ -474,8 +639,10 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
         allowLateJoin,
         participants,
         matches,
+        leagueDuelRequests,
         finalStandings,
-        ...override
+        ...override,
+        isOfficial: safeOfficial
       };
       await saveTournamentToCloud(payload);
     } catch (err) {
@@ -485,37 +652,12 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     }
   };
 
-  // Autenticação para Torneio Oficial
-  const handleConfirmOfficialPassword = async () => {
-    setIsVerifyingPassword(true);
-    setPasswordError('');
-    try {
-      const isValid = await verifyOfficialTournamentPassword(passwordInput, user);
-      if (isValid) {
-        setIsOfficial(true);
-        setShowPasswordModal(false);
-        setPasswordInput('');
-        persistTournament({ isOfficial: true });
-      } else {
-        setPasswordError('Senha incorreta. Somente a conta oficial tem permissão para autenticar este selo.');
-      }
-    } catch (e: any) {
-      setPasswordError('Falha ao autenticar senha oficial.');
-    } finally {
-      setIsVerifyingPassword(false);
-    }
-  };
-
+  // Exclusivo da conta Oficial (viniciuspdiasuzumaki@gmail.com)
   const handleToggleOfficial = () => {
-    if (isOfficial) {
-      setIsOfficial(false);
-      persistTournament({ isOfficial: false });
-    } else {
-      // Se for o admin logado, pode ativar diretamente ou solicitar confirmação da senha
-      setShowPasswordModal(true);
-      setPasswordError('');
-      setPasswordInput('');
-    }
+    if (!isOfficialAdmin) return;
+    const nextVal = !isOfficial;
+    setIsOfficial(nextVal);
+    persistTournament({ isOfficial: nextVal });
   };
 
   // Vincular conta ao participante
@@ -1369,13 +1511,24 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
   };
 
   const generateBracketHandler = () => {
-    if (participants.length < 2) return;
+    if (format !== 'liga_pontos' && participants.length < 2) return;
+    if (format === 'liga_pontos' && participants.length < 1) return;
     
     // Reset stats (Na Liga, todos iniciam com os Pontos de Liga Iniciais, ex: 1000 PDL)
     const initialPts = format === 'liga_pontos' ? (leagueInitialPoints || 1000) : 0;
-    const resetPs = participants.map(p => ({...p, points: initialPts, wins: 0, losses: 0, ties: 0, matchesPlayed: 0}));
+    const resetPs = participants.map(p => ({
+      ...p,
+      points: initialPts,
+      wins: 0,
+      losses: 0,
+      ties: 0,
+      matchesPlayed: 0,
+      isAvailableForDuel: false,
+      availabilityNote: ''
+    }));
     setParticipants(resetPs);
     setMatches([]);
+    setLeagueDuelRequests([]);
     setCurrentRound(1);
     setTournamentStarted(true);
     setStatus('in_progress');
@@ -1386,33 +1539,14 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     } else if (format === 'round_robin' || format === 'copa_pontos_corridos') {
       generateRoundRobin();
     } else if (format === 'liga_pontos') {
-      // Gera a 1ª rodada inicial pareada para a Liga e permite adicionar novos jogadores e novos duelos livremente
-      const initialMatches: Match[] = [];
-      for (let i = 0; i + 1 < resetPs.length; i += 2) {
-        const p1 = resetPs[i];
-        const p2 = resetPs[i + 1];
-        const defaultReferee = referees.length > 0 ? referees[(i / 2) % referees.length] : undefined;
-        const mId = `m_${i / 2 + 1}`;
-        initialMatches.push({
-          id: mId,
-          round: 1,
-          player1: p1,
-          player2: p2,
-          score1: null,
-          score2: null,
-          winnerId: null,
-          status: 'pending',
-          bestOf: 3,
-          refereeId: defaultReferee?.id,
-          refereeName: defaultReferee?.name || '',
-          liveRoomId: `live_${tournamentId}_${mId}`
-        });
-      }
-      setMatches(initialMatches);
+      // Liga Livre: NÃO cria partidas premeditadas nem agenda! Os jogadores ficam livres e solicitam duelos entre si.
+      setMatches([]);
+      setLeagueDuelRequests([]);
       setTotalRounds(1);
       persistTournament({
         participants: resetPs,
-        matches: initialMatches,
+        matches: [],
+        leagueDuelRequests: [],
         totalRounds: 1,
         status: 'in_progress'
       });
@@ -1922,9 +2056,15 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   // Agenda de Duelos Completa para Copa por Pontos Corridos & Liga por Pontos de Liga (Mostra cada player vinculado, Juiz registrado, Resultado MD3 / W.O., Variação de Pontos de Liga e Sala de Duelo Online)
   const renderCopaSchedule = () => {
-    const filteredMatches = matches.filter(
-      (m) => !m.isBye && (scheduleFilterRound === 'all' || m.round === scheduleFilterRound)
-    );
+    const filteredMatches = matches.filter((m) => {
+      if (m.isBye) return false;
+      if (isLeagueMode) {
+        if (leagueMatchFilter === 'active') return m.status !== 'completed';
+        if (leagueMatchFilter === 'completed') return m.status === 'completed';
+        return true;
+      }
+      return scheduleFilterRound === 'all' || m.round === scheduleFilterRound;
+    });
 
     const roundsList = Array.from({ length: Math.max(1, totalRounds) }, (_, i) => i + 1);
     const p1SelectedObj = participants.find((p) => p.id === newDuelP1Id);
@@ -1971,7 +2111,32 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
     return (
       <div className="space-y-4">
-        {/* Painel Exclusivo da Liga: Entrada de Novos Jogadores Durante o Campeonato & Criador de Duelos */}
+        {/* ARENA LIVRE DA LIGA: Jogadores Livres & Solicitações de Duelo (Sem Agenda Fixa) */}
+        {isLeagueMode && (
+          <LeagueChallengeArena
+            tournamentId={tournamentId}
+            tournamentStatus={status}
+            participants={participants}
+            leagueDuelRequests={leagueDuelRequests}
+            matches={matches}
+            myLinkedParticipant={myLinkedParticipant}
+            currentUser={user}
+            canConfigure={canConfigure}
+            leagueInitialPoints={leagueInitialPoints}
+            leagueKFactor={leagueKFactor}
+            leagueWinBonusPoints={leagueWinBonusPoints}
+            onJoinAsCurrentUser={handleAddMyselfAndLink}
+            onOpenAuth={onOpenAuth}
+            onOpenMatchBroadcast={(m) => handleOpenMatchBroadcast(m)}
+            onSyncLocalState={(updates) => {
+              if (updates.participants) setParticipants(updates.participants);
+              if (updates.matches) setMatches(updates.matches);
+              if (updates.leagueDuelRequests) setLeagueDuelRequests(updates.leagueDuelRequests);
+            }}
+          />
+        )}
+
+        {/* Painel de Entrada Contínua & Controles de Juiz / Admin */}
         {(isLeagueMode || canLateJoin) && (
           <div className="bg-gradient-to-r from-[#1c132d] via-[#131829] to-[#1a1328] border border-cyan-500/40 rounded-2xl p-4 space-y-4 shadow-xl">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10 pb-3">
@@ -1980,32 +2145,20 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                   <Flame size={17} className="text-amber-400" />
                   <span>
                     {isLeagueMode
-                      ? 'Central da Liga Dinâmica • Entrada Contínua & Pontos de Liga (PDL)'
+                      ? 'Entrada Contínua & Controle de Juízes da Liga (PDL)'
                       : 'Entrada de Novos Jogadores & Agendamento Livre'}
                   </span>
                 </h4>
                 <p className="text-xs text-slate-300 mt-0.5">
                   {isLeagueMode ? (
                     <>
-                      Novos jogadores podem entrar a qualquer momento com <b className="text-amber-300">{leagueInitialPoints} PDL</b>. Quando um jogador com <b className="text-emerald-400">poucos pontos vence um com muitos pontos (Zebra)</b>, ele ganha muito mais Pontos de Liga e o adversário perde mais!
+                      Novos jogadores podem entrar na Liga a qualquer momento com <b className="text-amber-300">{leagueInitialPoints} PDL</b>. Os duelos acontecem livremente por solicitação — sem partidas premeditadas!
                     </>
                   ) : (
                     <>Novos jogadores podem entrar mesmo com o campeonato em andamento.</>
                   )}
                 </p>
               </div>
-
-              {isLeagueMode && canConfigure && (
-                <button
-                  onClick={handleGenerateBalancedLeagueRound}
-                  disabled={participants.length < 2}
-                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shrink-0 active:scale-95 transition"
-                  title="Pareia automaticamente todos os jogadores atuais por proximidade de Pontos de Liga"
-                >
-                  <Shuffle size={14} />
-                  <span>Gerar Rodada por Proximidade de PDL</span>
-                </button>
-              )}
             </div>
 
             <div className={`grid grid-cols-1 ${canConfigure ? 'lg:grid-cols-2' : ''} gap-4`}>
@@ -2057,12 +2210,13 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                 )}
               </div>
 
-              {/* Bloco 2: Agendar Novo Confronto da Liga (Somente Organizador) */}
+              {/* Bloco 2: Iniciar Duelo Avulso (Juiz / Admin) */}
               {canConfigure && (
                 <div className="bg-black/45 border border-cyan-500/30 rounded-xl p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <Calendar size={13} className="text-cyan-400" /> Agendar Novo Duelo na Liga
+                      <Gavel size={13} className="text-cyan-400" />{' '}
+                      {isLeagueMode ? 'Iniciar Duelo Avulso (Juiz / Admin)' : 'Agendar Novo Duelo na Copa'}
                     </span>
                     {previewDeltaWinP1 && previewDeltaWinP2 && (
                       <span className="text-[10px] font-mono text-amber-300 bg-amber-950/60 border border-amber-500/30 px-2 py-0.5 rounded">
@@ -2253,14 +2407,18 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
           </div>
         )}
 
-        {/* Filtro de Rodadas da Agenda + Resumo das Regras */}
+        {/* Filtro de Duelos (Na Liga: Em Andamento / Finalizados — SEM rodadas fixas; Na Copa: Rodadas R1, R2...) */}
         <div className="bg-[#201c2b] border border-purple-500/35 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h4 className="text-base sm:text-lg font-cinzel font-black text-amber-300 flex items-center gap-2">
-              <Calendar size={18} className="text-cyan-400" />
+              {isLeagueMode ? (
+                <Flame size={18} className="text-amber-400" />
+              ) : (
+                <Calendar size={18} className="text-cyan-400" />
+              )}
               <span>
                 {isLeagueMode
-                  ? 'Agenda Oficial de Duelos • Liga por Pontos de Liga (PDL Dinâmico)'
+                  ? 'Duelos da Liga • Em Andamento & Histórico (PDL Dinâmico)'
                   : 'Agenda Oficial de Duelos • Copa por Pontos Corridos (MD3)'}
               </span>
             </h4>
@@ -2289,35 +2447,73 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              onClick={() => setScheduleFilterRound('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                scheduleFilterRound === 'all'
-                  ? 'bg-amber-500 text-slate-950 font-black'
-                  : 'bg-[#14111d] text-slate-300 hover:text-white border border-purple-500/30'
-              }`}
-            >
-              Todas as Partidas ({matches.filter((m) => !m.isBye).length})
-            </button>
-            {roundsList.map((r) => (
+          {isLeagueMode ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'all', label: `Todos (${matches.filter((m) => !m.isBye).length})` },
+                { id: 'active', label: `Em Andamento (${matches.filter((m) => !m.isBye && m.status !== 'completed').length})` },
+                { id: 'completed', label: `Finalizados (${matches.filter((m) => !m.isBye && m.status === 'completed').length})` }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setLeagueMatchFilter(tab.id as any)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    leagueMatchFilter === tab.id
+                      ? 'bg-amber-500 text-slate-950 font-black'
+                      : 'bg-[#14111d] text-slate-300 hover:text-white border border-purple-500/30'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
-                key={r}
-                onClick={() => setScheduleFilterRound(r)}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition ${
-                  scheduleFilterRound === r
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-[#14111d] text-slate-400 hover:text-white border border-slate-800'
+                onClick={() => setScheduleFilterRound('all')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  scheduleFilterRound === 'all'
+                    ? 'bg-amber-500 text-slate-950 font-black'
+                    : 'bg-[#14111d] text-slate-300 hover:text-white border border-purple-500/30'
                 }`}
               >
-                R{r}
+                Todas as Partidas ({matches.filter((m) => !m.isBye).length})
               </button>
-            ))}
-          </div>
+              {roundsList.map((r) => (
+                <button
+                  key={r}
+                  onClick={() => setScheduleFilterRound(r)}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                    scheduleFilterRound === r
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-[#14111d] text-slate-400 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  R{r}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Lista de Duelos da Agenda */}
+        {/* Lista de Duelos */}
         <div className="space-y-3">
+          {filteredMatches.length === 0 && (
+            <div className="p-8 rounded-2xl bg-[#161322] border border-purple-500/25 text-center space-y-2">
+              <Trophy size={32} className="mx-auto text-slate-600" />
+              <p className="text-sm font-bold text-white">
+                {isLeagueMode
+                  ? 'Nenhum duelo iniciado ainda nesta Liga.'
+                  : 'Nenhuma partida encontrada neste filtro.'}
+              </p>
+              {isLeagueMode && (
+                <p className="text-xs text-slate-400 max-w-md mx-auto">
+                  Marque-se como <b>Livre para Duelar</b> na Arena acima ou clique em <b>Solicitar Duelo</b> contra qualquer jogador — assim que aceito, a partida aparece aqui instantaneamente!
+                </p>
+              )}
+            </div>
+          )}
           {filteredMatches.map((m) => {
             const isCompleted = m.status === 'completed';
             const isWO = Boolean(m.isWO);
@@ -3104,6 +3300,76 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     leaderboard: 'Classificação Geral (Leaderboard)'
   };
 
+  // CENTRAL DE TORNEIOS, LIGAS ABERTAS, JOGOS AO VIVO & JUÍZES
+  if (viewMode === 'hub' && !tourForceTab) {
+    return (
+      <>
+        <TournamentHubView
+          tournaments={allTournaments}
+          loadingTournaments={loadingAllTournaments}
+          liveRooms={allLiveRooms}
+          onClose={onClose}
+          onOpenTournament={handleOpenTournamentFromHub}
+          onCreateNewTournament={handleCreateNewTournamentFromHub}
+          onDeleteTournament={handleDeleteTournamentFromHub}
+          onWatchLiveMatch={(t, m, role) => setHubBroadcastContext({ tournament: t, match: m, role })}
+          onOpenHistory={() => setShowHistoryModal(true)}
+          onOpenAuth={onOpenAuth}
+        />
+
+        {showHistoryModal && (
+          <ChampionshipHistoryModal
+            isOpen={showHistoryModal}
+            onClose={() => setShowHistoryModal(false)}
+            onOpenTournament={(tId) => {
+              setShowHistoryModal(false);
+              const found = allTournaments.find((item) => item.id === tId);
+              if (found) {
+                handleOpenTournamentFromHub(found, 'bracket');
+              } else {
+                setTournamentId(tId);
+                setViewMode('tournament');
+              }
+            }}
+            onOpenAuth={onOpenAuth}
+          />
+        )}
+
+        {hubBroadcastContext && (
+          <OnlineDuelBroadcastModal
+            isOpen={true}
+            onClose={() => setHubBroadcastContext(null)}
+            tournamentId={hubBroadcastContext.tournament.id}
+            tournamentName={hubBroadcastContext.tournament.name || 'Campeonato Light Dark TCG'}
+            match={hubBroadcastContext.match}
+            allCards={allCards}
+            isAdminOrCreator={
+              canManageTournaments ||
+              Boolean(
+                user?.email &&
+                  (hubBroadcastContext.tournament.referees || []).some(
+                    (r) =>
+                      (r.email && r.email.trim().toLowerCase() === user.email!.trim().toLowerCase()) ||
+                      (r.userId && r.userId === user.uid)
+                  )
+              ) ||
+              (!hubBroadcastContext.tournament.isOfficial &&
+                Boolean(user?.uid && hubBroadcastContext.tournament.creatorId === user.uid))
+            }
+            currentUserUid={user?.uid}
+            currentUserEmail={user?.email || undefined}
+            currentUserName={user?.displayName || undefined}
+            referees={hubBroadcastContext.tournament.referees || []}
+            initialRole={hubBroadcastContext.role}
+            onLiveStatusChange={(matchId, nextLive) => {
+              setTournamentMatchLiveStatus(hubBroadcastContext.tournament.id, matchId, nextLive);
+            }}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <div data-tour-id="tour-tournament-main" className="fixed inset-0 z-[100] flex flex-col bg-[#05030a] text-slate-200 font-sans animate-in fade-in duration-200 overflow-hidden">
       {isTopBarMinimized ? (
@@ -3126,6 +3392,18 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
               : 'bg-[#080612] border-purple-500/35'
           }`}>
             <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsInviteLinkMode(false);
+                  setViewMode('hub');
+                }}
+                className="cyber-arcane-btn px-2.5 py-2 bg-[#0d0a1a] hover:bg-purple-950/70 border border-purple-500/40 text-slate-200 hover:text-amber-300 text-xs font-bold flex items-center gap-1 shrink-0 transition cursor-pointer"
+                title="Voltar para Todos os Torneios, Ligas & Jogos Ao Vivo"
+              >
+                <ChevronLeft size={16} />
+                <span className="hidden sm:inline">Torneios</span>
+              </button>
               <div className={`cyber-arcane-btn w-10 h-10 flex items-center justify-center shrink-0 border ${
                 isOfficial 
                   ? 'bg-gradient-to-br from-amber-500 to-yellow-500 text-slate-950 border-amber-300 shadow-md shadow-amber-950/60' 
@@ -3294,7 +3572,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
               onClick={() => setActiveTab('bracket')}
               className={`flex-1 flex items-center justify-center gap-2 px-4 py-3.5 font-cyber font-bold text-xs sm:text-sm uppercase tracking-wider transition whitespace-nowrap border-b-2 ${activeTab === 'bracket' ? 'border-amber-400 text-amber-300 bg-[#05030a]' : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-purple-950/30'}`}
             >
-              <Trophy size={15} /> Tabela & Agenda de Duelos
+              <Trophy size={15} /> {isLeagueMode ? 'Ranking, Desafios & Duelos' : 'Tabela & Agenda de Duelos'}
             </button>
           </div>
 
@@ -3776,7 +4054,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                 </div>
               </div>
 
-              {/* Autenticação Torneio Oficial */}
+              {/* Selo de Torneio Oficial (RESTRITO EXCLUSIVAMENTE À CONTA DO ADMINISTRADOR OFICIAL) */}
               <div className={`p-6 rounded-xl border transition ${
                 isOfficial 
                   ? 'bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-950 border-amber-500/60 shadow-lg' 
@@ -3792,7 +4070,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                       <Crown size={24} className={isOfficial ? 'fill-slate-950' : ''} />
                     </div>
                     <div>
-                      <h4 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                      <h4 className="font-bold text-white text-sm sm:text-base flex items-center gap-2 flex-wrap">
                         Torneio Oficial Light Dark TCG
                         {isOfficial && (
                           <span className="bg-amber-500 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded-full uppercase">
@@ -3802,24 +4080,33 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                       </h4>
                       <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
                         {isOfficial 
-                          ? 'Este torneio possui chancela oficial. Os resultados serão gravados com destaque dourado exclusivo no histórico dos jogadores.'
-                          : 'Torneios oficiais requerem autenticação por senha da conta pessoal do criador. Torneios comunitários são livres e não exigem senha.'}
+                          ? 'Este campeonato possui chancela oficial Light Dark TCG. Os resultados serão gravados com destaque dourado exclusivo no histórico dos jogadores.'
+                          : isOfficialAdmin
+                          ? 'Você está autenticado como Administrador Oficial. Clique ao lado para marcar este campeonato como Oficial.'
+                          : 'Torneios e Ligas Oficiais só podem ser criados pela conta do Administrador Oficial. Campeonatos criados por outros usuários são comunitários.'}
                       </p>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleToggleOfficial}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shrink-0 ${
-                      isOfficial 
-                        ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shadow-md' 
-                        : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
-                    }`}
-                  >
-                    <Lock size={14} className={isOfficial ? 'text-slate-950' : 'text-amber-400'} />
-                    <span>{isOfficial ? 'Desativar Selo Oficial' : 'Ativar Torneio Oficial'}</span>
-                  </button>
+                  {isOfficialAdmin ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleOfficial}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shrink-0 cursor-pointer ${
+                        isOfficial 
+                          ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shadow-md' 
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                      }`}
+                    >
+                      <Crown size={14} className={isOfficial ? 'text-slate-950' : 'text-amber-400'} />
+                      <span>{isOfficial ? 'Desativar Selo Oficial' : 'Ativar Selo Oficial'}</span>
+                    </button>
+                  ) : (
+                    <div className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-400 flex items-center gap-1.5 shrink-0">
+                      <Lock size={13} className="text-amber-400" />
+                      <span>{isOfficial ? 'Oficial (Gerenciado por Juiz)' : 'Exclusivo do Admin'}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -3849,7 +4136,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                       disabled={tournamentStarted}
                       className="w-full bg-[#1a1a1a] border border-[#a855f7] rounded-xl p-3 text-white outline-none appearance-none cursor-pointer disabled:opacity-50"
                     >
-                      <option value="liga_pontos">Liga Dinâmica (Pontos de Liga / Rating ELO • Entrada Contínua de Novos Jogadores • Bônus de Zebra)</option>
+                      <option value="liga_pontos">Liga Livre Dinâmica (Sem Agenda Fixa • Jogadores Livres Solicitam Duelos • Rating PDL)</option>
                       <option value="copa_pontos_corridos">Copa por Pontos Corridos (MD3 • Agenda de Duelos & Juízes • 3 pts Vit / 1 pt Emp / W.O. 3 pts)</option>
                       <option value="single_elimination">Eliminação Simples (Mata-mata)</option>
                       <option value="round_robin">Todos contra Todos Clássico (Round Robin)</option>
@@ -3863,13 +4150,13 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                         <div className="p-4 bg-gradient-to-r from-cyan-950/60 via-[#150d2a] to-purple-950/50 border border-cyan-500/40 rounded-xl space-y-2.5 text-xs">
                           <div className="flex items-center gap-2 text-cyan-300 font-black uppercase tracking-wider">
                             <Flame size={15} className="text-amber-400" />
-                            <span>Regras da Liga Dinâmica (Pontos de Liga, Bônus de Vitória & Penalidade por Inatividade)</span>
+                            <span>Regras da Liga Livre (Sem Agenda • Desafios Entre Jogadores Livres & Pontos PDL)</span>
                           </div>
                           <ul className="space-y-1 text-slate-300">
-                            <li>• <b>Entrada Livre Durante o Campeonato</b>: Novos jogadores podem entrar na Liga a qualquer momento começando com <b className="text-amber-300">{leagueInitialPoints} Pontos de Liga (PDL)</b>.</li>
+                            <li>• <b>Sem Partidas Premeditadas (Sem Agenda)</b>: Os jogadores que estiverem livres ativam o status <b className="text-emerald-300">Livre para Duelar</b> e enviam solicitações de duelo para outros jogadores na hora que quiserem jogar!</li>
+                            <li>• <b>Entrada Livre Durante a Liga</b>: Novos jogadores podem entrar a qualquer momento começando com <b className="text-amber-300">{leagueInitialPoints} Pontos de Liga (PDL)</b>.</li>
                             <li>• <b>Pontos Roubados (Zebra) + Bônus de Vitória</b>: Além dos pontos roubados do adversário pelo cálculo de Zebra, o vencedor recebe <b className="text-emerald-400">+{leagueWinBonusPoints} PDL extras de Bônus de Vitória</b>.</li>
-                            <li>• <b>Penalidade por Inatividade Semanal</b>: Evita que jogadores acumulem muitos pontos e parem de jogar. A cada semana (7 dias) sem partida registrada, o jogador perde <b className="text-rose-400">{leagueInactivityPenaltyEnabled ? `${leagueInactivityPenaltyPointsPerWeek} PDL` : '0 PDL (Desativado)'}</b>.</li>
-                            <li>• <b>Partidas Presenciais (Lançamento Manual) & Estúdio Online</b>: Permite anotar partidas presenciais informando Conta do Jogador 1 x Conta do Jogador 2 / Resultado / Nome do Juiz.</li>
+                            <li>• <b>Penalidade por Inatividade Semanal</b>: A cada semana (7 dias) sem partida registrada, o jogador perde <b className="text-rose-400">{leagueInactivityPenaltyEnabled ? `${leagueInactivityPenaltyPointsPerWeek} PDL` : '0 PDL (Desativado)'}</b>.</li>
                           </ul>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
@@ -4491,10 +4778,17 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                 <div className="flex justify-end pt-4">
                   <button 
                     onClick={generateBracketHandler}
-                    disabled={participants.length < 2}
-                    className="bg-[#9333ea] hover:bg-[#7e22ce] disabled:bg-[#444] disabled:text-slate-500 text-white px-8 py-3 rounded-xl font-bold transition shadow-lg flex items-center gap-2 text-sm"
+                    disabled={isLeagueMode ? participants.length < 1 : participants.length < 2}
+                    className="bg-[#9333ea] hover:bg-[#7e22ce] disabled:bg-[#444] disabled:text-slate-500 text-white px-8 py-3 rounded-xl font-bold transition shadow-lg flex items-center gap-2 text-sm cursor-pointer"
                   >
-                    <PlayCircle size={18} /> {tournamentStarted ? 'Reiniciar Torneio' : 'Iniciar Torneio'}
+                    <PlayCircle size={18} />{' '}
+                    {tournamentStarted
+                      ? isLeagueMode
+                        ? 'Reiniciar Liga'
+                        : 'Reiniciar Torneio'
+                      : isLeagueMode
+                      ? 'Abrir Liga para Duelos Livres'
+                      : 'Iniciar Torneio'}
                   </button>
                 </div>
               )}
@@ -4797,70 +5091,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
         </div>
       )}
 
-      {/* MODAL SENHA TORNEIO OFICIAL */}
-      {showPasswordModal && (
-        <div className="fixed inset-0 z-[130] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1f1f1f] border-2 border-amber-500/80 w-full max-w-md rounded-2xl p-6 text-white space-y-5 shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
-                  <Crown size={22} className="fill-slate-950" />
-                </div>
-                <div>
-                  <h3 className="font-black text-lg text-white">Selo de Torneio Oficial</h3>
-                  <span className="text-[10px] text-amber-400 font-bold uppercase">Acesso Restrito ao Criador</span>
-                </div>
-              </div>
-              <button onClick={() => setShowPasswordModal(false)} className="text-slate-400 hover:text-white p-1">
-                <X size={20} />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Torneios oficiais concedem o selo dourado de autenticidade e ficam permanentemente destacados no Hall da Fama e histórico dos jogadores.
-              <br /><br />
-              Para validar o selo oficial, insira a senha da sua conta de criador:
-              <br />
-              <b className="text-amber-300 font-mono text-[11px]">({OFFICIAL_ADMIN_EMAIL})</b>
-            </p>
-
-            <div className="space-y-2">
-              <input 
-                type="password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleConfirmOfficialPassword()}
-                placeholder="Senha da conta pessoal..."
-                className="w-full bg-black border border-slate-700 rounded-xl p-3 text-sm text-white focus:border-amber-400 outline-none font-mono"
-                autoFocus
-              />
-              {passwordError && (
-                <p className="text-xs text-red-400 flex items-center gap-1 font-medium">
-                  <ShieldAlert size={13} /> {passwordError}
-                </p>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowPasswordModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmOfficialPassword}
-                disabled={!passwordInput || isVerifyingPassword}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black text-xs transition shadow-md disabled:opacity-50 flex items-center gap-1.5"
-              >
-                {isVerifyingPassword ? 'Validando...' : 'Autenticar Selo Oficial'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Fim do modal de compartilhamento */}
 
       {/* MODAL PÓDIO / CELEBRAÇÃO FINAL */}
       {showCelebrationModal && (
@@ -5089,8 +5320,13 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
           tournamentName={name || 'Copa Light Dark TCG'}
           match={activeOnlineDuelMatch}
           allCards={allCards}
-          isAdminOrCreator={isAdminOrCreator}
+          isAdminOrCreator={
+            canManageTournaments ||
+            isTournamentListedJudge ||
+            (!isOfficial && isCloudCreator && !isInviteLinkMode)
+          }
           currentUserUid={user?.uid}
+          currentUserEmail={user?.email || undefined}
           currentUserName={user?.displayName || undefined}
           referees={referees}
           initialRole={initialBroadcastRole}

@@ -13,7 +13,8 @@ import {
   UserCheck,
   AlertCircle,
   Sparkles,
-  X
+  X,
+  Gavel
 } from 'lucide-react';
 import { CollaboratorProfile } from '../types';
 import {
@@ -40,6 +41,7 @@ export const CollaboratorsManager: React.FC<{ onClose?: () => void }> = ({ onClo
   const [roleTitle, setRoleTitle] = useState('Colaborador de Lore & Dados');
   const [canEditLore, setCanEditLore] = useState(true);
   const [canEditCardLore, setCanEditCardLore] = useState(true);
+  const [canManageTournaments, setCanManageTournaments] = useState(false);
   const [selectedExistingUid, setSelectedExistingUid] = useState<string>('');
   const [userSearchQuery, setUserSearchQuery] = useState('');
 
@@ -82,6 +84,7 @@ export const CollaboratorsManager: React.FC<{ onClose?: () => void }> = ({ onClo
         roleTitle: roleTitle.trim() || 'Colaborador de Lore & Dados',
         canEditLore,
         canEditCardLore,
+        canManageTournaments,
         existingUid: selectedExistingUid || undefined
       });
 
@@ -109,7 +112,7 @@ export const CollaboratorsManager: React.FC<{ onClose?: () => void }> = ({ onClo
 
   const handleTogglePermission = async (
     collab: CollaboratorProfile,
-    field: 'canEditLore' | 'canEditCardLore'
+    field: 'canEditLore' | 'canEditCardLore' | 'canManageTournaments'
   ) => {
     setSaving(true);
     setFeedback(null);
@@ -120,6 +123,10 @@ export const CollaboratorsManager: React.FC<{ onClose?: () => void }> = ({ onClo
         roleTitle: collab.roleTitle,
         canEditLore: field === 'canEditLore' ? !collab.canEditLore : collab.canEditLore,
         canEditCardLore: field === 'canEditCardLore' ? !collab.canEditCardLore : collab.canEditCardLore,
+        canManageTournaments:
+          field === 'canManageTournaments'
+            ? !collab.canManageTournaments
+            : Boolean(collab.canManageTournaments),
         existingUid: collab.uid
       });
       setCollaborators(res.list);
@@ -396,6 +403,24 @@ export const CollaboratorsManager: React.FC<{ onClose?: () => void }> = ({ onClo
               </p>
             </div>
           </label>
+
+          <label className="flex items-start gap-3 p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer hover:border-cyan-500/40 transition md:col-span-2">
+            <input
+              type="checkbox"
+              checked={canManageTournaments}
+              onChange={(e) => setCanManageTournaments(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-cyan-500 rounded"
+            />
+            <div>
+              <div className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                <Gavel size={14} />
+                <span>Juiz de Torneios & Ligas (Gerenciar todos os campeonatos e jogos ao vivo)</span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Concede acesso total para visualizar, arbitrar, lançar resultados e gerenciar todos os campeonatos (oficiais e comunitários), sem permitir criar novos campeonatos com Selo Oficial.
+              </p>
+            </div>
+          </label>
         </div>
 
         <div className="flex justify-end pt-2">
@@ -495,6 +520,20 @@ export const CollaboratorsManager: React.FC<{ onClose?: () => void }> = ({ onClo
                   >
                     <Layers size={12} />
                     <span>Lore & Dados de Cartas: {collab.canEditCardLore !== false ? 'ATIVO' : 'OFF'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleTogglePermission(collab, 'canManageTournaments')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition flex items-center gap-1.5 ${
+                      collab.canManageTournaments
+                        ? 'bg-cyan-950/60 border-cyan-500/50 text-cyan-300'
+                        : 'bg-slate-900 border-slate-800 text-slate-500 line-through'
+                    }`}
+                  >
+                    <Gavel size={12} />
+                    <span>Juiz de Torneios: {collab.canManageTournaments ? 'ATIVO' : 'OFF'}</span>
                   </button>
                 </div>
               </div>

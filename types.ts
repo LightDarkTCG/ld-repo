@@ -357,6 +357,16 @@ export interface CollaboratorProfile {
   roleTitle: string;
   canEditLore: boolean;
   canEditCardLore: boolean;
+  canManageTournaments?: boolean;
+  createdAt: string;
+  createdBy?: string;
+}
+
+export interface OfficialJudgeProfile {
+  uid?: string;
+  email: string;
+  displayName: string;
+  roleTitle: string;
   createdAt: string;
   createdBy?: string;
 }

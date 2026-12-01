@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, SkipBack, SkipForward } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 
 export interface FullMicroTrack {
   youtubeId: string;
@@ -148,169 +148,207 @@ export const FULL_LIGHT_DARK_TRACKS: FullMicroTrack[] = [
 
 declare global {
   interface Window {
-    YT?: any;
-    onYouTubeIframeAPIReady?: () => void;
+    YT: any;
+    onYouTubeIframeAPIReady: () => void;
   }
 }
 
-interface NavbarSpotifyMicroPlayerProps {
-  isHomePage?: boolean;
+interface MusicSnapshot {
+  currentIndex: number;
+  isPlaying: boolean;
+  userPaused: boolean;
 }
 
-export const NavbarSpotifyMicroPlayer: React.FC<NavbarSpotifyMicroPlayerProps> = ({
-  isHomePage = true,
-}) => {
-  const [tracks] = useState<FullMicroTrack[]>(FULL_LIGHT_DARK_TRACKS);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
-  const playerRef = useRef<any>(null);
-  const playerReadyRef = useRef(false);
-  const userPausedRef = useRef(false);
-  const isHomePageRef = useRef(isHomePage);
-  const currentIndexRef = useRef(0);
-  const containerIdRef = useRef(`yt_micro_player_${Math.random().toString(36).slice(2, 8)}`);
+/**
+ * SINGLETON Global YouTube Audio Engine
+ * Garante que EXISTA APENAS UM ÚNICO player de áudio no site inteiro
+ * (evita o bug de 2 players tocando ao mesmo tempo no Desktop oculto + Menu Mobile,
+ * e faz o botão Pausar funcionar instantaneamente no celular mesmo durante buffering).
+ */
+class GlobalSoundtrackController {
+  private tracks = FULL_LIGHT_DARK_TRACKS;
+  private currentIndex = 0;
+  private isPlaying = false;
+  private userPaused = false;
+  private isHomePage = true;
+  private player: any = null;
+  private playerReady = false;
+  private initialized = false;
+  private listeners = new Set<() => void>();
+  private firstInteractionBound = false;
+  private visibilityBound = false;
 
-  isHomePageRef.current = isHomePage;
-  currentIndexRef.current = currentIndex;
-  const currentTrack = tracks[currentIndex] || tracks[0];
+  private get snapshot(): MusicSnapshot {
+    return {
+      currentIndex: this.currentIndex,
+      isPlaying: this.isPlaying,
+      userPaused: this.userPaused
+    };
+  }
 
-  const isAllowedToPlay = () => {
-    const isTabVisible = typeof document !== 'undefined' ? !document.hidden && document.visibilityState !== 'hidden' : true;
-    return isHomePageRef.current && isTabVisible && !userPausedRef.current;
-  };
+  private emit() {
+    this.listeners.forEach((fn) => fn());
+  }
 
-  const pausePlayerSilently = () => {
-    if (playerRef.current && playerReadyRef.current) {
+  public subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    this.ensureInitialized();
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public getState(): MusicSnapshot {
+    return this.snapshot;
+  }
+
+  public getTracks(): FullMicroTrack[] {
+    return this.tracks;
+  }
+
+  private isAllowedToPlay(): boolean {
+    const isTabVisible =
+      typeof document !== 'undefined'
+        ? !document.hidden && document.visibilityState !== 'hidden'
+        : true;
+    return this.isHomePage && isTabVisible && !this.userPaused;
+  }
+
+  public setIsHomePage(val: boolean) {
+    if (this.isHomePage === val) return;
+    this.isHomePage = val;
+    if (!val) {
+      this.pauseSilently();
+    } else {
+      this.resumeIfAllowed();
+    }
+  }
+
+  private pauseSilently() {
+    if (this.player && this.playerReady) {
       try {
-        playerRef.current.pauseVideo?.();
+        this.player.pauseVideo?.();
       } catch {
         // ignore
       }
     }
-    setIsPlaying(false);
+    if (this.isPlaying) {
+      this.isPlaying = false;
+      this.emit();
+    }
+  }
+
+  private resumeIfAllowed() {
+    if (!this.isAllowedToPlay() || !this.player || !this.playerReady) return;
+    try {
+      this.player.unMute?.();
+      this.player.setVolume?.(DEFAULT_VOLUME_PERCENT);
+      this.player.playVideo?.();
+      this.isPlaying = true;
+      this.emit();
+    } catch {
+      // ignore
+    }
+  }
+
+  private handleVisibilityChange = () => {
+    if (document.hidden || document.visibilityState === 'hidden') {
+      this.pauseSilently();
+    } else {
+      this.resumeIfAllowed();
+    }
   };
 
-  const resumePlayerIfAllowed = () => {
-    if (!isAllowedToPlay() || !playerRef.current || !playerReadyRef.current) return;
+  private handlePageHide = () => {
+    this.pauseSilently();
+  };
+
+  private handleFirstInteraction = (e: Event) => {
+    if (this.userPaused) {
+      this.unbindFirstInteraction();
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest('[data-spotify-micro-toggle="true"]') ||
+      target?.closest('[data-spotify-micro-control="true"]')
+    ) {
+      // Usuário clicou diretamente nos controles do player — deixa o botão decidir!
+      return;
+    }
+    if (!this.isAllowedToPlay() || !this.player || !this.playerReady) return;
+
     try {
-      playerRef.current.unMute?.();
-      playerRef.current.setVolume?.(DEFAULT_VOLUME_PERCENT);
-      playerRef.current.playVideo?.();
-      setIsPlaying(true);
+      const state = this.player.getPlayerState?.();
+      if (state !== 1) {
+        this.player.unMute?.();
+        this.player.setVolume?.(DEFAULT_VOLUME_PERCENT);
+        this.player.playVideo?.();
+      } else {
+        this.unbindFirstInteraction();
+      }
     } catch {
       // ignore
     }
   };
 
-  const advanceToNextTrack = () => {
-    setCurrentIndex((prev) => {
-      const next = (prev + 1) % tracks.length;
-      if (playerRef.current && playerReadyRef.current) {
-        try {
-          playerRef.current.setVolume(DEFAULT_VOLUME_PERCENT);
-          if (isAllowedToPlay()) {
-            playerRef.current.loadVideoById(tracks[next].youtubeId);
-            playerRef.current.playVideo();
-            setIsPlaying(true);
-          } else {
-            playerRef.current.cueVideoById(tracks[next].youtubeId);
-            setIsPlaying(false);
-          }
-        } catch {
-          // ignore
-        }
-      }
-      return next;
-    });
-  };
+  private bindFirstInteraction() {
+    if (this.firstInteractionBound || typeof window === 'undefined') return;
+    this.firstInteractionBound = true;
+    window.addEventListener('click', this.handleFirstInteraction, { passive: true });
+    window.addEventListener('keydown', this.handleFirstInteraction, { passive: true });
+  }
 
-  // Pause immediately when leaving the home page; resume when returning to the home page (if not manually paused)
-  useEffect(() => {
-    isHomePageRef.current = isHomePage;
-    if (!isHomePage) {
-      pausePlayerSilently();
-    } else {
-      resumePlayerIfAllowed();
+  private unbindFirstInteraction() {
+    if (!this.firstInteractionBound || typeof window === 'undefined') return;
+    this.firstInteractionBound = false;
+    window.removeEventListener('click', this.handleFirstInteraction);
+    window.removeEventListener('keydown', this.handleFirstInteraction);
+  }
+
+  private ensureInitialized() {
+    if (this.initialized || typeof window === 'undefined' || typeof document === 'undefined') return;
+    this.initialized = true;
+
+    if (!this.visibilityBound) {
+      this.visibilityBound = true;
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      window.addEventListener('pagehide', this.handlePageHide);
     }
-  }, [isHomePage]);
 
-  // Pause immediately when switching browser tabs; resume when returning to the tab on the home page
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.hidden || document.visibilityState === 'hidden') {
-        pausePlayerSilently();
-      } else {
-        resumePlayerIfAllowed();
-      }
-    };
+    this.bindFirstInteraction();
 
-    const handlePageHide = () => {
-      pausePlayerSilently();
-    };
+    const mountHostId = 'ld-global-yt-audio-host';
+    let host = document.getElementById(mountHostId);
+    if (!host) {
+      host = document.createElement('div');
+      host.id = mountHostId;
+      host.setAttribute('aria-hidden', 'true');
+      host.style.position = 'fixed';
+      host.style.width = '1px';
+      host.style.height = '1px';
+      host.style.left = '-9999px';
+      host.style.top = '-9999px';
+      host.style.opacity = '0';
+      host.style.pointerEvents = 'none';
+      host.style.overflow = 'hidden';
+      const inner = document.createElement('div');
+      inner.id = `${mountHostId}-player`;
+      host.appendChild(inner);
+      document.body.appendChild(host);
+    }
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', handlePageHide);
+    const createYTPlayer = () => {
+      if (this.player || !window.YT || !window.YT.Player) return;
+      const targetEl = document.getElementById(`${mountHostId}-player`);
+      if (!targetEl) return;
 
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pagehide', handlePageHide);
-    };
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const tryPlayCurrent = () => {
-      if (!isAllowedToPlay() || !playerRef.current || !playerReadyRef.current) return;
-      try {
-        playerRef.current.unMute?.();
-        playerRef.current.setVolume?.(DEFAULT_VOLUME_PERCENT);
-        playerRef.current.playVideo?.();
-      } catch {
-        // ignore
-      }
-    };
-
-    const handleFirstInteraction = (e: Event) => {
-      if (userPausedRef.current) {
-        cleanupListeners();
-        return;
-      }
-      if (!isAllowedToPlay()) return;
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('[data-spotify-micro-toggle="true"]')) {
-        cleanupListeners();
-        return;
-      }
-      if (!playerRef.current || !playerReadyRef.current) return;
-      try {
-        const state = playerRef.current.getPlayerState?.();
-        if (state !== 1) {
-          tryPlayCurrent();
-        } else {
-          cleanupListeners();
-        }
-      } catch {
-        tryPlayCurrent();
-      }
-    };
-
-    const cleanupListeners = () => {
-      window.removeEventListener('pointerdown', handleFirstInteraction);
-      window.removeEventListener('keydown', handleFirstInteraction);
-      window.removeEventListener('touchstart', handleFirstInteraction);
-    };
-
-    const initPlayer = () => {
-      if (!isMounted || !window.YT || !window.YT.Player) return;
-      if (playerRef.current) return;
-
-      playerRef.current = new window.YT.Player(containerIdRef.current, {
+      this.player = new window.YT.Player(targetEl, {
         height: '1',
         width: '1',
-        videoId: tracks[currentIndexRef.current].youtubeId,
+        videoId: this.tracks[this.currentIndex].youtubeId,
         playerVars: {
-          autoplay: isAllowedToPlay() ? 1 : 0,
+          autoplay: this.isAllowedToPlay() ? 1 : 0,
           controls: 0,
           disablekb: 1,
           fs: 0,
@@ -320,60 +358,65 @@ export const NavbarSpotifyMicroPlayer: React.FC<NavbarSpotifyMicroPlayerProps> =
         },
         events: {
           onReady: (event: any) => {
-            if (!isMounted) return;
-            playerReadyRef.current = true;
+            this.playerReady = true;
             try {
-              event.target.unMute();
-              event.target.setVolume(DEFAULT_VOLUME_PERCENT);
-              if (isAllowedToPlay()) {
-                event.target.playVideo();
+              if (this.isAllowedToPlay()) {
+                event.target.unMute?.();
+                event.target.setVolume?.(DEFAULT_VOLUME_PERCENT);
+                event.target.playVideo?.();
               } else {
-                event.target.pauseVideo();
-                setIsPlaying(false);
+                event.target.mute?.();
+                event.target.pauseVideo?.();
+                this.isPlaying = false;
+                this.emit();
               }
             } catch {
               // ignore
             }
           },
           onStateChange: (event: any) => {
-            if (!isMounted) return;
-            // YT.PlayerState: ENDED = 0, PLAYING = 1, PAUSED = 2
+            // YT.PlayerState: ENDED = 0, PLAYING = 1, PAUSED = 2, BUFFERING = 3
             if (event.data === 0) {
-              advanceToNextTrack();
+              this.advanceTrack(1);
             } else if (event.data === 1) {
-              // Guard: if not on home page or tab is hidden, force pause immediately
-              const isTabVisible = !document.hidden && document.visibilityState !== 'hidden';
-              if (!isHomePageRef.current || !isTabVisible || userPausedRef.current) {
+              if (!this.isAllowedToPlay()) {
                 try {
-                  event.target.pauseVideo();
+                  event.target.mute?.();
+                  event.target.pauseVideo?.();
                 } catch {
                   // ignore
                 }
-                setIsPlaying(false);
+                this.isPlaying = false;
+                this.emit();
                 return;
               }
               try {
-                event.target.unMute();
-                event.target.setVolume(DEFAULT_VOLUME_PERCENT);
+                event.target.unMute?.();
+                event.target.setVolume?.(DEFAULT_VOLUME_PERCENT);
               } catch {
                 // ignore
               }
-              setIsPlaying(true);
-              cleanupListeners();
+              this.isPlaying = true;
+              this.unbindFirstInteraction();
+              this.emit();
             } else if (event.data === 2) {
-              setIsPlaying(false);
+              if (this.isPlaying) {
+                this.isPlaying = false;
+                this.emit();
+              }
             }
           },
           onError: () => {
-            if (!isMounted) return;
-            advanceToNextTrack();
+            if (!this.userPaused) {
+              this.advanceTrack(1);
+            }
           }
         }
       });
     };
 
     if (window.YT && window.YT.Player) {
-      initPlayer();
+      createYTPlayer();
     } else {
       const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
       if (!existingScript) {
@@ -384,125 +427,198 @@ export const NavbarSpotifyMicroPlayer: React.FC<NavbarSpotifyMicroPlayerProps> =
       const prevCallback = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => {
         if (prevCallback) prevCallback();
-        initPlayer();
+        createYTPlayer();
       };
     }
+  }
 
-    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
-    window.addEventListener('keydown', handleFirstInteraction, { passive: true });
-    window.addEventListener('touchstart', handleFirstInteraction, { passive: true });
+  public togglePlay() {
+    this.ensureInitialized();
+    const p = this.player;
+    let ytState = -1;
+    try {
+      ytState = p && this.playerReady ? p.getPlayerState?.() : -1;
+    } catch {
+      ytState = -1;
+    }
 
-    return () => {
-      isMounted = false;
-      cleanupListeners();
-      if (playerRef.current && playerRef.current.destroy) {
+    // Se está tocando, carregando/buffering com intenção de tocar, ou ainda não pausado pelo usuário: PAUSA IMEDIATAMENTE
+    const shouldPause = this.isPlaying || ytState === 1 || ytState === 3;
+    if (shouldPause) {
+      this.userPaused = true;
+      this.isPlaying = false;
+      this.unbindFirstInteraction();
+      if (p && this.playerReady) {
         try {
-          playerRef.current.destroy();
+          p.mute?.();
+          p.pauseVideo?.();
         } catch {
           // ignore
         }
-        playerRef.current = null;
-        playerReadyRef.current = false;
       }
-    };
-  }, []);
+      this.emit();
+      return;
+    }
 
-  const togglePlay = () => {
-    const p = playerRef.current;
-    if (!p || !playerReadyRef.current) return;
+    // Caso contrário, retoma a reprodução (mesmo no celular, usando este gesto direto de clique!)
+    this.userPaused = false;
+    this.unbindFirstInteraction();
+    if (!this.isHomePage || (typeof document !== 'undefined' && document.hidden)) {
+      this.emit();
+      return;
+    }
 
-    try {
-      const state = p.getPlayerState?.();
-      if (state === 1 || isPlaying) {
-        userPausedRef.current = true;
-        p.pauseVideo();
-        setIsPlaying(false);
-      } else {
-        userPausedRef.current = false;
-        if (!isHomePageRef.current || document.hidden) return;
+    if (p && this.playerReady) {
+      try {
         p.unMute?.();
         p.setVolume?.(DEFAULT_VOLUME_PERCENT);
-        p.playVideo();
-        setIsPlaying(true);
+        p.playVideo?.();
+        this.isPlaying = true;
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
     }
-  };
+    this.emit();
+  }
 
-  const handlePrev = () => {
-    userPausedRef.current = false;
-    setCurrentIndex((prev) => {
-      const next = (prev - 1 + tracks.length) % tracks.length;
-      if (playerRef.current && playerReadyRef.current) {
-        try {
-          playerRef.current.unMute?.();
-          playerRef.current.setVolume?.(DEFAULT_VOLUME_PERCENT);
-          if (isAllowedToPlay()) {
-            playerRef.current.loadVideoById(tracks[next].youtubeId);
-            playerRef.current.playVideo();
-            setIsPlaying(true);
-          } else {
-            playerRef.current.cueVideoById(tracks[next].youtubeId);
-            setIsPlaying(false);
-          }
-        } catch {
-          // ignore
+  public advanceTrack(delta: number) {
+    this.ensureInitialized();
+    this.userPaused = false;
+    this.unbindFirstInteraction();
+    this.currentIndex = (this.currentIndex + delta + this.tracks.length) % this.tracks.length;
+
+    if (this.player && this.playerReady) {
+      try {
+        this.player.unMute?.();
+        this.player.setVolume?.(DEFAULT_VOLUME_PERCENT);
+        if (this.isAllowedToPlay()) {
+          this.player.loadVideoById(this.tracks[this.currentIndex].youtubeId);
+          this.player.playVideo?.();
+          this.isPlaying = true;
+        } else {
+          this.player.cueVideoById(this.tracks[this.currentIndex].youtubeId);
+          this.isPlaying = false;
         }
+      } catch {
+        // ignore
       }
-      return next;
+    }
+    this.emit();
+  }
+}
+
+const globalSoundtrack = new GlobalSoundtrackController();
+
+interface NavbarSpotifyMicroPlayerProps {
+  isHomePage?: boolean;
+  compact?: boolean;
+}
+
+export const NavbarSpotifyMicroPlayer: React.FC<NavbarSpotifyMicroPlayerProps> = ({
+  isHomePage = true,
+  compact = false
+}) => {
+  const [state, setState] = useState<MusicSnapshot>(() => globalSoundtrack.getState());
+  const tracks = globalSoundtrack.getTracks();
+  const currentTrack = tracks[state.currentIndex] || tracks[0];
+
+  useEffect(() => {
+    const unsub = globalSoundtrack.subscribe(() => {
+      setState(globalSoundtrack.getState());
     });
+    setState(globalSoundtrack.getState());
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    globalSoundtrack.setIsHomePage(isHomePage);
+  }, [isHomePage]);
+
+  const handleToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    globalSoundtrack.togglePlay();
   };
 
-  const handleNext = () => {
-    userPausedRef.current = false;
-    advanceToNextTrack();
+  const handlePrev = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    globalSoundtrack.advanceTrack(-1);
   };
+
+  const handleNext = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    globalSoundtrack.advanceTrack(1);
+  };
+
+  // Modo compacto para barra superior no celular (1 toque para pausar/tocar sem precisar abrir o menu)
+  if (compact) {
+    return (
+      <button
+        type="button"
+        data-spotify-micro-control="true"
+        data-spotify-micro-toggle="true"
+        onClick={handleToggle}
+        className={`flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition active:scale-95 touch-manipulation shrink-0 ${
+          state.isPlaying
+            ? 'bg-emerald-950/90 border-emerald-500/60 text-emerald-300'
+            : 'bg-[#0d0b18]/90 border-slate-700 text-slate-400'
+        }`}
+        title={state.isPlaying ? `Pausar música (${currentTrack.title})` : `Tocar música (${currentTrack.title})`}
+        aria-label={state.isPlaying ? 'Pausar música' : 'Tocar música'}
+      >
+        {state.isPlaying ? <Volume2 size={15} /> : <VolumeX size={15} />}
+        <span className="text-[10px] font-mono uppercase">
+          {state.isPlaying ? 'Som' : 'Mudo'}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <div
       data-tour-id="tour-music-player"
-      className="flex items-center gap-1 bg-slate-950/90 border border-slate-800 rounded-lg px-2 py-1 h-[30px] shrink-0 relative"
+      data-spotify-micro-control="true"
+      className="flex items-center gap-0.5 sm:gap-1 bg-slate-950/90 border border-slate-800 rounded-lg px-1.5 sm:px-2 py-0.5 h-[34px] sm:h-[30px] shrink-0 relative"
       title={`${currentTrack.fullTitle} (${currentTrack.durationLabel}) • Volume 40%`}
     >
-      {/* Hidden 1x1 YouTube Music / Topic Player for Full-Length Tracks */}
-      <div className="w-0 h-0 overflow-hidden opacity-0 pointer-events-none absolute">
-        <div id={containerIdRef.current} />
-      </div>
-
       <button
         type="button"
+        data-spotify-micro-control="true"
         onClick={handlePrev}
-        className="p-0.5 text-slate-400 hover:text-white transition active:scale-90"
+        className="w-7 h-7 sm:w-5 sm:h-5 flex items-center justify-center text-slate-400 hover:text-white transition active:scale-90 touch-manipulation"
         title="Música anterior"
+        aria-label="Música anterior"
       >
-        <SkipBack size={11} />
+        <SkipBack size={12} />
       </button>
 
       <button
         type="button"
+        data-spotify-micro-control="true"
         data-spotify-micro-toggle="true"
-        onClick={togglePlay}
-        className={`p-1 rounded transition active:scale-90 ${
-          isPlaying
-            ? 'text-emerald-400 hover:text-emerald-300'
-            : 'text-purple-400 hover:text-white'
+        onClick={handleToggle}
+        className={`w-7 h-7 sm:w-6 sm:h-6 flex items-center justify-center rounded transition active:scale-90 touch-manipulation ${
+          state.isPlaying
+            ? 'text-emerald-400 hover:text-emerald-300 bg-emerald-500/10'
+            : 'text-purple-400 hover:text-white bg-purple-500/10'
         }`}
-        title={isPlaying ? 'Pausar música' : 'Tocar música'}
+        title={state.isPlaying ? 'Pausar música' : 'Tocar música'}
+        aria-label={state.isPlaying ? 'Pausar música' : 'Tocar música'}
       >
-        {isPlaying ? <Pause size={12} /> : <Play size={12} />}
+        {state.isPlaying ? <Pause size={13} /> : <Play size={13} />}
       </button>
 
       <button
         type="button"
+        data-spotify-micro-control="true"
         onClick={handleNext}
-        className="p-0.5 text-slate-400 hover:text-white transition active:scale-90"
+        className="w-7 h-7 sm:w-5 sm:h-5 flex items-center justify-center text-slate-400 hover:text-white transition active:scale-90 touch-manipulation"
         title="Próxima música"
+        aria-label="Próxima música"
       >
-        <SkipForward size={11} />
+        <SkipForward size={12} />
       </button>
 
-      <span className="text-[10px] font-medium text-slate-300 max-w-[85px] xl:max-w-[110px] truncate select-none ml-0.5">
+      <span className="text-[10px] font-medium text-slate-300 max-w-[95px] xl:max-w-[115px] truncate select-none ml-0.5">
         {currentTrack.title}
       </span>
     </div>

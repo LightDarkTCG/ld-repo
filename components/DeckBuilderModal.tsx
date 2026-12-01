@@ -791,31 +791,34 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                       key={`${card.code || card.name}_${card.collection || ''}_${card.frame || ''}_${idx}`} 
                       className={`cursor-pointer group relative ${isInDeck ? 'opacity-50' : ''}`}
                     >
-                      <div className="absolute top-1 right-1 z-10 opacity-0 group-hover:opacity-100 transition flex flex-col gap-1">
+                      <div className="absolute top-1 right-1 z-10 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex flex-col gap-1">
                          {/* Info Button */}
                          <button 
+                           type="button"
                            onClick={(e) => { e.stopPropagation(); setInspectCard(card); }}
-                           className="bg-blue-600 text-white rounded-full p-1 shadow-lg hover:scale-110 transition"
+                           className="bg-blue-600/95 text-white rounded-full p-1.5 md:p-1 shadow-lg hover:scale-110 transition-transform touch-manipulation"
                            title="Ver Detalhes"
                          >
-                            <Eye size={12} />
+                            <Eye size={13} />
                          </button>
                          {/* Add Button */}
                          {!isInDeck && (
                            <>
                              <button 
-                               onClick={() => addToDeck(card, false)}
-                               className="bg-green-600 text-white rounded-full p-1 shadow-lg hover:scale-110 transition"
+                               type="button"
+                               onClick={(e) => { e.stopPropagation(); addToDeck(card, false); }}
+                               className="bg-green-600/95 text-white rounded-full p-1.5 md:p-1 shadow-lg hover:scale-110 transition-transform touch-manipulation"
                                title="Adicionar ao Deck Principal"
                              >
-                                <Plus size={12} />
+                                <Plus size={13} />
                              </button>
                              <button 
-                               onClick={() => addToDeck(card, true)}
-                               className="bg-teal-600 text-white rounded-full p-1 shadow-lg hover:scale-110 transition"
+                               type="button"
+                               onClick={(e) => { e.stopPropagation(); addToDeck(card, true); }}
+                               className="bg-teal-600/95 text-white rounded-full p-1.5 md:p-1 shadow-lg hover:scale-110 transition-transform touch-manipulation"
                                title="Adicionar ao Side Deck"
                              >
-                                <Layers size={12} />
+                                <Layers size={13} />
                              </button>
                            </>
                          )}

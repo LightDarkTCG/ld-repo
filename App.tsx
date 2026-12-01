@@ -2184,24 +2184,22 @@ export default function App() {
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
 
   useEffect(() => {
-    videoRefs.current.forEach((vid, i) => {
-      if (vid) {
-        if (!siteEffectsEnabled) {
-          vid.pause();
-        } else if (i === currentVideoIndex) {
-          vid.currentTime = 0;
-          vid.play().catch(e => console.log('Autoplay prevented', e));
-        } else {
-          vid.pause();
-        }
-      }
-    });
+    const activeVid = videoRefs.current[0];
+    if (!activeVid) return;
+    if (!siteEffectsEnabled) {
+      activeVid.pause();
+    } else {
+      activeVid.currentTime = 0;
+      activeVid.play().catch(() => {});
+    }
   }, [currentVideoIndex, siteEffectsEnabled]);
 
   useEffect(() => {
-    setCurrentVideoIndex(Math.floor(Math.random() * backgroundVideos.length));
+    if (backgroundVideos.length > 0) {
+      setCurrentVideoIndex(Math.floor(Math.random() * backgroundVideos.length));
+    }
     const handleScroll = () => { setScrolled(window.scrollY > 50); };
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, [backgroundVideos.length]);
 
@@ -2503,9 +2501,9 @@ export default function App() {
       <DuelBotModal isOpen={isDuelBotOpen} onClose={() => setIsDuelBotOpen(false)} />
       {adminMode !== 'none' && isAdmin && <AdminPanel adminType={adminMode} onClose={closeCurrentModal} />}
 
-      {/* Camada Global de Textura / Placeholder para as Abas Secundárias (TEX-08 a TEX-11) */}
+      {/* Camada Global de Textura / Placeholder para as Abas Secundárias (TEX-08 a TEX-11) — oculta no celular para máxima fluidez */}
       {(isCatalogOpen || isDeckBuilderOpen || isPopularCardsOpen || isSavedDecksOpen) && textures.catalog_deck_texture && (
-        <div className="fixed inset-0 z-[125] pointer-events-none">
+        <div className="hidden md:block fixed inset-0 z-[125] pointer-events-none">
           <ArcaneCyberTextureLayer
             slot={textures.catalog_deck_texture}
             variant="cyber-grid"
@@ -2515,7 +2513,7 @@ export default function App() {
         </div>
       )}
       {isLoreOpen && textures.lore_archivum_texture && (
-        <div className="fixed inset-0 z-[125] pointer-events-none">
+        <div className="hidden md:block fixed inset-0 z-[125] pointer-events-none">
           <ArcaneCyberTextureLayer
             slot={textures.lore_archivum_texture}
             variant="high-magic"
@@ -2525,7 +2523,7 @@ export default function App() {
         </div>
       )}
       {(isBuyModalOpen || isTournamentOpen || isChampionshipHistoryOpen || isAlbumOpen || isCollectorsRankingOpen || isUserProfileOpen) && textures.store_booster_texture && (
-        <div className="fixed inset-0 z-[125] pointer-events-none">
+        <div className="hidden md:block fixed inset-0 z-[125] pointer-events-none">
           <ArcaneCyberTextureLayer
             slot={textures.store_booster_texture}
             variant="hybrid"
@@ -2535,7 +2533,7 @@ export default function App() {
         </div>
       )}
       {(isGameOpen || isDuelBotOpen) && textures.duel_arena_texture && (
-        <div className="fixed inset-0 z-[125] pointer-events-none">
+        <div className="hidden md:block fixed inset-0 z-[125] pointer-events-none">
           <ArcaneCyberTextureLayer
             slot={textures.duel_arena_texture}
             variant="dark-magic"
@@ -2913,19 +2911,55 @@ export default function App() {
             )}
           </div>
 
-          <button className="md:hidden text-amber-200 p-1.5 border border-amber-500/30 bg-[#0d0b18]/80" onClick={() => setIsMenuOpen(!isMenuOpen)}>
-            {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
+          {/* Controles rápidos no topo do Celular: Música (1 toque), Carrinho e Menu */}
+          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+            <NavbarSpotifyMicroPlayer
+              compact
+              isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setIsMenuOpen(false);
+                setStoreInitialOrderId(null);
+                setStoreInitialTab('carrinho');
+                setIsBuyModalOpen(true);
+              }}
+              title="Abrir Carrinho"
+              aria-label="Abrir Carrinho"
+              className="relative p-2 bg-[#0d0b18]/90 border border-emerald-500/40 text-emerald-400 active:scale-95 transition touch-manipulation"
+            >
+              <ShoppingCart size={18} />
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              aria-label={isMenuOpen ? 'Fechar Menu' : 'Abrir Menu'}
+              className="text-amber-200 p-2 border border-amber-500/35 bg-[#0d0b18]/90 active:scale-95 transition touch-manipulation"
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+            >
+              {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </div>
         {/* Mobile Menu */}
         {isMenuOpen && (
-             <div className="md:hidden absolute top-full left-0 w-full bg-[#0a0a0c] border-b border-slate-800 p-4 flex flex-col gap-2.5 shadow-2xl animate-in slide-in-from-top-2">
+          <>
+            <div
+              className="md:hidden fixed inset-0 top-14 bg-black/65 z-40"
+              onClick={() => setIsMenuOpen(false)}
+            />
+            <div className="md:hidden absolute top-full left-0 w-full max-h-[calc(100dvh-64px)] overflow-y-auto overscroll-contain bg-[#0a0a0c] border-b border-slate-800 p-4 pb-8 flex flex-col gap-2.5 shadow-2xl z-50">
                 <ConhecaOSiteNavbarButton
                   onClick={() => {
                     setIsMenuOpen(false);
                     openTourAtSlide(0);
                   }}
-                  className="w-full justify-center py-2"
+                  className="w-full justify-center py-2.5"
                 />
                 <div className="flex items-center gap-2 flex-wrap">
                   <SiteEffectsToggleButton className="flex-1 justify-between" />
@@ -3022,59 +3056,98 @@ export default function App() {
                   </button>
                 ) : (
                   <div className="pt-2 border-t border-slate-800/80 flex flex-col gap-2">
-                    <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 px-3.5 py-2 rounded-lg text-xs">
-                      <span className="font-bold text-white truncate max-w-[170px]">{user.displayName || 'Jogador'}</span>
-                      <button
-                        onClick={() => {
-                          setTempDisplayName(user.displayName || '');
-                          setIsEditingDisplayName(true);
-                          setIsMenuOpen(false);
-                          setIsUserMenuOpen(true);
-                        }}
-                        className="text-purple-400 hover:text-purple-300 font-bold text-xs flex items-center gap-1"
-                      >
-                        <Edit2 size={12} /> Mudar Nome
-                      </button>
+                    <div className="bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 rounded-lg text-xs">
+                      {isEditingDisplayName ? (
+                        <div className="flex flex-col gap-2">
+                          <span className="text-[10px] text-purple-400 font-semibold uppercase tracking-wider">Mudar Nome de Exibição</span>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={tempDisplayName}
+                              onChange={(e) => setTempDisplayName(e.target.value)}
+                              maxLength={25}
+                              placeholder="Novo apelido..."
+                              className="bg-slate-950 border border-purple-500 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none w-full font-bold focus:ring-1 focus:ring-purple-400"
+                              autoFocus
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSaveDisplayName();
+                                if (e.key === 'Escape') setIsEditingDisplayName(false);
+                              }}
+                            />
+                            <button
+                              type="button"
+                              onClick={handleSaveDisplayName}
+                              disabled={isSavingDisplayName || !tempDisplayName.trim()}
+                              className="p-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-lg transition shrink-0"
+                              title="Salvar Nome"
+                            >
+                              <Check size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setIsEditingDisplayName(false)}
+                              className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition shrink-0"
+                              title="Cancelar"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-white truncate max-w-[170px]">{user.displayName || 'Jogador'}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTempDisplayName(user.displayName || '');
+                              setIsEditingDisplayName(true);
+                            }}
+                            className="text-purple-400 hover:text-purple-300 font-bold text-xs flex items-center gap-1 py-1 px-2 rounded bg-purple-950/60 border border-purple-500/30"
+                          >
+                            <Edit2 size={12} /> Mudar Nome
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <button 
                       onClick={() => { openUserProfile(null, 'wishlist'); setIsMenuOpen(false); }}
-                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
+                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
                     >
                       <Heart size={14} className="text-pink-400 fill-pink-400/20" /> Meu Perfil & Cartas que Procuro
                     </button>
 
                     <button 
                       onClick={() => { openUserProfile(null, 'most_wanted'); setIsMenuOpen(false); }}
-                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
+                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
                     >
                       <Flame size={14} className="text-amber-400 fill-amber-400/20" /> Cartas Mais Procuradas
                     </button>
 
                     <button 
                       onClick={() => { setIsAlbumOpen(true); setIsMenuOpen(false); }}
-                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
+                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
                     >
                       <BookmarkCheck size={14} className="text-purple-400" /> Meu Álbum de Coleção
                     </button>
 
                     <button 
                       onClick={() => { setIsCollectorsRankingOpen(true); setIsMenuOpen(false); }} 
-                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
+                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
                     >
                       <Trophy size={14} className="text-amber-400" /> Hall da Fama
                     </button>
 
                     <button 
                       onClick={() => { setIsSavedDecksOpen(true); setIsMenuOpen(false); }}
-                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
+                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
                     >
                       <Cloud size={14} className="text-purple-400" /> Meus Decks Salvos
                     </button>
 
                     <button 
                       onClick={() => { setIsChampionshipHistoryOpen(true); setIsMenuOpen(false); }}
-                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
+                      className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-slate-800"
                     >
                       <Award size={14} className="text-amber-400" /> Histórico de Campeonatos
                     </button>
@@ -3084,63 +3157,90 @@ export default function App() {
                         openUserProfile(null, 'orders');
                         setIsMenuOpen(false);
                       }}
-                      className="bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-emerald-800/60"
+                      className="bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-emerald-800/60"
                     >
                       <Truck size={14} className="text-emerald-400" /> Meus Pedidos & Rastreio
                     </button>
 
                     {isAdmin && (
-                      <button
-                        onClick={() => {
-                          downloadPresentationGuidePdf();
-                          setIsMenuOpen(false);
-                        }}
-                        className="bg-purple-950/70 hover:bg-purple-900/70 text-purple-200 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-purple-700/60"
-                      >
-                        <FileText size={14} className="text-purple-400" /> Baixar PDF de Apresentação (Vídeo)
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTextureModalSlotId(null);
+                            setIsTextureModalOpen(true);
+                            setIsMenuOpen(false);
+                          }}
+                          className="bg-cyan-950/70 hover:bg-cyan-900/70 text-cyan-200 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-cyan-700/60"
+                        >
+                          <Sparkles size={14} className="text-cyan-400" /> Temas & Texturas (Admin)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdminMode('store');
+                            setIsMenuOpen(false);
+                          }}
+                          className="bg-amber-950/70 hover:bg-amber-900/70 text-amber-200 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-amber-700/60"
+                        >
+                          <Package size={14} className="text-amber-400" /> Painel de Vendas & Frete (Admin)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadPresentationGuidePdf();
+                            setIsMenuOpen(false);
+                          }}
+                          className="bg-purple-950/70 hover:bg-purple-900/70 text-purple-200 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-purple-700/60"
+                        >
+                          <FileText size={14} className="text-purple-400" /> Baixar PDF de Apresentação (Vídeo)
+                        </button>
+                      </>
                     )}
 
                     <button 
                       onClick={() => { logout(); setIsMenuOpen(false); }}
-                      className="bg-red-950/80 border border-red-800 text-red-300 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm"
+                      className="bg-red-950/80 border border-red-800 text-red-300 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm"
                     >
                       <LogOut size={15} /> Sair da Conta
                     </button>
                   </div>
                 )}
-             </div>
+            </div>
+          </>
         )}
       </nav>
 
       {/* 1. Hero Section — Dark Magic x High Magic x Cyberpunk */}
       <header className="relative pt-28 pb-24 lg:pt-36 lg:pb-32 overflow-hidden min-h-[70vh] lg:min-h-[78vh] flex items-center">
         <div className="absolute top-0 left-0 w-full h-full z-0 overflow-hidden bg-[#05040a]">
-          {siteEffectsEnabled && backgroundVideos.map((vid: any, i: number) => {
-            const isActive = i === currentVideoIndex;
+          {siteEffectsEnabled && isOnHomePage && backgroundVideos.length > 0 && (() => {
+            const activeVid = backgroundVideos[currentVideoIndex] || backgroundVideos[0];
+            if (!activeVid?.url) return null;
             const resolvedPosition =
-              !vid.position || vid.position === 'center' ? 'center top' : vid.position;
+              !activeVid.position || activeVid.position === 'center' ? 'center top' : activeVid.position;
             return (
-              <video 
-                key={i} 
-                ref={el => videoRefs.current[i] = el}
-                src={vid.url}
-                autoPlay={isActive}
+              <video
+                key={activeVid.url}
+                ref={(el) => { videoRefs.current[0] = el; }}
+                src={activeVid.url}
+                autoPlay
                 muted
                 playsInline
+                preload="metadata"
                 controlsList="nodownload noplaybackrate"
                 disablePictureInPicture
                 onContextMenu={(e) => e.preventDefault()}
                 onEnded={() => {
-                  if (!vid.duration && isActive) {
+                  if (!activeVid.duration && backgroundVideos.length > 1) {
                     setCurrentVideoIndex((prev) => (prev + 1) % backgroundVideos.length);
                   }
-                }} 
-                className={`absolute top-0 left-0 w-full h-full object-cover pointer-events-none transition-opacity duration-1000 ${isActive ? 'opacity-50' : 'opacity-0'} ${vid.transition === 'none' ? 'duration-0' : 'duration-1000'}`}
+                }}
+                className="absolute top-0 left-0 w-full h-full object-cover pointer-events-none opacity-50"
                 style={{ objectPosition: resolvedPosition }}
               />
             );
-          })}
+          })()}
           {/* Camada de Textura / Placeholder TEX-01 (Hero) */}
           <ArcaneCyberTextureLayer
             slot={textures.hero_bg_texture}
@@ -3148,9 +3248,6 @@ export default function App() {
             showPlaceholderBadge={showPlaceholdersUI}
             onOpenConfig={handleOpenTextureSlotConfig}
           />
-          {siteEffectsEnabled && (
-            <div className="absolute inset-0 cyber-scanlines opacity-35 pointer-events-none" />
-          )}
           {/* Suave escurecimento no topo para leitura da navbar e gradiente intenso na base para não dar corte abrupto */}
           <div className="absolute inset-0 bg-gradient-to-b from-[#05040a]/80 via-[#05040a]/25 to-[#05040a] pointer-events-none"></div>
           <div className="absolute bottom-0 left-0 right-0 h-48 sm:h-64 md:h-72 bg-gradient-to-t from-[#05040a] via-[#05040a]/90 to-transparent pointer-events-none z-10"></div>

@@ -1257,7 +1257,6 @@ export const LoreView = ({
           {currentView === 'home' && (
             <div className="flex flex-col items-center justify-center min-h-[85vh] px-4 text-center relative overflow-hidden">
               <div className="absolute inset-0 pointer-events-none opacity-30" style={{ background: 'radial-gradient(ellipse at center, rgba(var(--primary-rgb),0.28), #05040a, #05040a)' }}></div>
-              <div className="absolute inset-0 cyber-scanlines opacity-25 pointer-events-none" />
 
               <div className="cyber-arcane-box max-w-5xl w-full p-8 sm:p-14 relative z-10 my-8">
                 <CyberArcaneCornerFrame accent="gold" />

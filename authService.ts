@@ -13,24 +13,37 @@ import {
 import { doc, getDoc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { auth, db, readBrowserCache, writeBrowserCache } from './firebase';
 import firebaseConfig from './firebase-applet-config.json';
-import { CollaboratorProfile } from './types';
+import { CollaboratorProfile, OfficialJudgeProfile } from './types';
 
 export const ADMIN_EMAILS: string[] = [
   'viniciuspdiasuzumaki@gmail.com'
 ];
 
 const COLLABORATORS_CACHE_KEY = 'ld_cache_collaborators_v1';
+const JUDGES_CACHE_KEY = 'ld_cache_judges_v1';
 
 let cachedCollaborators: CollaboratorProfile[] =
   readBrowserCache<CollaboratorProfile[]>(COLLABORATORS_CACHE_KEY) || [];
 
+let cachedJudges: OfficialJudgeProfile[] =
+  readBrowserCache<OfficialJudgeProfile[]>(JUDGES_CACHE_KEY) || [];
+
 const collabListeners = new Set<(list: CollaboratorProfile[]) => void>();
 let collabSnapshotInitialized = false;
+
+const judgeListeners = new Set<(list: OfficialJudgeProfile[]) => void>();
+let judgeSnapshotInitialized = false;
 
 function notifyCollaboratorListeners(list: CollaboratorProfile[]) {
   cachedCollaborators = list;
   writeBrowserCache(COLLABORATORS_CACHE_KEY, list);
   collabListeners.forEach((cb) => cb(list));
+}
+
+function notifyJudgeListeners(list: OfficialJudgeProfile[]) {
+  cachedJudges = list;
+  writeBrowserCache(JUDGES_CACHE_KEY, list);
+  judgeListeners.forEach((cb) => cb(list));
 }
 
 function ensureCollaboratorsListener() {
@@ -44,6 +57,28 @@ function ensureCollaboratorsListener() {
           notifyCollaboratorListeners(snap.data().list as CollaboratorProfile[]);
         } else {
           notifyCollaboratorListeners([]);
+        }
+      },
+      () => {
+        // Fallback silencioso
+      }
+    );
+  } catch {
+    // ignore
+  }
+}
+
+function ensureJudgesListener() {
+  if (judgeSnapshotInitialized || typeof window === 'undefined') return;
+  judgeSnapshotInitialized = true;
+  try {
+    onSnapshot(
+      doc(db, 'appSettings', 'judges'),
+      (snap) => {
+        if (snap.exists() && Array.isArray(snap.data()?.list)) {
+          notifyJudgeListeners(snap.data().list as OfficialJudgeProfile[]);
+        } else {
+          notifyJudgeListeners([]);
         }
       },
       () => {
@@ -74,9 +109,44 @@ export const getCollaboratorProfile = (user: User | null, listOverride?: Collabo
   );
 };
 
+export const getJudgeProfile = (user: User | null, listOverride?: OfficialJudgeProfile[]): OfficialJudgeProfile | null => {
+  if (!user) return null;
+  ensureJudgesListener();
+  const list = listOverride || cachedJudges;
+  const emailLower = (user.email || '').trim().toLowerCase();
+  return (
+    list.find(
+      (j) =>
+        (j.uid && j.uid === user.uid) ||
+        (emailLower && j.email.trim().toLowerCase() === emailLower)
+    ) || null
+  );
+};
+
 export const isUserCollaborator = (user: User | null): boolean => {
   if (!user) return false;
   return Boolean(getCollaboratorProfile(user));
+};
+
+export const isUserJudge = (
+  user: User | null,
+  judgesOverride?: OfficialJudgeProfile[],
+  collabsOverride?: CollaboratorProfile[]
+): boolean => {
+  if (!user) return false;
+  if (getJudgeProfile(user, judgesOverride)) return true;
+  const collab = getCollaboratorProfile(user, collabsOverride);
+  return Boolean(collab && collab.canManageTournaments === true);
+};
+
+export const canUserManageTournaments = (
+  user: User | null,
+  judgesOverride?: OfficialJudgeProfile[],
+  collabsOverride?: CollaboratorProfile[]
+): boolean => {
+  if (!user) return false;
+  if (isUserAdmin(user)) return true;
+  return isUserJudge(user, judgesOverride, collabsOverride);
 };
 
 export const canUserEditLore = (user: User | null): boolean => {
@@ -108,6 +178,21 @@ export async function fetchCollaboratorsList(): Promise<CollaboratorProfile[]> {
   return cachedCollaborators;
 }
 
+export async function fetchJudgesList(): Promise<OfficialJudgeProfile[]> {
+  ensureJudgesListener();
+  try {
+    const snap = await getDoc(doc(db, 'appSettings', 'judges'));
+    if (snap.exists() && Array.isArray(snap.data()?.list)) {
+      const list = snap.data().list as OfficialJudgeProfile[];
+      notifyJudgeListeners(list);
+      return list;
+    }
+  } catch (err) {
+    console.warn('Erro ao buscar lista de juízes:', err);
+  }
+  return cachedJudges;
+}
+
 export async function createOrSaveCollaboratorUser(params: {
   email: string;
   password?: string;
@@ -115,6 +200,7 @@ export async function createOrSaveCollaboratorUser(params: {
   roleTitle?: string;
   canEditLore?: boolean;
   canEditCardLore?: boolean;
+  canManageTournaments?: boolean;
   existingUid?: string;
 }): Promise<{ list: CollaboratorProfile[]; createdNewAuthAccount: boolean }> {
   const cleanEmail = params.email.trim().toLowerCase();
@@ -122,6 +208,7 @@ export async function createOrSaveCollaboratorUser(params: {
   const cleanRole = (params.roleTitle || 'Colaborador de Lore & Dados').trim();
   const canEditLore = params.canEditLore !== false;
   const canEditCardLore = params.canEditCardLore !== false;
+  const canManageTournaments = Boolean(params.canManageTournaments);
 
   if (!cleanEmail || !cleanEmail.includes('@')) {
     throw new Error('Informe um e-mail válido para o colaborador.');
@@ -153,7 +240,6 @@ export async function createOrSaveCollaboratorUser(params: {
     } catch (authErr: any) {
       await signOut(secondaryAuth).catch(() => {});
       if (authErr?.code === 'auth/email-already-in-use') {
-        // Se o e-mail já tem conta no site, apenas promovemos a conta existente a Colaborador
         createdNewAuthAccount = false;
       } else {
         throw new Error(getFriendlyAuthErrorMessage(authErr));
@@ -172,6 +258,7 @@ export async function createOrSaveCollaboratorUser(params: {
     roleTitle: cleanRole,
     canEditLore,
     canEditCardLore,
+    canManageTournaments,
     createdAt: existingEntry?.createdAt || new Date().toISOString(),
     createdBy: auth.currentUser?.email || 'admin'
   };
@@ -181,7 +268,6 @@ export async function createOrSaveCollaboratorUser(params: {
     newEntry
   ];
 
-  // Salva na configuração global de colaboradores
   await setDoc(
     doc(db, 'appSettings', 'collaborators'),
     JSON.parse(
@@ -193,7 +279,18 @@ export async function createOrSaveCollaboratorUser(params: {
     { merge: true }
   );
 
-  // Se temos o UID do colaborador, já gravamos o documento /collaborators/{uid} e /users/{uid}
+  // Sincroniza também na lista de juízes se tiver permissão de torneios ativada
+  if (canManageTournaments) {
+    await createOrSaveJudgeUser({
+      email: cleanEmail,
+      displayName: cleanName,
+      roleTitle: cleanRole || 'Juiz Oficial',
+      existingUid: finalUid
+    }).catch(() => {});
+  } else if (existingEntry?.canManageTournaments) {
+    await removeJudgeUser(cleanEmail, finalUid).catch(() => {});
+  }
+
   if (finalUid) {
     await setDoc(
       doc(db, 'collaborators', finalUid),
@@ -209,6 +306,7 @@ export async function createOrSaveCollaboratorUser(params: {
         email: cleanEmail,
         isCollaborator: true,
         collaboratorRole: cleanRole,
+        isJudge: canManageTournaments,
         lastLoginAt: serverTimestamp()
       },
       { merge: true }
@@ -254,6 +352,158 @@ export async function removeCollaboratorUser(email: string, uid?: string): Promi
   return nextList;
 }
 
+/**
+ * Adiciona ou promove um Juiz Oficial de Campeonatos (SOMENTE ADMIN).
+ * Juízes podem ver e gerenciar TODOS os torneios e ligas (oficiais e comunitários),
+ * lançar resultados, gerenciar rodadas e transmitir jogos ao vivo.
+ */
+export async function createOrSaveJudgeUser(params: {
+  email: string;
+  password?: string;
+  displayName: string;
+  roleTitle?: string;
+  existingUid?: string;
+}): Promise<{ list: OfficialJudgeProfile[]; createdNewAuthAccount: boolean }> {
+  if (!isUserAdmin(auth.currentUser)) {
+    throw new Error('Somente a conta do Administrador Oficial pode gerenciar Juízes.');
+  }
+
+  const cleanEmail = params.email.trim().toLowerCase();
+  const cleanName = params.displayName.trim() || cleanEmail.split('@')[0] || 'Juiz Oficial';
+  const cleanRole = (params.roleTitle || 'Juiz Oficial').trim();
+
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('Informe um e-mail válido para o Juiz.');
+  }
+
+  let resolvedUid = params.existingUid || '';
+  let createdNewAuthAccount = false;
+
+  if (params.password && params.password.trim().length > 0) {
+    if (params.password.trim().length < 6) {
+      throw new Error('A senha do novo Juiz deve ter pelo menos 6 caracteres.');
+    }
+    const secondaryAppName = 'CollaboratorCreatorApp';
+    const secondaryApp = getApps().some((a) => a.name === secondaryAppName)
+      ? getApp(secondaryAppName)
+      : initializeApp(firebaseConfig, secondaryAppName);
+    const secondaryAuth = getAuth(secondaryApp);
+
+    try {
+      const cred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, params.password.trim());
+      if (cred.user) {
+        resolvedUid = cred.user.uid;
+        createdNewAuthAccount = true;
+        await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
+      }
+      await signOut(secondaryAuth).catch(() => {});
+    } catch (authErr: any) {
+      await signOut(secondaryAuth).catch(() => {});
+      if (authErr?.code === 'auth/email-already-in-use') {
+        createdNewAuthAccount = false;
+      } else {
+        throw new Error(getFriendlyAuthErrorMessage(authErr));
+      }
+    }
+  }
+
+  const currentList = await fetchJudgesList();
+  const existingEntry = currentList.find((j) => j.email.toLowerCase() === cleanEmail);
+  const finalUid = resolvedUid || existingEntry?.uid || undefined;
+
+  const newEntry: OfficialJudgeProfile = {
+    ...(finalUid ? { uid: finalUid } : {}),
+    email: cleanEmail,
+    displayName: cleanName,
+    roleTitle: cleanRole,
+    createdAt: existingEntry?.createdAt || new Date().toISOString(),
+    createdBy: auth.currentUser?.email || 'admin'
+  };
+
+  const nextList = [
+    ...currentList.filter((j) => j.email.toLowerCase() !== cleanEmail),
+    newEntry
+  ];
+  const emails = Array.from(new Set(nextList.map((j) => j.email.trim().toLowerCase())));
+
+  await setDoc(
+    doc(db, 'appSettings', 'judges'),
+    JSON.parse(
+      JSON.stringify({
+        list: nextList,
+        emails,
+        updatedAt: new Date().toISOString()
+      })
+    ),
+    { merge: true }
+  );
+
+  if (finalUid) {
+    await setDoc(
+      doc(db, 'judges', finalUid),
+      JSON.parse(JSON.stringify(newEntry)),
+      { merge: true }
+    ).catch(() => {});
+
+    await setDoc(
+      doc(db, 'users', finalUid),
+      {
+        uid: finalUid,
+        displayName: cleanName,
+        email: cleanEmail,
+        isJudge: true,
+        judgeRole: cleanRole,
+        lastLoginAt: serverTimestamp()
+      },
+      { merge: true }
+    ).catch(() => {});
+  }
+
+  notifyJudgeListeners(nextList);
+  return { list: nextList, createdNewAuthAccount };
+}
+
+export async function removeJudgeUser(email: string, uid?: string): Promise<OfficialJudgeProfile[]> {
+  if (!isUserAdmin(auth.currentUser)) {
+    throw new Error('Somente a conta do Administrador Oficial pode remover Juízes.');
+  }
+
+  const cleanEmail = email.trim().toLowerCase();
+  const currentList = await fetchJudgesList();
+  const target = currentList.find((j) => j.email.toLowerCase() === cleanEmail);
+  const targetUid = uid || target?.uid;
+
+  const nextList = currentList.filter((j) => j.email.toLowerCase() !== cleanEmail);
+  const emails = Array.from(new Set(nextList.map((j) => j.email.trim().toLowerCase())));
+
+  await setDoc(
+    doc(db, 'appSettings', 'judges'),
+    JSON.parse(
+      JSON.stringify({
+        list: nextList,
+        emails,
+        updatedAt: new Date().toISOString()
+      })
+    ),
+    { merge: true }
+  );
+
+  if (targetUid) {
+    await deleteDoc(doc(db, 'judges', targetUid)).catch(() => {});
+    await setDoc(
+      doc(db, 'users', targetUid),
+      {
+        isJudge: false,
+        judgeRole: ''
+      },
+      { merge: true }
+    ).catch(() => {});
+  }
+
+  notifyJudgeListeners(nextList);
+  return nextList;
+}
+
 export const getFriendlyAuthErrorMessage = (error: any): string => {
   if (!error) return 'Erro desconhecido ao autenticar.';
   const code = error.code || '';
@@ -282,10 +532,17 @@ const syncUserProfile = async (user: User, fallbackName?: string) => {
     const snap = await getDoc(userRef);
     const displayName = user.displayName || fallbackName || 'Jogador';
 
-    // Verifica se o e-mail do usuário está na lista de colaboradores autorizados
-    const collabList = await fetchCollaboratorsList();
-    const matchedCollab = user.email
-      ? collabList.find((c) => c.email.toLowerCase() === user.email!.toLowerCase())
+    const [collabList, judgesList] = await Promise.all([
+      fetchCollaboratorsList(),
+      fetchJudgesList()
+    ]);
+
+    const emailLower = (user.email || '').trim().toLowerCase();
+    const matchedCollab = emailLower
+      ? collabList.find((c) => c.email.trim().toLowerCase() === emailLower)
+      : undefined;
+    const matchedJudge = emailLower
+      ? judgesList.find((j) => j.email.trim().toLowerCase() === emailLower)
       : undefined;
 
     if (!snap.exists()) {
@@ -297,6 +554,9 @@ const syncUserProfile = async (user: User, fallbackName?: string) => {
         ...(matchedCollab
           ? { isCollaborator: true, collaboratorRole: matchedCollab.roleTitle }
           : {}),
+        ...(matchedJudge
+          ? { isJudge: true, judgeRole: matchedJudge.roleTitle }
+          : {}),
         createdAt: serverTimestamp(),
         lastLoginAt: serverTimestamp()
       });
@@ -307,11 +567,14 @@ const syncUserProfile = async (user: User, fallbackName?: string) => {
         ...(matchedCollab
           ? { isCollaborator: true, collaboratorRole: matchedCollab.roleTitle }
           : {}),
+        ...(matchedJudge
+          ? { isJudge: true, judgeRole: matchedJudge.roleTitle }
+          : {}),
         lastLoginAt: serverTimestamp()
       }, { merge: true });
     }
 
-    // Se for colaborador, garante que o documento /collaborators/{uid} exista para as regras do Firestore
+    // Se for colaborador, garante que /collaborators/{uid} exista
     if (matchedCollab) {
       const updatedEntry: CollaboratorProfile = {
         ...matchedCollab,
@@ -323,18 +586,20 @@ const syncUserProfile = async (user: User, fallbackName?: string) => {
         JSON.parse(JSON.stringify(updatedEntry)),
         { merge: true }
       ).catch(() => {});
+    }
 
-      if (!matchedCollab.uid) {
-        const nextList = collabList.map((c) =>
-          c.email.toLowerCase() === matchedCollab.email.toLowerCase() ? updatedEntry : c
-        );
-        await setDoc(
-          doc(db, 'appSettings', 'collaborators'),
-          JSON.parse(JSON.stringify({ list: nextList, updatedAt: new Date().toISOString() })),
-          { merge: true }
-        ).catch(() => {});
-        notifyCollaboratorListeners(nextList);
-      }
+    // Se for juiz oficial, garante que /judges/{uid} exista (regras validam via appSettings/judges.emails)
+    if (matchedJudge) {
+      const updatedJudge: OfficialJudgeProfile = {
+        ...matchedJudge,
+        uid: user.uid,
+        displayName: matchedJudge.displayName || displayName
+      };
+      await setDoc(
+        doc(db, 'judges', user.uid),
+        JSON.parse(JSON.stringify(updatedJudge)),
+        { merge: true }
+      ).catch(() => {});
     }
   } catch (firestoreErr) {
     console.warn('Não foi possível sincronizar perfil no Firestore:', firestoreErr);
@@ -410,10 +675,8 @@ export const updateUserDisplayName = async (newName: string): Promise<void> => {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Usuário não autenticado.');
 
-  // Atualiza perfil no Firebase Auth
   await updateProfile(currentUser, { displayName: trimmed });
 
-  // Atualiza perfil na coleção do Firestore
   const userRef = doc(db, 'users', currentUser.uid);
   try {
     await setDoc(userRef, {
@@ -433,13 +696,22 @@ export const useAuth = () => {
     ensureCollaboratorsListener();
     return cachedCollaborators;
   });
+  const [judges, setJudges] = useState<OfficialJudgeProfile[]>(() => {
+    ensureJudgesListener();
+    return cachedJudges;
+  });
 
   useEffect(() => {
     ensureCollaboratorsListener();
+    ensureJudgesListener();
     const handleCollabUpdate = (list: CollaboratorProfile[]) => {
       setCollaborators([...list]);
     };
+    const handleJudgeUpdate = (list: OfficialJudgeProfile[]) => {
+      setJudges([...list]);
+    };
     collabListeners.add(handleCollabUpdate);
+    judgeListeners.add(handleJudgeUpdate);
 
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -452,12 +724,16 @@ export const useAuth = () => {
 
     return () => {
       collabListeners.delete(handleCollabUpdate);
+      judgeListeners.delete(handleJudgeUpdate);
       unsubscribe();
     };
   }, []);
 
   const collaboratorProfile = getCollaboratorProfile(user, collaborators);
+  const judgeProfile = getJudgeProfile(user, judges);
   const isCollaborator = Boolean(collaboratorProfile);
+  const isJudge = Boolean(judgeProfile || (collaboratorProfile && collaboratorProfile.canManageTournaments === true));
+  const canManageTournaments = Boolean(isAdmin || isJudge);
   const canEditLore = Boolean(isAdmin || (collaboratorProfile && collaboratorProfile.canEditLore !== false));
   const canEditCardLore = Boolean(isAdmin || (collaboratorProfile && collaboratorProfile.canEditCardLore !== false));
 
@@ -473,10 +749,14 @@ export const useAuth = () => {
     loading,
     isAdmin,
     isCollaborator,
+    isJudge,
+    canManageTournaments,
     collaboratorProfile,
+    judgeProfile,
     canEditLore,
     canEditCardLore,
     collaborators,
+    judges,
     loginWithGoogle,
     loginWithGuest,
     loginWithEmail,

@@ -858,7 +858,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                     e.stopPropagation();
                     setIsRareListModalOpen(true);
                   }}
-                  className={`group/rc relative aspect-[63/88] rounded-xl overflow-hidden border-2 border-amber-400/80 hover:border-amber-200 shadow-[-6px_6px_22px_rgba(0,0,0,0.85),0_0_20px_rgba(245,158,11,0.28)] bg-slate-950 shrink-0 cursor-pointer transition-all duration-300 hover:-translate-y-3 hover:scale-105 hover:z-40 ${overlapCardClass}`}
+                  className={`group/rc relative aspect-[63/88] rounded-xl overflow-hidden border-2 border-amber-400/80 hover:border-amber-200 shadow-[-6px_6px_18px_rgba(0,0,0,0.8)] bg-slate-950 shrink-0 cursor-pointer transition-transform duration-200 hover:-translate-y-2.5 hover:scale-105 hover:z-40 ${overlapCardClass}`}
                 >
                   <img
                     src={card.imageUrl}
@@ -866,7 +866,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                     className="w-full h-full object-fill"
                   />
                   {/* Bottom badge with ONLY the Collection name */}
-                  <div className="absolute bottom-1.5 inset-x-1.5 bg-black/85 backdrop-blur-md border border-amber-400/50 rounded-md px-1.5 py-0.5 text-center pointer-events-none">
+                  <div className="absolute bottom-1.5 inset-x-1.5 bg-black/90 border border-amber-400/50 rounded-md px-1.5 py-0.5 text-center pointer-events-none">
                     <div className="text-[9px] sm:text-[10px] font-mono font-bold text-amber-300 uppercase tracking-wider truncate">
                       {card.collection || rareShowcaseCollection}
                     </div>
@@ -1096,14 +1096,14 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                     key={card.id || idx}
                     type="button"
                     onClick={() => setInspectingRareCard(card)}
-                    className="group relative aspect-[63/88] rounded-xl overflow-hidden border-2 border-amber-400/60 hover:border-amber-300 bg-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.18)] hover:shadow-[0_0_28px_rgba(245,158,11,0.4)] transition-all duration-200 hover:scale-[1.03] cursor-pointer"
+                    className="group relative aspect-[63/88] rounded-xl overflow-hidden border-2 border-amber-400/60 hover:border-amber-300 bg-slate-950 shadow-lg transition-transform duration-200 hover:scale-[1.03] cursor-pointer"
                   >
                     <img
                       src={card.imageUrl}
                       alt={card.collection || rareShowcaseCollection}
                       className="w-full h-full object-fill"
                     />
-                    <div className="absolute bottom-1.5 inset-x-1.5 bg-black/85 backdrop-blur-md border border-amber-400/50 rounded-md px-2 py-0.5 text-center pointer-events-none">
+                    <div className="absolute bottom-1.5 inset-x-1.5 bg-black/90 border border-amber-400/50 rounded-md px-2 py-0.5 text-center pointer-events-none">
                       <div className="text-[10px] font-mono font-bold text-amber-300 uppercase tracking-wider truncate">
                         {card.collection || rareShowcaseCollection}
                       </div>

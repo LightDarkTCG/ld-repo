@@ -120,8 +120,8 @@ export const DEFAULT_THEME_TEXTURES: Record<string, ThemeTextureSlot> = {
     opacity: 0.48,
     blendMode: 'screen',
     animationEffect: 'cyber_circuit_pulse',
-    imageMotionEffect: 'hologram_scan',
-    mouseReactiveEffect: 'cyber_scanner_lock',
+    imageMotionEffect: 'static',
+    mouseReactiveEffect: 'parallax_glow',
     animationSpeed: 1.15,
     effectIntensity: 0.8,
     showProceduralOverlayWithImage: true
@@ -133,13 +133,13 @@ export const DEFAULT_THEME_TEXTURES: Record<string, ThemeTextureSlot> = {
     themePillar: 'Cyberpunk Futurista',
     recommendedSize: '1920x900px (PNG/WebP)',
     description:
-      'Fundo de forja tecnológica, grade hexagonal futurista com pulsos de dados e reação magnética ao cursor.',
+      'Fundo de forja tecnológica, grade hexagonal futurista com pulsos de dados e brilho suave.',
     imageUrl: '',
     opacity: 0.5,
     blendMode: 'screen',
     animationEffect: 'cyber_circuit_pulse',
     imageMotionEffect: 'pan_drift',
-    mouseReactiveEffect: 'cyber_scanner_lock',
+    mouseReactiveEffect: 'parallax_glow',
     animationSpeed: 1.0,
     effectIntensity: 0.85,
     showProceduralOverlayWithImage: true
@@ -228,8 +228,8 @@ export const DEFAULT_THEME_TEXTURES: Record<string, ThemeTextureSlot> = {
     opacity: 0.4,
     blendMode: 'screen',
     animationEffect: 'cyber_circuit_pulse',
-    imageMotionEffect: 'hologram_scan',
-    mouseReactiveEffect: 'cyber_scanner_lock',
+    imageMotionEffect: 'pan_drift',
+    mouseReactiveEffect: 'parallax_glow',
     animationSpeed: 1.0,
     effectIntensity: 0.8,
     showProceduralOverlayWithImage: true
@@ -517,7 +517,7 @@ interface ShockwaveRipple {
 }
 
 /**
- * Helper to draw a detailed 6-branched crystalline snowflake on Canvas
+ * Lightweight 6-branched crystalline snowflake renderer
  */
 const drawCrystalSnowflake = (
   ctx: CanvasRenderingContext2D,
@@ -533,45 +533,31 @@ const drawCrystalSnowflake = (
   ctx.rotate(rotation);
   ctx.globalAlpha = Math.min(1, Math.max(0.05, alpha));
   ctx.strokeStyle = tintColor;
-  ctx.lineWidth = Math.max(1, radius * 0.16);
+  ctx.lineWidth = Math.max(0.9, radius * 0.16);
   ctx.lineCap = 'round';
 
-  for (let i = 0; i < 6; i++) {
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, -radius);
-
-    // Side crystalline branches
-    const b1 = radius * 0.52;
-    const b1Len = radius * 0.34;
-    ctx.moveTo(0, -b1);
-    ctx.lineTo(-b1Len * 0.7, -b1 - b1Len * 0.7);
-    ctx.moveTo(0, -b1);
-    ctx.lineTo(b1Len * 0.7, -b1 - b1Len * 0.7);
-
-    if (radius > 5.5) {
-      const b2 = radius * 0.78;
-      const b2Len = radius * 0.22;
-      ctx.moveTo(0, -b2);
-      ctx.lineTo(-b2Len * 0.7, -b2 - b2Len * 0.7);
-      ctx.moveTo(0, -b2);
-      ctx.lineTo(b2Len * 0.7, -b2 - b2Len * 0.7);
-    }
-
-    ctx.stroke();
-    ctx.rotate(Math.PI / 3);
-  }
-
-  // Glowing center crystal core
-  ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(0, 0, Math.max(1, radius * 0.18), 0, Math.PI * 2);
-  ctx.fill();
+  // 3 crossing diameters = 6 arms in a single stroke call
+  for (let i = 0; i < 3; i++) {
+    const ang = (i * Math.PI) / 3;
+    const cx = Math.cos(ang) * radius;
+    const cy = Math.sin(ang) * radius;
+    ctx.moveTo(-cx, -cy);
+    ctx.lineTo(cx, cy);
+  }
+  ctx.stroke();
+
+  if (radius > 4.5) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1, radius * 0.18), 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 };
 
 /**
- * Helper to draw an animated 3D-shaded hanging or floating Christmas Bauble (Bola de Natal)
+ * Lightweight 3D-shaded Christmas Bauble (no ctx.clip, single gradient)
  */
 const drawChristmasBauble = (
   ctx: CanvasRenderingContext2D,
@@ -582,92 +568,52 @@ const drawChristmasBauble = (
   radius: number,
   angle: number,
   styleIndex: number,
-  elapsed: number,
+  _elapsed: number,
   hasString: boolean
 ) => {
   ctx.save();
 
-  // 1. Hanging Golden Cord from top
   if (hasString) {
-    const cordGrad = ctx.createLinearGradient(anchorX, anchorY, ballX, ballY - radius);
-    cordGrad.addColorStop(0, 'rgba(251, 191, 36, 0.35)');
-    cordGrad.addColorStop(0.5, 'rgba(239, 68, 68, 0.75)');
-    cordGrad.addColorStop(1, 'rgba(251, 191, 36, 0.95)');
     ctx.beginPath();
-    ctx.strokeStyle = cordGrad;
-    ctx.lineWidth = 1.35;
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+    ctx.lineWidth = 1.2;
     ctx.moveTo(anchorX, anchorY);
     ctx.lineTo(ballX, ballY - radius * 0.95);
     ctx.stroke();
-
-    // Small festive bow / pin at anchor
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.arc(anchorX, anchorY + 2, 2.6, 0, Math.PI * 2);
-    ctx.fill();
   }
 
   ctx.translate(ballX, ballY);
   ctx.rotate(angle);
 
-  // 2. Soft Crimson / Gold Festive Aura Glow behind Bauble
   const isGoldVariant = styleIndex % 4 === 2;
   const isRubyStripeVariant = styleIndex % 4 === 1;
-  const glowRadius = radius * 2.15;
-  const aura = ctx.createRadialGradient(0, 0, radius * 0.3, 0, 0, glowRadius);
-  if (isGoldVariant) {
-    aura.addColorStop(0, 'rgba(251, 191, 36, 0.38)');
-    aura.addColorStop(0.5, 'rgba(239, 68, 68, 0.18)');
-    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  } else {
-    aura.addColorStop(0, 'rgba(239, 68, 68, 0.45)');
-    aura.addColorStop(0.55, 'rgba(220, 38, 38, 0.18)');
-    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  }
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(0, 0, glowRadius, 0, Math.PI * 2);
-  ctx.fill();
 
-  // 3. Golden Crown Cap & Hanging Ring at top of Christmas Ball
-  const capW = Math.max(5, radius * 0.46);
-  const capH = Math.max(3.5, radius * 0.28);
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 1.25;
-  ctx.beginPath();
-  ctx.arc(0, -radius - capH * 0.75, capW * 0.28, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const capGrad = ctx.createLinearGradient(-capW / 2, -radius - capH, capW / 2, -radius);
-  capGrad.addColorStop(0, '#fde68a');
-  capGrad.addColorStop(0.5, '#d97706');
-  capGrad.addColorStop(1, '#fbbf24');
-  ctx.fillStyle = capGrad;
+  // Golden Cap
+  const capW = Math.max(4, radius * 0.44);
+  const capH = Math.max(3, radius * 0.25);
+  ctx.fillStyle = '#fbbf24';
   ctx.fillRect(-capW / 2, -radius - capH * 0.55, capW, capH * 0.75);
 
-  // 4. Main 3D Metallic Sphere Body (Primary Color = Vibrant Christmas Red)
+  // Main Sphere Body (single radial gradient)
   const sphereGrad = ctx.createRadialGradient(
     -radius * 0.34,
     -radius * 0.34,
-    radius * 0.08,
+    radius * 0.1,
     0,
     0,
     radius
   );
   if (isGoldVariant) {
     sphereGrad.addColorStop(0, '#fffbeb');
-    sphereGrad.addColorStop(0.25, '#fbbf24');
-    sphereGrad.addColorStop(0.68, '#d97706');
+    sphereGrad.addColorStop(0.35, '#fbbf24');
     sphereGrad.addColorStop(1, '#78350f');
   } else if (isRubyStripeVariant) {
     sphereGrad.addColorStop(0, '#ffe4e6');
-    sphereGrad.addColorStop(0.22, '#f43f5e');
-    sphereGrad.addColorStop(0.65, '#be123c');
+    sphereGrad.addColorStop(0.32, '#f43f5e');
     sphereGrad.addColorStop(1, '#4c0519');
   } else {
     sphereGrad.addColorStop(0, '#fecaca');
-    sphereGrad.addColorStop(0.22, '#ef4444');
-    sphereGrad.addColorStop(0.65, '#b91c1c');
+    sphereGrad.addColorStop(0.32, '#ef4444');
     sphereGrad.addColorStop(1, '#450a0a');
   }
 
@@ -676,69 +622,19 @@ const drawChristmasBauble = (
   ctx.fillStyle = sphereGrad;
   ctx.fill();
 
-  // Clip inside sphere for festive bands & motifs
-  ctx.save();
+  // Equatorial festive band (drawn cleanly within circle without expensive clip)
+  ctx.strokeStyle = isGoldVariant ? 'rgba(220, 38, 38, 0.8)' : 'rgba(253, 224, 71, 0.8)';
+  ctx.lineWidth = Math.max(1.2, radius * 0.13);
   ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.clip();
-
-  // Festive Gold / White Equatorial Band & Pattern on the Christmas Ball
-  ctx.strokeStyle = isGoldVariant ? 'rgba(220, 38, 38, 0.85)' : 'rgba(253, 224, 71, 0.85)';
-  ctx.lineWidth = Math.max(1.4, radius * 0.15);
-  ctx.beginPath();
-  ctx.moveTo(-radius * 1.1, 0);
-  ctx.quadraticCurveTo(0, radius * 0.24, radius * 1.1, 0);
+  ctx.moveTo(-radius * 0.92, 0);
+  ctx.quadraticCurveTo(0, radius * 0.2, radius * 0.92, 0);
   ctx.stroke();
 
-  if (radius >= 11) {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.lineWidth = 0.9;
-    ctx.setLineDash([2.5, 2.5]);
-    ctx.beginPath();
-    ctx.moveTo(-radius * 1.1, -radius * 0.24);
-    ctx.quadraticCurveTo(0, 0, radius * 1.1, -radius * 0.24);
-    ctx.moveTo(-radius * 1.1, radius * 0.24);
-    ctx.quadraticCurveTo(0, radius * 0.48, radius * 1.1, radius * 0.24);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  ctx.restore();
-
-  // 5. Outer Metallic Rim Highlight
-  ctx.strokeStyle = isGoldVariant ? 'rgba(253, 224, 71, 0.65)' : 'rgba(248, 113, 113, 0.65)';
-  ctx.lineWidth = 1;
+  // Specular highlight dot
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
   ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // 6. Specular Glossy Light Reflection & Twinkle Star
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
-  ctx.beginPath();
-  ctx.ellipse(
-    -radius * 0.34,
-    -radius * 0.34,
-    radius * 0.22,
-    radius * 0.12,
-    -Math.PI / 4,
-    0,
-    Math.PI * 2
-  );
+  ctx.arc(-radius * 0.32, -radius * 0.32, radius * 0.17, 0, Math.PI * 2);
   ctx.fill();
-
-  const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(elapsed * 3.2 + styleIndex * 1.7));
-  if (twinkle > 0.65) {
-    ctx.strokeStyle = `rgba(255, 255, 255, ${twinkle})`;
-    ctx.lineWidth = 1.1;
-    const sx = -radius * 0.36;
-    const sy = -radius * 0.36;
-    const sr = radius * 0.24 * twinkle;
-    ctx.beginPath();
-    ctx.moveTo(sx - sr, sy);
-    ctx.lineTo(sx + sr, sy);
-    ctx.moveTo(sx, sy - sr);
-    ctx.lineTo(sx, sy + sr);
-    ctx.stroke();
-  }
 
   ctx.restore();
 };
@@ -764,22 +660,40 @@ const ProceduralAnimatedCanvas: React.FC<{
     if (effect === 'none' && mouseEffect === 'none') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
+    const isCoarseMobile =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 ||
+        (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches));
+
+    const renderScale = isCoarseMobile ? 0.48 : 0.65;
+    const maxW = isCoarseMobile ? 480 : 900;
+    const maxH = isCoarseMobile ? 340 : 540;
+    const targetFrameMs = isCoarseMobile ? 55 : 36; // ~18fps mobile, ~28fps desktop
+
     let animId = 0;
-    let width = (canvas.width = canvas.parentElement?.clientWidth || 800);
-    let height = (canvas.height = canvas.parentElement?.clientHeight || 450);
+    let isRunning = false;
+    let isInView = true;
+    let lastFrameTime = 0;
+
+    let cssWidth = canvas.parentElement?.clientWidth || 800;
+    let cssHeight = canvas.parentElement?.clientHeight || 450;
+    let width = (canvas.width = Math.min(maxW, Math.max(180, Math.round(cssWidth * renderScale))));
+    let height = (canvas.height = Math.min(maxH, Math.max(100, Math.round(cssHeight * renderScale))));
 
     const handleResize = () => {
       if (!canvas || !canvas.parentElement) return;
-      width = canvas.width = Math.max(200, canvas.parentElement.clientWidth);
-      height = canvas.height = Math.max(120, canvas.parentElement.clientHeight);
+      cssWidth = Math.max(200, canvas.parentElement.clientWidth);
+      cssHeight = Math.max(120, canvas.parentElement.clientHeight);
+      width = canvas.width = Math.min(maxW, Math.max(180, Math.round(cssWidth * renderScale)));
+      height = canvas.height = Math.min(maxH, Math.max(100, Math.round(cssHeight * renderScale)));
     };
 
-    window.addEventListener('resize', handleResize);
+    window.addEventListener('resize', handleResize, { passive: true });
 
-    // Mouse state relative to this canvas
+    // Mouse state relative to this canvas (internal coordinates)
     const mouse = {
       targetX: width * 0.5,
       targetY: height * 0.5,
@@ -792,70 +706,40 @@ const ProceduralAnimatedCanvas: React.FC<{
     };
 
     const trailSparks: SparkTrailParticle[] = [];
-    const ripples: ShockwaveRipple[] = [];
 
     const spawnTrailSpark = (x: number, y: number, mvx: number, mvy: number) => {
-      if (trailSparks.length > 48) return;
+      if (trailSparks.length > 20) return;
       const palette =
         effect === 'christmas_festive'
           ? ['#ef4444', '#ffffff', '#fbbf24', '#f43f5e']
           : ['#d4af37', '#06b6d4', '#a855f7', '#f43f5e'];
       trailSparks.push({
-        x: x + (Math.random() - 0.5) * 14,
-        y: y + (Math.random() - 0.5) * 14,
-        vx: (Math.random() - 0.5) * 1.4 - mvx * 0.08,
+        x: x + (Math.random() - 0.5) * 10,
+        y: y + (Math.random() - 0.5) * 10,
+        vx: (Math.random() - 0.5) * 1.2 - mvx * 0.06,
         vy:
           effect === 'christmas_festive'
-            ? 0.4 + Math.random() * 1.1 - mvy * 0.06
-            : -0.6 - Math.random() * 1.2 - mvy * 0.08,
-        r: 1.5 + Math.random() * 2.6,
+            ? 0.35 + Math.random() * 0.9 - mvy * 0.05
+            : -0.5 - Math.random() * 1.0 - mvy * 0.06,
+        r: 1.2 + Math.random() * 2.0,
         life: 0,
-        maxLife: 26 + Math.random() * 22,
+        maxLife: 18 + Math.random() * 14,
         color: palette[Math.floor(Math.random() * palette.length)],
-        isSnowflake: effect === 'christmas_festive' && Math.random() > 0.35
+        isSnowflake: effect === 'christmas_festive' && Math.random() > 0.45
       });
     };
 
-    const spawnRipple = (x: number, y: number, maxR = 140) => {
-      if (ripples.length > 6) ripples.shift();
-      ripples.push({
-        x,
-        y,
-        radius: 6,
-        maxRadius: maxR,
-        alpha: 0.85,
-        color:
-          effect === 'christmas_festive'
-            ? Math.random() > 0.35
-              ? '#ef4444'
-              : '#fbbf24'
-            : Math.random() > 0.5
-            ? '#06b6d4'
-            : '#d4af37'
-      });
-    };
-
-    const canUseFineMouse = () => {
-      if (typeof window === 'undefined') return false;
-      if (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
-        return false;
-      }
-      return true;
-    };
+    let lastPointerCheck = 0;
 
     const handleWindowPointerMove = (e: PointerEvent) => {
-      // Ignora completamente eventos de touch / caneta em celulares e tablets (somente mouse)
-      if ((e.pointerType && e.pointerType !== 'mouse') || !canUseFineMouse()) {
-        if (mouse.isInside) {
-          mouse.isInside = false;
-          onMouseNormUpdateRef.current?.(0, 0, false);
-        }
-        return;
-      }
+      if (!isInView || document.hidden) return;
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      const now = performance.now();
+      if (now - lastPointerCheck < 32) return; // throttle mousemove to ~30Hz
+      lastPointerCheck = now;
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
-      // Only process if container is visible in viewport
-      if (rect.bottom < -50 || rect.top > window.innerHeight + 50 || rect.width === 0) {
+      if (rect.bottom < -40 || rect.top > window.innerHeight + 40 || rect.width === 0) {
         if (mouse.isInside) {
           mouse.isInside = false;
           onMouseNormUpdateRef.current?.(0, 0, false);
@@ -863,15 +747,17 @@ const ProceduralAnimatedCanvas: React.FC<{
         return;
       }
 
-      const localX = e.clientX - rect.left;
-      const localY = e.clientY - rect.top;
+      const rawX = e.clientX - rect.left;
+      const rawY = e.clientY - rect.top;
       const inside =
-        localX >= -40 &&
-        localX <= rect.width + 40 &&
-        localY >= -40 &&
-        localY <= rect.height + 40;
+        rawX >= -30 &&
+        rawX <= rect.width + 30 &&
+        rawY >= -30 &&
+        rawY <= rect.height + 30;
 
       if (inside) {
+        const localX = (rawX / Math.max(1, rect.width)) * width;
+        const localY = (rawY / Math.max(1, rect.height)) * height;
         const dx = localX - mouse.targetX;
         const dy = localY - mouse.targetY;
         mouse.vx = dx;
@@ -879,19 +765,16 @@ const ProceduralAnimatedCanvas: React.FC<{
         mouse.targetX = localX;
         mouse.targetY = localY;
         mouse.isInside = true;
-        mouse.lastMoveTime = performance.now();
+        mouse.lastMoveTime = now;
 
         if (mouseEffect !== 'none') {
-          const nx = (localX / Math.max(1, rect.width) - 0.5) * 2;
-          const ny = (localY / Math.max(1, rect.height) - 0.5) * 2;
+          const nx = (rawX / Math.max(1, rect.width) - 0.5) * 2;
+          const ny = (rawY / Math.max(1, rect.height) - 0.5) * 2;
           onMouseNormUpdateRef.current?.(nx, ny, true);
 
           const speedMag = Math.hypot(dx, dy);
-          if (speedMag > 4) {
+          if (speedMag > 6) {
             spawnTrailSpark(localX, localY, dx, dy);
-          }
-          if (speedMag > 42 && ripples.length < 2) {
-            spawnRipple(localX, localY, 95);
           }
         }
       } else if (mouse.isInside) {
@@ -901,69 +784,77 @@ const ProceduralAnimatedCanvas: React.FC<{
     };
 
     const handleWindowPointerDown = (e: PointerEvent) => {
-      // Ignora completamente toques em celulares (somente clique real de mouse)
-      if ((e.pointerType && e.pointerType !== 'mouse') || !canUseFineMouse()) return;
+      if (!isInView || document.hidden) return;
+      if (e.pointerType && e.pointerType !== 'mouse') return;
       if (mouseEffect === 'none' || !canvas) return;
       const rect = canvas.getBoundingClientRect();
-      const localX = e.clientX - rect.left;
-      const localY = e.clientY - rect.top;
-      if (localX >= 0 && localX <= rect.width && localY >= 0 && localY <= rect.height) {
-        spawnRipple(localX, localY, 175);
-        for (let i = 0; i < 10; i++) {
-          const ang = (i / 10) * Math.PI * 2;
+      const rawX = e.clientX - rect.left;
+      const rawY = e.clientY - rect.top;
+      if (rawX >= 0 && rawX <= rect.width && rawY >= 0 && rawY <= rect.height) {
+        const localX = (rawX / Math.max(1, rect.width)) * width;
+        const localY = (rawY / Math.max(1, rect.height)) * height;
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
           spawnTrailSpark(
-            localX + Math.cos(ang) * 8,
-            localY + Math.sin(ang) * 8,
-            -Math.cos(ang) * 18,
-            -Math.sin(ang) * 18
+            localX + Math.cos(ang) * 6,
+            localY + Math.sin(ang) * 6,
+            -Math.cos(ang) * 12,
+            -Math.sin(ang) * 12
           );
         }
       }
     };
 
-    window.addEventListener('pointermove', handleWindowPointerMove, { passive: true });
-    window.addEventListener('pointerdown', handleWindowPointerDown, { passive: true });
+    if (!isCoarseMobile && mouseEffect !== 'none') {
+      window.addEventListener('pointermove', handleWindowPointerMove, { passive: true });
+      window.addEventListener('pointerdown', handleWindowPointerDown, { passive: true });
+    }
 
-    // 1. Particles (Embers / Stardust / Void Motes / Crystalline Snowflakes)
+    // 1. Particles (lightweight counts for smooth PC & Mobile)
     const isChristmas = effect === 'christmas_festive';
-    const particleCount = isChristmas
-      ? Math.min(78, Math.max(28, Math.floor((width * height) / 11500)))
-      : Math.min(64, Math.max(22, Math.floor((width * height) / 15000)));
+    const maxParticles = isCoarseMobile ? (isChristmas ? 16 : 12) : (isChristmas ? 32 : 26);
+    const minParticles = isCoarseMobile ? 8 : 14;
+    const particleCount = Math.min(
+      maxParticles,
+      Math.max(minParticles, Math.floor((width * height) / 14000))
+    );
 
     const particles = Array.from({ length: particleCount }, (_, i) => ({
       x: Math.random() * width,
       y: Math.random() * height,
       r: isChristmas
         ? i % 3 === 0
-          ? 4.5 + Math.random() * 5.2
-          : 1.6 + Math.random() * 2.8
-        : 1.1 + Math.random() * 2.4,
-      vx: (Math.random() - 0.5) * (isChristmas ? 0.65 : 0.48),
+          ? 3.2 + Math.random() * 3.4
+          : 1.3 + Math.random() * 2.0
+        : 1.0 + Math.random() * 1.9,
+      vx: (Math.random() - 0.5) * (isChristmas ? 0.55 : 0.42),
       vy: isChristmas
-        ? 0.45 + Math.random() * 1.15 // Falling snow downward
-        : -0.35 - Math.random() * 0.75,
+        ? 0.4 + Math.random() * 0.95
+        : -0.3 - Math.random() * 0.65,
       pushVx: 0,
       pushVy: 0,
       phase: Math.random() * Math.PI * 2,
       rotation: Math.random() * Math.PI * 2,
-      rotSpeed: (Math.random() - 0.5) * 1.6,
+      rotSpeed: (Math.random() - 0.5) * 1.4,
       isCrystalSnowflake: isChristmas && i % 2 === 0,
-      colorType: i % 3 // 0: primary, 1: secondary, 2: accent
+      colorType: i % 3
     }));
 
-    // 2. Animated Hanging & Floating Christmas Baubles (Bolas de Natal)
+    // 2. Animated Hanging & Floating Christmas Baubles (lightweight counts)
     const hangingBaubleCount = isChristmas
-      ? Math.min(11, Math.max(4, Math.floor(width / 155)))
+      ? isCoarseMobile
+        ? Math.min(3, Math.max(2, Math.floor(width / 130)))
+        : Math.min(6, Math.max(3, Math.floor(width / 135)))
       : 0;
     const hangingBaubles = Array.from({ length: hangingBaubleCount }, (_, i) => {
       const spacing = width / (hangingBaubleCount + 1);
       return {
         anchorXRatio: (i + 1) / (hangingBaubleCount + 1),
         anchorX: spacing * (i + 1),
-        stringLen: 24 + (i % 3) * 18 + (i % 2) * 10,
-        radius: 10 + (i % 3) * 3.5,
+        stringLen: 18 + (i % 3) * 12 + (i % 2) * 7,
+        radius: 7.5 + (i % 3) * 2.5,
         swingFreq: 1.35 + (i % 4) * 0.22,
-        swingAmp: 0.16 + (i % 3) * 0.05,
+        swingAmp: 0.15 + (i % 3) * 0.04,
         swingPhase: i * 1.15,
         mouseVelAngle: 0,
         mouseOffsetAngle: 0,
@@ -972,26 +863,32 @@ const ProceduralAnimatedCanvas: React.FC<{
     });
 
     const floatingBaubleCount = isChristmas
-      ? Math.min(8, Math.max(3, Math.floor((width * height) / 95000)))
+      ? isCoarseMobile
+        ? 1
+        : Math.min(3, Math.max(2, Math.floor((width * height) / 140000)))
       : 0;
     const floatingBaubles = Array.from({ length: floatingBaubleCount }, (_, i) => ({
       x: Math.random() * width,
       y: height * 0.25 + Math.random() * (height * 0.65),
-      vx: (Math.random() - 0.5) * 0.35,
-      vy: (Math.random() - 0.5) * 0.25,
-      radius: 7.5 + (i % 3) * 2.8,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.22,
+      radius: 6 + (i % 3) * 2,
       phase: i * 1.4,
       styleIndex: i + 1
     }));
 
     // 3. Cyberpunk Circuit Data Pulses
     const pulseCount =
-      effect === 'cyber_circuit_pulse' || effect === 'arcane_matrix_hybrid' ? 12 : 4;
+      effect === 'cyber_circuit_pulse' || effect === 'arcane_matrix_hybrid'
+        ? isCoarseMobile
+          ? 4
+          : 7
+        : 2;
     const circuitPulses = Array.from({ length: pulseCount }, (_, i) => ({
       x: Math.random() * width,
-      y: Math.floor(Math.random() * 10) * (height / 10) + 20,
-      len: 45 + Math.random() * 90,
-      v: (1.6 + Math.random() * 2.2) * (i % 2 === 0 ? 1 : -1),
+      y: Math.floor(Math.random() * 10) * (height / 10) + 16,
+      len: 35 + Math.random() * 65,
+      v: (1.5 + Math.random() * 2.0) * (i % 2 === 0 ? 1 : -1),
       vertical: i % 3 === 0,
       color: i % 2 === 0 ? '#06b6d4' : '#d4af37'
     }));
@@ -999,13 +896,25 @@ const ProceduralAnimatedCanvas: React.FC<{
     const startTime = performance.now();
 
     const render = (now: number) => {
+      if (!isInView || document.hidden) {
+        isRunning = false;
+        animId = 0;
+        return;
+      }
+
+      if (now - lastFrameTime < targetFrameMs) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
+      lastFrameTime = now;
+
       const elapsed = ((now - startTime) / 1000) * speed;
       ctx.clearRect(0, 0, width, height);
       ctx.globalAlpha = Math.min(1, Math.max(0.15, intensity));
 
       // Smooth cursor interpolation
-      mouse.x += (mouse.targetX - mouse.x) * 0.18;
-      mouse.y += (mouse.targetY - mouse.y) * 0.18;
+      mouse.x += (mouse.targetX - mouse.x) * 0.2;
+      mouse.y += (mouse.targetY - mouse.y) * 0.2;
 
       // A. MOUSE-REACTIVE ARCANE / FESTIVE CRIMSON LANTERN GLOW
       if (mouse.isInside && mouseEffect !== 'none') {
@@ -1256,16 +1165,11 @@ const ProceduralAnimatedCanvas: React.FC<{
               pt.pushVy -= ny * nearMouseFactor * 0.22;
             }
 
-            if (
-              mouseEffect === 'vortex_constellation' ||
-              mouseEffect === 'cyber_scanner_lock'
-            ) {
+            if (mouseEffect === 'vortex_constellation') {
               ctx.beginPath();
               ctx.strokeStyle =
                 effect === 'christmas_festive'
                   ? `rgba(239, 68, 68, ${nearMouseFactor * 0.45})`
-                  : mouseEffect === 'cyber_scanner_lock'
-                  ? `rgba(6, 182, 212, ${nearMouseFactor * 0.42})`
                   : `rgba(212, 175, 55, ${nearMouseFactor * 0.38})`;
               ctx.lineWidth = 0.8 + nearMouseFactor * 0.8;
               ctx.moveTo(mouse.x, mouse.y);
@@ -1396,70 +1300,60 @@ const ProceduralAnimatedCanvas: React.FC<{
         }
       }
 
-      // F. EXPANDING ARCANE / CYBER / FESTIVE SHOCKWAVE RIPPLES
-      for (let i = ripples.length - 1; i >= 0; i--) {
-        const rp = ripples[i];
-        rp.radius += (rp.maxRadius - rp.radius) * 0.11 + 1.8;
-        rp.alpha *= 0.93;
-        if (rp.alpha < 0.03 || rp.radius >= rp.maxRadius) {
-          ripples.splice(i, 1);
-          continue;
-        }
-        ctx.save();
-        ctx.strokeStyle = rp.color;
-        ctx.globalAlpha = rp.alpha;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // G. INTERACTIVE CURSOR RUNIC SIGIL / CYBER HUD / CHRISTMAS SNOWFLAKE RETICLE
-      if (
-        mouse.isInside &&
-        (mouseEffect === 'vortex_constellation' ||
-          mouseEffect === 'cyber_scanner_lock' ||
-          mouseEffect === 'repel_shockwave')
-      ) {
-        ctx.save();
-        ctx.translate(mouse.x, mouse.y);
-        ctx.rotate(elapsed * (mouseEffect === 'cyber_scanner_lock' ? -1.4 : 0.9));
-
-        ctx.strokeStyle =
-          effect === 'christmas_festive'
-            ? 'rgba(239, 68, 68, 0.5)'
-            : mouseEffect === 'cyber_scanner_lock'
-            ? 'rgba(6, 182, 212, 0.42)'
-            : 'rgba(212, 175, 55, 0.38)';
-        ctx.lineWidth = 1.1;
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        ctx.arc(0, 0, 34, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.setLineDash([]);
-        ctx.rotate(-elapsed * 1.8);
-        ctx.strokeStyle =
-          effect === 'christmas_festive'
-            ? 'rgba(251, 191, 36, 0.5)'
-            : mouseEffect === 'repel_shockwave'
-            ? 'rgba(225, 29, 72, 0.45)'
-            : 'rgba(168, 85, 247, 0.45)';
-        ctx.strokeRect(-13, -13, 26, 26);
-
-        ctx.restore();
-      }
-
       animId = requestAnimationFrame(render);
     };
 
-    animId = requestAnimationFrame(render);
+    const startLoop = () => {
+      if (isRunning || !isInView || document.hidden) return;
+      isRunning = true;
+      lastFrameTime = 0;
+      animId = requestAnimationFrame(render);
+    };
+
+    const stopLoop = () => {
+      isRunning = false;
+      if (animId) {
+        cancelAnimationFrame(animId);
+        animId = 0;
+      }
+    };
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          isInView = Boolean(entry && entry.isIntersecting);
+          if (isInView && !document.hidden) {
+            startLoop();
+          } else {
+            stopLoop();
+          }
+        },
+        { rootMargin: '80px' }
+      );
+      observer.observe(canvas);
+    }
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else if (isInView) {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    startLoop();
     return () => {
-      cancelAnimationFrame(animId);
+      stopLoop();
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('resize', handleResize);
-      window.removeEventListener('pointermove', handleWindowPointerMove);
-      window.removeEventListener('pointerdown', handleWindowPointerDown);
+      if (!isCoarseMobile && mouseEffect !== 'none') {
+        window.removeEventListener('pointermove', handleWindowPointerMove);
+        window.removeEventListener('pointerdown', handleWindowPointerDown);
+      }
     };
   }, [effect, mouseEffect, speed, intensity]);
 
@@ -1495,6 +1389,7 @@ export const ArcaneCyberTextureLayer: React.FC<{
   onOpenTextureManager?: (slotId: string) => void;
   onOpenConfig?: (slotId: string) => void;
   className?: string;
+  disableCanvas?: boolean;
 }> = ({
   slot,
   variant = 'hybrid',
@@ -1502,9 +1397,11 @@ export const ArcaneCyberTextureLayer: React.FC<{
   isAdmin = true,
   onOpenTextureManager,
   onOpenConfig,
-  className = ''
+  className = '',
+  disableCanvas = false
 }) => {
   const { siteEffectsEnabled } = useSiteEffects();
+  const isLightweightNavbarSlot = variant === 'navbar' || slot?.id === 'navbar_hud_texture';
   const parallaxImgRef = useRef<HTMLDivElement | null>(null);
   const parallaxAstrolabeRef = useRef<HTMLDivElement | null>(null);
 
@@ -1664,14 +1561,15 @@ export const ArcaneCyberTextureLayer: React.FC<{
               <rect width="100%" height="100%" fill={`url(#glow-${slot?.id || variant})`} />
             </svg>
 
-            {/* Rotating High-Magic Astrolabe OR Festive Crimson Christmas Snowflake Mandala */}
-            {(resolvedAnimEffect === 'runic_astrolabe' ||
-              resolvedAnimEffect === 'arcane_matrix_hybrid' ||
-              resolvedAnimEffect === 'ether_distortion' ||
-              resolvedAnimEffect === 'christmas_festive') && (
+            {/* Rotating High-Magic Astrolabe OR Festive Crimson Christmas Snowflake Mandala (hidden on mobile for silky performance) */}
+            {!isLightweightNavbarSlot &&
+              (resolvedAnimEffect === 'runic_astrolabe' ||
+                resolvedAnimEffect === 'arcane_matrix_hybrid' ||
+                resolvedAnimEffect === 'ether_distortion' ||
+                resolvedAnimEffect === 'christmas_festive') && (
               <div
                 ref={parallaxAstrolabeRef}
-                className="absolute inset-0 flex items-center justify-center overflow-hidden transition-transform duration-300 ease-out"
+                className="hidden md:flex absolute inset-0 items-center justify-center overflow-hidden transition-transform duration-300 ease-out"
               >
                 <svg
                   className="w-[620px] h-[620px] sm:w-[820px] sm:h-[820px] opacity-40 shrink-0"
@@ -1751,29 +1649,19 @@ export const ArcaneCyberTextureLayer: React.FC<{
             )}
 
             {/* Real-Time Canvas Particle, Snowflakes, Christmas Baubles & Mouse-Reactive Shader Layer */}
-            <ProceduralAnimatedCanvas
-              effect={resolvedAnimEffect}
-              mouseEffect={resolvedMouseEffect}
-              speed={speed}
-              intensity={intensity}
-              onMouseNormUpdate={handleMouseNormUpdate}
-            />
+            {!disableCanvas && !isLightweightNavbarSlot && (
+              <ProceduralAnimatedCanvas
+                effect={resolvedAnimEffect}
+                mouseEffect={resolvedMouseEffect}
+                speed={speed}
+                intensity={intensity}
+                onMouseNormUpdate={handleMouseNormUpdate}
+              />
+            )}
           </div>
         )}
 
-      {/* 3. Holographic Laser Scanline Sweep */}
-      {siteEffectsEnabled &&
-        (resolvedMotionEffect === 'hologram_scan' ||
-          resolvedAnimEffect === 'cyber_circuit_pulse') && (
-        <div
-          className="absolute left-0 right-0 h-16 bg-gradient-to-b from-transparent via-cyan-400/15 to-amber-400/20 border-b border-cyan-400/35 pointer-events-none"
-          style={{
-            animation: `ld-tex-holo-scanline ${(7 / speed).toFixed(1)}s linear infinite`
-          }}
-        />
-      )}
-
-      {/* 4. Interactive Placeholder Badge (only visible when Admin enables Texture Placeholder Mode) */}
+      {/* 3. Interactive Placeholder Badge (only visible when Admin enables Texture Placeholder Mode) */}
       {isAdmin && showPlaceholderBadge && slot && (
         <div className="absolute top-3 right-3 z-30 pointer-events-auto">
           <button
@@ -2119,7 +2007,7 @@ export const ThemeTexturesManagerModal: React.FC<{
 
                     {/* Live Animated + Mouse Reactive Preview Box */}
                     <div className="relative h-36 w-full bg-[#05040a] border border-amber-500/30 overflow-hidden flex items-center justify-center shadow-inner">
-                      <ArcaneCyberTextureLayer slot={slot} />
+                      <ArcaneCyberTextureLayer slot={slot} disableCanvas />
                       <span className="relative z-10 px-2.5 py-1 bg-black/80 border border-amber-500/30 text-[10px] font-mono text-amber-200 shadow-lg">
                         {hasImg
                           ? '✓ Imagem + Efeitos Reativos ao Mouse'
