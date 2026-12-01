@@ -66,6 +66,8 @@ import {
   sortSwissParticipants,
   SwissTiebreakerStats,
   calculateDynamicLeagueDelta,
+  autoEnrollRegisteredUserInOpenLeagues,
+  syncAllRegisteredUsersIntoOpenLeagues,
   OFFICIAL_ADMIN_EMAIL 
 } from '../tournamentService';
 import { ChampionshipHistoryModal } from './ChampionshipHistoryModal';
@@ -278,6 +280,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   // Ref to prevent loop when updating from cloud
   const isIncomingUpdate = useRef(false);
+  const silentLeagueSyncKeysRef = useRef<Set<string>>(new Set());
 
   // Sincroniza initialTournamentId quando o prop mudar externamente
   useEffect(() => {
@@ -543,6 +546,51 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     return () => unsubscribe();
   }, [tournamentId, viewMode]);
 
+  // Sincronização silenciosa de todos os usuários cadastrados nas Ligas abertas (sem avisos, sem duplicar e sem alterar a liga atual)
+  useEffect(() => {
+    if (!user || user.isAnonymous || !user.email) return;
+
+    if (viewMode === 'hub' && isOfficialAdmin) {
+      const key = `admin_hub_${user.uid}`;
+      if (!silentLeagueSyncKeysRef.current.has(key)) {
+        silentLeagueSyncKeysRef.current.add(key);
+        void syncAllRegisteredUsersIntoOpenLeagues().catch(() => {});
+      }
+      return;
+    }
+
+    if (
+      viewMode === 'tournament' &&
+      tournamentId &&
+      isCloudLoaded &&
+      format === 'liga_pontos' &&
+      status !== 'completed'
+    ) {
+      if (isOfficialAdmin) {
+        const key = `admin_league_${tournamentId}`;
+        if (!silentLeagueSyncKeysRef.current.has(key)) {
+          silentLeagueSyncKeysRef.current.add(key);
+          void syncAllRegisteredUsersIntoOpenLeagues(tournamentId).catch(() => {});
+        }
+      } else {
+        const key = `user_league_${user.uid}_${tournamentId}`;
+        if (!silentLeagueSyncKeysRef.current.has(key)) {
+          silentLeagueSyncKeysRef.current.add(key);
+          void autoEnrollRegisteredUserInOpenLeagues(
+            {
+              uid: user.uid,
+              displayName: user.displayName || '',
+              email: user.email,
+              photoURL: user.photoURL || '',
+              isAnonymous: user.isAnonymous
+            },
+            tournamentId
+          ).catch(() => {});
+        }
+      }
+    }
+  }, [viewMode, tournamentId, isCloudLoaded, format, status, isOfficialAdmin, user]);
+
   // Escuta em tempo real as salas de transmissão ao vivo (duelRooms) deste campeonato para exibir aos convidados
   useEffect(() => {
     if (!tournamentId) return;
@@ -645,6 +693,15 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
         isOfficial: safeOfficial
       };
       await saveTournamentToCloud(payload);
+      if (
+        isOfficialAdmin &&
+        payload.format === 'liga_pontos' &&
+        payload.status !== 'completed' &&
+        !silentLeagueSyncKeysRef.current.has(`admin_league_${tournamentId}`)
+      ) {
+        silentLeagueSyncKeysRef.current.add(`admin_league_${tournamentId}`);
+        void syncAllRegisteredUsersIntoOpenLeagues(tournamentId).catch(() => {});
+      }
     } catch (err) {
       console.error('Erro ao persistir torneio:', err);
     } finally {

@@ -32,8 +32,11 @@ import {
   Sliders,
   Volume2,
   VolumeX,
-  Lock,
-  Wifi
+  Wifi,
+  Dices,
+  Skull,
+  Trophy,
+  Play
 } from 'lucide-react';
 import { doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -79,6 +82,22 @@ interface SpotlightCardState {
   source: 'admin_search' | 'camera_ai';
 }
 
+interface DiceRollState {
+  id: string;
+  mode: 'single' | 'versus_start';
+  sides: 4 | 6 | 10 | 20;
+  rollerName: string;
+  value?: number;
+  p1Value?: number;
+  p2Value?: number;
+  winnerSlot?: 1 | 2 | null;
+  isTie?: boolean;
+  timestamp: number;
+}
+
+type CameraFitMode = 'contain' | 'cover' | 'fill';
+type CameraRotation = 0 | 90 | 180 | 270;
+
 interface LiveDuelRoomState {
   roomId: string;
   tournamentId: string;
@@ -93,12 +112,19 @@ interface LiveDuelRoomState {
   rounds: number;
   turns: number;
   activePlayer: 1 | 2;
+  startingPlayer?: 1 | 2;
+  currentGameNumber?: number;
+  game1DiceWinner?: 1 | 2 | null;
+  lastGameLoser?: 1 | 2 | null;
+  awaitingStarterChoice?: boolean;
+  defeatedPlayer?: 1 | 2 | null;
+  lastDiceRoll?: DiceRollState | null;
   matchFormat: 3; // MD3
   p1Name: string;
   p2Name: string;
   p1Wins: number;
   p2Wins: number;
-  // Player 1 Counters
+  // Player 1 Counters (zero life NEVER causes automatic defeat)
   p1Life: number;
   p1Mana: number;
   p1CtReduction: number;
@@ -112,30 +138,146 @@ interface LiveDuelRoomState {
   p2DeckDamage: number;
   p2Runes: number;
   p2Insanity: number;
-  // Real-time WebRTC Stream Metadata (lightweight flags — NO heavy base64 in main doc!)
+  // Single Playfield Camera / Screen WebRTC Metadata + Judge/Admin Calibration
   p1StreamSessionId?: string;
   p1StreamMode?: 'camera' | 'screen' | '';
-  p1FaceEnabled?: boolean;
   p1AudioMuted?: boolean;
-  p1CamRotation?: 0 | 90 | 180 | 270;
-  p1CamFit?: 'contain' | 'cover';
+  p1CamRotation?: CameraRotation;
+  p1CamFit?: CameraFitMode;
+  p1CamScaleX?: number;
+  p1CamScaleY?: number;
   p2StreamSessionId?: string;
   p2StreamMode?: 'camera' | 'screen' | '';
-  p2FaceEnabled?: boolean;
   p2AudioMuted?: boolean;
-  p2CamRotation?: 0 | 90 | 180 | 270;
-  p2CamFit?: 'contain' | 'cover';
-  // Legacy fallback fields (read-only compatibility if an older room exists)
+  p2CamRotation?: CameraRotation;
+  p2CamFit?: CameraFitMode;
+  p2CamScaleX?: number;
+  p2CamScaleY?: number;
+  // Legacy fallback fields (read-only compatibility)
   p1DeckFrame?: string;
-  p1FaceFrame?: string;
   p2DeckFrame?: string;
-  p2FaceFrame?: string;
   // Active Spotlight Card on Screen (strictly controlled by Admin / Judge)
   spotlightCard: SpotlightCardState | null;
   spotlightHistory: SpotlightCardState[];
   actionLogs: { round: number; text: string; timestamp: number }[];
   updatedAt: number;
 }
+
+// Static Tailwind scale classes (50% to 200%, step 5%) so Judge/Admin can freely stretch or squash X and Y independently without inline styles
+const SCALE_X_CLASSES: Record<number, string> = {
+  50: 'scale-x-[0.50]',
+  55: 'scale-x-[0.55]',
+  60: 'scale-x-[0.60]',
+  65: 'scale-x-[0.65]',
+  70: 'scale-x-[0.70]',
+  75: 'scale-x-[0.75]',
+  80: 'scale-x-[0.80]',
+  85: 'scale-x-[0.85]',
+  90: 'scale-x-[0.90]',
+  95: 'scale-x-[0.95]',
+  100: 'scale-x-100',
+  105: 'scale-x-[1.05]',
+  110: 'scale-x-[1.10]',
+  115: 'scale-x-[1.15]',
+  120: 'scale-x-[1.20]',
+  125: 'scale-x-[1.25]',
+  130: 'scale-x-[1.30]',
+  135: 'scale-x-[1.35]',
+  140: 'scale-x-[1.40]',
+  145: 'scale-x-[1.45]',
+  150: 'scale-x-[1.50]',
+  155: 'scale-x-[1.55]',
+  160: 'scale-x-[1.60]',
+  165: 'scale-x-[1.65]',
+  170: 'scale-x-[1.70]',
+  175: 'scale-x-[1.75]',
+  180: 'scale-x-[1.80]',
+  185: 'scale-x-[1.85]',
+  190: 'scale-x-[1.90]',
+  195: 'scale-x-[1.95]',
+  200: 'scale-x-[2.00]'
+};
+
+const SCALE_Y_CLASSES: Record<number, string> = {
+  50: 'scale-y-[0.50]',
+  55: 'scale-y-[0.55]',
+  60: 'scale-y-[0.60]',
+  65: 'scale-y-[0.65]',
+  70: 'scale-y-[0.70]',
+  75: 'scale-y-[0.75]',
+  80: 'scale-y-[0.80]',
+  85: 'scale-y-[0.85]',
+  90: 'scale-y-[0.90]',
+  95: 'scale-y-[0.95]',
+  100: 'scale-y-100',
+  105: 'scale-y-[1.05]',
+  110: 'scale-y-[1.10]',
+  115: 'scale-y-[1.15]',
+  120: 'scale-y-[1.20]',
+  125: 'scale-y-[1.25]',
+  130: 'scale-y-[1.30]',
+  135: 'scale-y-[1.35]',
+  140: 'scale-y-[1.40]',
+  145: 'scale-y-[1.45]',
+  150: 'scale-y-[1.50]',
+  155: 'scale-y-[1.55]',
+  160: 'scale-y-[1.60]',
+  165: 'scale-y-[1.65]',
+  170: 'scale-y-[1.70]',
+  175: 'scale-y-[1.75]',
+  180: 'scale-y-[1.80]',
+  185: 'scale-y-[1.85]',
+  190: 'scale-y-[1.90]',
+  195: 'scale-y-[1.95]',
+  200: 'scale-y-[2.00]'
+};
+
+const snapScalePercent = (scale?: number): number => {
+  const raw = typeof scale === 'number' && Number.isFinite(scale) ? scale : 1;
+  const clamped = Math.max(0.5, Math.min(2.0, raw));
+  return Math.round((clamped * 100) / 5) * 5;
+};
+
+const getScaleWrapperClasses = (scaleX?: number, scaleY?: number): string => {
+  const sx = SCALE_X_CLASSES[snapScalePercent(scaleX)] || 'scale-x-100';
+  const sy = SCALE_Y_CLASSES[snapScalePercent(scaleY)] || 'scale-y-100';
+  return `relative w-full h-full origin-center ${sx} ${sy} transition-transform duration-150`;
+};
+
+const getCameraTransformClasses = (
+  rotation: CameraRotation,
+  fit: CameraFitMode,
+  isDefeated: boolean
+): string => {
+  const fitClass =
+    fit === 'cover' ? 'object-cover' : fit === 'fill' ? 'object-fill' : 'object-contain';
+  const defeatFilter = isDefeated ? 'grayscale brightness-50 contrast-125' : '';
+  if (rotation === 90) {
+    return `absolute top-1/2 left-1/2 w-[56.25%] h-[177.7778%] -translate-x-1/2 -translate-y-1/2 rotate-90 ${fitClass} ${defeatFilter} bg-black transition-all duration-300`;
+  }
+  if (rotation === 270) {
+    return `absolute top-1/2 left-1/2 w-[56.25%] h-[177.7778%] -translate-x-1/2 -translate-y-1/2 -rotate-90 ${fitClass} ${defeatFilter} bg-black transition-all duration-300`;
+  }
+  if (rotation === 180) {
+    return `w-full h-full rotate-180 ${fitClass} ${defeatFilter} bg-black transition-all duration-300`;
+  }
+  return `w-full h-full ${fitClass} ${defeatFilter} bg-black transition-all duration-300`;
+};
+
+const FIT_MODE_LABELS: Record<CameraFitMode, string> = {
+  contain: 'Inteiro',
+  cover: 'Preencher',
+  fill: 'Esticar'
+};
+
+const rollDie = (sides: 4 | 6 | 10 | 20): number => {
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return (arr[0] % sides) + 1;
+  }
+  return Math.floor(Math.random() * sides) + 1;
+};
 
 /**
  * Dedicated smooth WebRTC remote video element that preserves srcObject across layout swaps.
@@ -170,23 +312,6 @@ const RemoteLiveVideo: React.FC<{
       className={className || 'w-full h-full object-contain bg-black'}
     />
   );
-};
-
-const getCameraTransformClasses = (
-  rotation: 0 | 90 | 180 | 270,
-  fit: 'contain' | 'cover'
-): string => {
-  const fitClass = fit === 'cover' ? 'object-cover' : 'object-contain';
-  if (rotation === 90) {
-    return `absolute top-1/2 left-1/2 w-[56.25%] h-[177.7778%] -translate-x-1/2 -translate-y-1/2 rotate-90 ${fitClass} bg-black transition-transform duration-200`;
-  }
-  if (rotation === 270) {
-    return `absolute top-1/2 left-1/2 w-[56.25%] h-[177.7778%] -translate-x-1/2 -translate-y-1/2 -rotate-90 ${fitClass} bg-black transition-transform duration-200`;
-  }
-  if (rotation === 180) {
-    return `w-full h-full rotate-180 ${fitClass} bg-black transition-transform duration-200`;
-  }
-  return `w-full h-full ${fitClass} bg-black transition-transform duration-200`;
 };
 
 export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> = ({
@@ -247,7 +372,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     );
   }, [referees, effectiveEmail, effectiveUid]);
 
-  // ONLY Admin, Global Official Judges, or authorized Tournament Referees/Organizer can display cards & configure broadcast!
+  // ONLY Admin, Global Official Judges, or authorized Tournament Referees/Organizer can display cards, declare defeat & configure broadcast!
   const isJudgeOrAdmin = Boolean(
     isAdmin || isJudge || canManageTournaments || isTournamentReferee || isAdminOrCreator
   );
@@ -259,7 +384,6 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
       if (requested === 'admin' && isJudgeOrAdmin) return 'admin';
       if (requested === 'spectator') return 'spectator';
 
-      // Default priority: own player account -> Judge/Admin -> Guest spectator
       if (isRealP1) return 'p1';
       if (isRealP2) return 'p2';
       if (isJudgeOrAdmin) return 'admin';
@@ -273,7 +397,6 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
 
   useEffect(() => {
     setMyRole((prev) => {
-      // Keep user's explicit choice if still authorized; otherwise lock to authorized role
       if (prev === 'p1' && isRealP1) return 'p1';
       if (prev === 'p2' && isRealP2) return 'p2';
       if (prev === 'admin' && isJudgeOrAdmin) return 'admin';
@@ -283,6 +406,9 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
       return detectedRole;
     });
   }, [detectedRole, isRealP1, isRealP2, isJudgeOrAdmin]);
+
+  const isPublicSpectator = myRole === 'spectator';
+  const isActiveAdminView = isJudgeOrAdmin && myRole !== 'spectator';
 
   // Authorized broadcaster slot (ONLY non-null for the real P1/P2 account owner in their player role)
   const authorizedBroadcasterSlot: 'p1' | 'p2' | null =
@@ -302,6 +428,13 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     rounds: 1,
     turns: 0,
     activePlayer: 1,
+    startingPlayer: 1,
+    currentGameNumber: Math.max(1, (match.score1 ?? 0) + (match.score2 ?? 0) + 1),
+    game1DiceWinner: null,
+    lastGameLoser: null,
+    awaitingStarterChoice: (match.score1 ?? 0) === 0 && (match.score2 ?? 0) === 0,
+    defeatedPlayer: null,
+    lastDiceRoll: null,
     matchFormat: 3,
     p1Name: match.player1?.name || 'Jogador 1',
     p2Name: match.player2?.name || 'Jogador 2',
@@ -321,21 +454,23 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     p2Insanity: 100,
     p1StreamSessionId: '',
     p1StreamMode: '',
-    p1FaceEnabled: false,
     p1CamRotation: 0,
     p1CamFit: 'contain',
+    p1CamScaleX: 1,
+    p1CamScaleY: 1,
     p2StreamSessionId: '',
     p2StreamMode: '',
-    p2FaceEnabled: false,
     p2CamRotation: 0,
     p2CamFit: 'contain',
+    p2CamScaleX: 1,
+    p2CamScaleY: 1,
     spotlightCard: null,
     spotlightHistory: [],
     actionLogs: [],
     updatedAt: Date.now()
   });
 
-  // Debounced local text state for Admin/Judge inputs (prevents Firestore write spam while typing)
+  // Debounced local text state for Admin/Judge inputs
   const [refereeDraft, setRefereeDraft] = useState(roomState.refereeName);
   const [bannerDraft, setBannerDraft] = useState(roomState.broadcastBannerText);
 
@@ -347,12 +482,10 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     setBannerDraft(roomState.broadcastBannerText);
   }, [roomState.broadcastBannerText]);
 
-  // Camera / Screen Devices & Local Streams (ONLY usable by authorized P1/P2)
+  // Single Playfield Camera / Screen Devices & Local Stream (ONLY usable by authorized P1/P2)
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
-  const [deckCameraDeviceId, setDeckCameraDeviceId] = useState<string>('');
-  const [faceCameraDeviceId, setFaceCameraDeviceId] = useState<string>('');
-  const [deckStream, setDeckStream] = useState<MediaStream | null>(null);
-  const [faceStream, setFaceStream] = useState<MediaStream | null>(null);
+  const [fieldCameraDeviceId, setFieldCameraDeviceId] = useState<string>('');
+  const [fieldStream, setFieldStream] = useState<MediaStream | null>(null);
   const [streamSourceMode, setStreamSourceMode] = useState<'camera' | 'screen' | ''>('');
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -361,12 +494,11 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
   const [p1RemoteAudioMuted, setP1RemoteAudioMuted] = useState(true);
   const [p2RemoteAudioMuted, setP2RemoteAudioMuted] = useState(true);
 
-  const deckVideoRef = useRef<HTMLVideoElement | null>(null);
-  const faceVideoRef = useRef<HTMLVideoElement | null>(null);
-  const deckStreamRef = useRef<MediaStream | null>(null);
-  const faceStreamRef = useRef<MediaStream | null>(null);
+  const fieldVideoRef = useRef<HTMLVideoElement | null>(null);
+  const fieldStreamRef = useRef<MediaStream | null>(null);
   const remoteP1VideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteP2VideoRef = useRef<HTMLVideoElement | null>(null);
+  const scaleSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Recording State (Admin/Judge only)
   const [isRecording, setIsRecording] = useState(false);
@@ -383,10 +515,9 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
   const [showSpotlightOverlay, setShowSpotlightOverlay] = useState(true);
   const [showSideDrawer, setShowSideDrawer] = useState(true);
 
-  const isDeckCamActive = Boolean(deckStream);
-  const isFaceCamActive = Boolean(faceStream);
+  const isFieldCamActive = Boolean(fieldStream);
 
-  // Sync Firestore Room (lightweight metadata, counters & spotlight card ONLY!)
+  // Sync Firestore Room
   useEffect(() => {
     if (!isOpen || !roomId) return;
 
@@ -446,7 +577,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     [roomId]
   );
 
-  // --- REAL-TIME WEBRTC STREAMING (ZERO-LAG BROADCASTER + VIEWERS) ---
+  // --- REAL-TIME WEBRTC STREAMING (SINGLE PLAYFIELD CAMERA / SCREEN) ---
   const handleBroadcasterSessionChange = useCallback(
     (slot: 'p1' | 'p2', newSessionId: string) => {
       if (slot === 'p1') {
@@ -465,32 +596,26 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
   );
 
   const { connectedViewersCount } = useDuelStreamBroadcaster({
-    enabled: isOpen && Boolean(authorizedBroadcasterSlot) && Boolean(deckStream),
+    enabled: isOpen && Boolean(authorizedBroadcasterSlot) && Boolean(fieldStream),
     roomId,
     slot: authorizedBroadcasterSlot,
-    deckStream,
-    faceStream,
-    deckVideoRef,
-    faceVideoRef,
+    fieldStream,
+    fieldVideoRef,
     onSessionChange: handleBroadcasterSessionChange
   });
 
-  // Remote P1 stream (watched by everyone who is NOT actively broadcasting as P1)
   const remoteP1 = useDuelStreamViewer({
     enabled: isOpen && authorizedBroadcasterSlot !== 'p1',
     roomId,
     slot: 'p1',
-    broadcasterSessionId: roomState.p1StreamSessionId,
-    faceEnabled: roomState.p1FaceEnabled
+    broadcasterSessionId: roomState.p1StreamSessionId
   });
 
-  // Remote P2 stream (watched by everyone who is NOT actively broadcasting as P2)
   const remoteP2 = useDuelStreamViewer({
     enabled: isOpen && authorizedBroadcasterSlot !== 'p2',
     roomId,
     slot: 'p2',
-    broadcasterSessionId: roomState.p2StreamSessionId,
-    faceEnabled: roomState.p2FaceEnabled
+    broadcasterSessionId: roomState.p2StreamSessionId
   });
 
   // Enumerate cameras ONLY for authorized players
@@ -501,28 +626,23 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
       const devices = await navigator.mediaDevices.enumerateDevices();
       const vids = devices.filter((d) => d.kind === 'videoinput');
       setVideoDevices(vids);
-      if (vids.length > 0 && !deckCameraDeviceId) {
-        setDeckCameraDeviceId(vids[0].deviceId);
-      }
-      if (vids.length > 1 && !faceCameraDeviceId) {
-        setFaceCameraDeviceId(vids[1].deviceId);
-      } else if (vids.length === 1 && !faceCameraDeviceId) {
-        setFaceCameraDeviceId(vids[0].deviceId);
+      if (vids.length > 0 && !fieldCameraDeviceId) {
+        setFieldCameraDeviceId(vids[0].deviceId);
       }
     } catch (err) {
       console.warn('Não foi possível listar câmeras:', err);
     }
-  }, [authorizedBroadcasterSlot, deckCameraDeviceId, faceCameraDeviceId]);
+  }, [authorizedBroadcasterSlot, fieldCameraDeviceId]);
 
-  const stopDeckStream = useCallback(() => {
-    if (deckStreamRef.current) {
-      deckStreamRef.current.getTracks().forEach((t) => t.stop());
-      deckStreamRef.current = null;
+  const stopFieldStream = useCallback(() => {
+    if (fieldStreamRef.current) {
+      fieldStreamRef.current.getTracks().forEach((t) => t.stop());
+      fieldStreamRef.current = null;
     }
-    if (deckVideoRef.current) {
-      deckVideoRef.current.srcObject = null;
+    if (fieldVideoRef.current) {
+      fieldVideoRef.current.srcObject = null;
     }
-    setDeckStream(null);
+    setFieldStream(null);
     setStreamSourceMode('');
     if (authorizedBroadcasterSlot === 'p1') {
       void patchRoom({ p1StreamSessionId: '', p1StreamMode: '' });
@@ -531,61 +651,33 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     }
   }, [authorizedBroadcasterSlot, patchRoom]);
 
-  const stopFaceCamera = useCallback(() => {
-    if (faceStreamRef.current) {
-      faceStreamRef.current.getTracks().forEach((t) => t.stop());
-      faceStreamRef.current = null;
-    }
-    if (faceVideoRef.current) {
-      faceVideoRef.current.srcObject = null;
-    }
-    setFaceStream(null);
-    if (authorizedBroadcasterSlot === 'p1') {
-      void patchRoom({ p1FaceEnabled: false, p1FaceFrame: '' });
-    } else if (authorizedBroadcasterSlot === 'p2') {
-      void patchRoom({ p2FaceEnabled: false, p2FaceFrame: '' });
-    }
-  }, [authorizedBroadcasterSlot, patchRoom]);
-
   useEffect(() => {
     if (isOpen && authorizedBroadcasterSlot) {
       refreshVideoDevices();
     }
     return () => {
-      if (deckStreamRef.current) {
-        deckStreamRef.current.getTracks().forEach((t) => t.stop());
-        deckStreamRef.current = null;
-      }
-      if (faceStreamRef.current) {
-        faceStreamRef.current.getTracks().forEach((t) => t.stop());
-        faceStreamRef.current = null;
+      if (scaleSyncTimerRef.current) clearTimeout(scaleSyncTimerRef.current);
+      if (fieldStreamRef.current) {
+        fieldStreamRef.current.getTracks().forEach((t) => t.stop());
+        fieldStreamRef.current = null;
       }
     };
   }, [isOpen, authorizedBroadcasterSlot, refreshVideoDevices]);
 
-  // If player switches to spectator mode, immediately stop transmitting
   useEffect(() => {
-    if (!authorizedBroadcasterSlot && (deckStreamRef.current || faceStreamRef.current)) {
-      stopDeckStream();
-      stopFaceCamera();
+    if (!authorizedBroadcasterSlot && fieldStreamRef.current) {
+      stopFieldStream();
     }
-  }, [authorizedBroadcasterSlot, stopDeckStream, stopFaceCamera]);
+  }, [authorizedBroadcasterSlot, stopFieldStream]);
 
-  // Re-attach local streams when layout or focus changes
   useEffect(() => {
-    if (deckStream && deckVideoRef.current) {
-      if (deckVideoRef.current.srcObject !== deckStream) {
-        deckVideoRef.current.srcObject = deckStream;
+    if (fieldStream && fieldVideoRef.current) {
+      if (fieldVideoRef.current.srcObject !== fieldStream) {
+        fieldVideoRef.current.srcObject = fieldStream;
       }
-      deckVideoRef.current.play().catch(() => {});
+      fieldVideoRef.current.play().catch(() => {});
     }
-    if (faceStream && faceVideoRef.current) {
-      if (faceVideoRef.current.srcObject !== faceStream) {
-        faceVideoRef.current.srcObject = faceStream;
-      }
-      faceVideoRef.current.play().catch(() => {});
-    }
-  }, [deckStream, faceStream, myRole, roomState.adminSwapSides, roomState.adminFocusTarget]);
+  }, [fieldStream, myRole, roomState.adminSwapSides, roomState.adminFocusTarget]);
 
   const markMatchLiveIfNeeded = async () => {
     if (!roomState.isLiveBroadcast) {
@@ -595,7 +687,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     }
   };
 
-  // Admin/Judge only: toggle live broadcast flag manually
+  // --- ADMIN / JUDGE CAMERA CALIBRATION CONTROLS ---
   const handleToggleLiveBroadcast = async (nextLive: boolean) => {
     if (!isJudgeOrAdmin) return;
     await patchRoom({ isLiveBroadcast: nextLive });
@@ -603,11 +695,10 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     await setTournamentMatchLiveStatus(tournamentId, match.id, nextLive);
   };
 
-  // Admin/Judge only: rotate player camera (0 / 90 / 180 / 270) or switch fit mode so vertical cameras fill 16:9 cleanly
   const handleRotatePlayerCamera = (playerNum: 1 | 2, delta: 90 | -90) => {
     if (!isJudgeOrAdmin) return;
     const current = (playerNum === 1 ? roomState.p1CamRotation : roomState.p2CamRotation) ?? 0;
-    const next = (((current + delta) % 360) + 360) % 360 as 0 | 90 | 180 | 270;
+    const next = ((((current + delta) % 360) + 360) % 360) as CameraRotation;
     if (playerNum === 1) {
       void patchRoom({ p1CamRotation: next });
     } else {
@@ -615,27 +706,83 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     }
   };
 
-  const handleTogglePlayerCameraFit = (playerNum: 1 | 2) => {
+  const handleSetPlayerCameraFit = (playerNum: 1 | 2, fit: CameraFitMode) => {
     if (!isJudgeOrAdmin) return;
-    const current = (playerNum === 1 ? roomState.p1CamFit : roomState.p2CamFit) ?? 'contain';
-    const next: 'contain' | 'cover' = current === 'contain' ? 'cover' : 'contain';
     if (playerNum === 1) {
-      void patchRoom({ p1CamFit: next });
+      void patchRoom({ p1CamFit: fit });
     } else {
-      void patchRoom({ p2CamFit: next });
+      void patchRoom({ p2CamFit: fit });
     }
   };
 
-  // Start Deck Camera (ONLY authorized P1/P2 account owner!)
-  const startDeckCamera = async (customDeviceId?: string) => {
+  const handleCyclePlayerCameraFit = (playerNum: 1 | 2) => {
+    if (!isJudgeOrAdmin) return;
+    const current: CameraFitMode =
+      (playerNum === 1 ? roomState.p1CamFit : roomState.p2CamFit) ?? 'contain';
+    const order: CameraFitMode[] = ['contain', 'cover', 'fill'];
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    handleSetPlayerCameraFit(playerNum, next);
+  };
+
+  const handleSetPlayerCameraScale = (
+    playerNum: 1 | 2,
+    axis: 'x' | 'y',
+    nextScale: number,
+    immediate = false
+  ) => {
+    if (!isJudgeOrAdmin) return;
+    const snapped = snapScalePercent(nextScale) / 100;
+    const field: keyof LiveDuelRoomState =
+      playerNum === 1
+        ? axis === 'x'
+          ? 'p1CamScaleX'
+          : 'p1CamScaleY'
+        : axis === 'x'
+          ? 'p2CamScaleX'
+          : 'p2CamScaleY';
+
+    setRoomState((prev) => ({ ...prev, [field]: snapped }));
+
+    if (scaleSyncTimerRef.current) clearTimeout(scaleSyncTimerRef.current);
+    const commit = () => {
+      void patchRoom({ [field]: snapped } as Partial<LiveDuelRoomState>);
+    };
+    if (immediate) {
+      commit();
+    } else {
+      scaleSyncTimerRef.current = setTimeout(commit, 120);
+    }
+  };
+
+  const handleResetPlayerCameraCalibration = (playerNum: 1 | 2) => {
+    if (!isJudgeOrAdmin) return;
+    if (playerNum === 1) {
+      void patchRoom({
+        p1CamRotation: 0,
+        p1CamFit: 'contain',
+        p1CamScaleX: 1,
+        p1CamScaleY: 1
+      });
+    } else {
+      void patchRoom({
+        p2CamRotation: 0,
+        p2CamFit: 'contain',
+        p2CamScaleX: 1,
+        p2CamScaleY: 1
+      });
+    }
+  };
+
+  // Start Single Playfield Camera (ONLY authorized P1/P2 account owner!)
+  const startFieldCamera = async (customDeviceId?: string) => {
     if (!authorizedBroadcasterSlot) {
       setCameraError('Somente o jogador titular da conta desta partida pode transmitir sua câmera/tela.');
       return;
     }
     setCameraError(null);
     try {
-      stopDeckStream();
-      const targetId = customDeviceId ?? deckCameraDeviceId;
+      stopFieldStream();
+      const targetId = customDeviceId ?? fieldCameraDeviceId;
       const constraints: MediaStreamConstraints = {
         video: targetId
           ? {
@@ -656,19 +803,19 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
       stream.getAudioTracks().forEach((t) => {
         t.enabled = !isMicMuted;
       });
-      deckStreamRef.current = stream;
+      fieldStreamRef.current = stream;
       setStreamSourceMode('camera');
-      setDeckStream(stream);
-      if (deckVideoRef.current) {
-        deckVideoRef.current.srcObject = stream;
-        await deckVideoRef.current.play().catch(() => {});
+      setFieldStream(stream);
+      if (fieldVideoRef.current) {
+        fieldVideoRef.current.srcObject = stream;
+        await fieldVideoRef.current.play().catch(() => {});
       }
       await markMatchLiveIfNeeded();
       await refreshVideoDevices();
     } catch (err) {
-      console.error('Erro ao abrir câmera do deck:', err);
+      console.error('Erro ao abrir câmera do campo:', err);
       setCameraError(
-        'Não foi possível acessar a Câmera do Deck/Campo. Verifique as permissões de câmera do navegador.'
+        'Não foi possível acessar a Câmera do Campo. Verifique as permissões de câmera do navegador.'
       );
     }
   };
@@ -685,7 +832,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     }
     setCameraError(null);
     try {
-      stopDeckStream();
+      stopFieldStream();
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: {
           frameRate: { ideal: 24, max: 30 },
@@ -694,19 +841,18 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
         },
         audio: true
       });
-      // When user clicks browser's "Stop sharing" bar, clean up cleanly
       const videoTrack = stream.getVideoTracks()[0];
       if (videoTrack) {
         videoTrack.onended = () => {
-          stopDeckStream();
+          stopFieldStream();
         };
       }
-      deckStreamRef.current = stream;
+      fieldStreamRef.current = stream;
       setStreamSourceMode('screen');
-      setDeckStream(stream);
-      if (deckVideoRef.current) {
-        deckVideoRef.current.srcObject = stream;
-        await deckVideoRef.current.play().catch(() => {});
+      setFieldStream(stream);
+      if (fieldVideoRef.current) {
+        fieldVideoRef.current.srcObject = stream;
+        await fieldVideoRef.current.play().catch(() => {});
       }
       await markMatchLiveIfNeeded();
     } catch (err: any) {
@@ -717,43 +863,12 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     }
   };
 
-  // Start optional Face Camera (ONLY authorized P1/P2 account owner!)
-  const startFaceCamera = async (customDeviceId?: string) => {
-    if (!authorizedBroadcasterSlot) return;
-    setCameraError(null);
-    try {
-      stopFaceCamera();
-      const targetId = customDeviceId ?? faceCameraDeviceId;
-      const constraints: MediaStreamConstraints = {
-        video: targetId
-          ? { deviceId: { exact: targetId }, width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 24 } }
-          : { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 24 } },
-        audio: false
-      };
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      faceStreamRef.current = stream;
-      setFaceStream(stream);
-      if (faceVideoRef.current) {
-        faceVideoRef.current.srcObject = stream;
-        await faceVideoRef.current.play().catch(() => {});
-      }
-      if (authorizedBroadcasterSlot === 'p1') void patchRoom({ p1FaceEnabled: true });
-      if (authorizedBroadcasterSlot === 'p2') void patchRoom({ p2FaceEnabled: true });
-      await refreshVideoDevices();
-    } catch (err) {
-      console.error('Erro ao abrir câmera do rosto:', err);
-      setCameraError(
-        'Não foi possível acessar a 2ª Câmera (Rosto). Caso tenha apenas 1 câmera, mantenha-a desativada.'
-      );
-    }
-  };
-
   const toggleMic = () => {
     if (!authorizedBroadcasterSlot) return;
     const nextMuted = !isMicMuted;
     setIsMicMuted(nextMuted);
-    if (deckStreamRef.current) {
-      deckStreamRef.current.getAudioTracks().forEach((track) => {
+    if (fieldStreamRef.current) {
+      fieldStreamRef.current.getAudioTracks().forEach((track) => {
         track.enabled = !nextMuted;
       });
     }
@@ -790,10 +905,10 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
             audio: true
           });
         } catch {
-          targetStream = deckStreamRef.current;
+          targetStream = fieldStreamRef.current;
         }
       } else {
-        targetStream = deckStreamRef.current;
+        targetStream = fieldStreamRef.current;
       }
 
       if (!targetStream) {
@@ -837,8 +952,9 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     setIsRecording(false);
   };
 
-  // --- APP DUELO COUNTER ACTIONS (ONLY Authorized Players or Admin/Judge) ---
-  const canControlMatchCounters = Boolean(authorizedBroadcasterSlot || (isJudgeOrAdmin && myRole !== 'spectator'));
+  // --- APP DUELO COUNTER ACTIONS, DICE ROLLER, STARTER CHOICE & ADMIN DEFEAT ---
+  const canControlMatchCounters = Boolean(authorizedBroadcasterSlot || isActiveAdminView);
+  const currentGameNum = roomState.currentGameNumber || Math.max(1, roomState.p1Wins + roomState.p2Wins + 1);
 
   const appendLog = (text: string, extraPatch: Partial<LiveDuelRoomState> = {}) => {
     const nextLogs = [
@@ -849,6 +965,181 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
       ...extraPatch,
       actionLogs: nextLogs
     });
+  };
+
+  // Dice Roller (d4, d6, d10, d20) for Players & Admin/Judge
+  const handleRollSingleDie = (sides: 4 | 6 | 10 | 20) => {
+    if (!canControlMatchCounters) return;
+    const value = rollDie(sides);
+    const rollerLabel =
+      authorizedBroadcasterSlot === 'p1'
+        ? roomState.p1Name
+        : authorizedBroadcasterSlot === 'p2'
+          ? roomState.p2Name
+          : effectiveName;
+
+    const roll: DiceRollState = {
+      id: `roll_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      mode: 'single',
+      sides,
+      rollerName: rollerLabel,
+      value,
+      timestamp: Date.now()
+    };
+
+    appendLog(`🎲 ${rollerLabel} rolou D${sides} e tirou ${value}.`, {
+      lastDiceRoll: roll
+    });
+  };
+
+  // Opening Game 1 Dice Duel (d20 P1 vs P2 — Winner chooses who starts!)
+  const handleRollStarterDiceDuel = (sides: 6 | 20 = 20) => {
+    if (!canControlMatchCounters) return;
+    const p1Val = rollDie(sides);
+    const p2Val = rollDie(sides);
+    const isTie = p1Val === p2Val;
+    const winnerSlot: 1 | 2 | null = isTie ? null : p1Val > p2Val ? 1 : 2;
+
+    const roll: DiceRollState = {
+      id: `versus_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      mode: 'versus_start',
+      sides,
+      rollerName: 'Disputa de Início',
+      p1Value: p1Val,
+      p2Value: p2Val,
+      winnerSlot,
+      isTie,
+      timestamp: Date.now()
+    };
+
+    if (isTie) {
+      appendLog(
+        `🎲 Disputa de Início (D${sides}): ${roomState.p1Name} (${p1Val}) x ${roomState.p2Name} (${p2Val}) — Empate! Role novamente.`,
+        {
+          lastDiceRoll: roll,
+          game1DiceWinner: null,
+          awaitingStarterChoice: true
+        }
+      );
+    } else {
+      const winnerName = winnerSlot === 1 ? roomState.p1Name : roomState.p2Name;
+      appendLog(
+        `🎲 Disputa de Início (D${sides}): ${roomState.p1Name} (${p1Val}) x ${roomState.p2Name} (${p2Val}) — ${winnerName} venceu o dado e escolhe quem começa!`,
+        {
+          lastDiceRoll: roll,
+          game1DiceWinner: winnerSlot,
+          awaitingStarterChoice: true
+        }
+      );
+    }
+  };
+
+  // Who is allowed to pick the starter for the current game?
+  // Game 1: Game 1 dice winner (or Admin/Judge). Games 2 & 3: Previous game loser (or Admin/Judge).
+  const starterChooserSlot: 1 | 2 | null =
+    currentGameNum <= 1 ? roomState.game1DiceWinner ?? null : roomState.lastGameLoser ?? null;
+
+  const canChooseStarterNow = Boolean(
+    isActiveAdminView ||
+      (authorizedBroadcasterSlot === 'p1' && starterChooserSlot === 1) ||
+      (authorizedBroadcasterSlot === 'p2' && starterChooserSlot === 2)
+  );
+
+  const handleSelectStartingPlayer = (starterSlot: 1 | 2) => {
+    if (!canChooseStarterNow && !isActiveAdminView) return;
+    const starterName = starterSlot === 1 ? roomState.p1Name : roomState.p2Name;
+    const chooserName =
+      starterChooserSlot === 1
+        ? roomState.p1Name
+        : starterChooserSlot === 2
+          ? roomState.p2Name
+          : effectiveName;
+
+    appendLog(
+      `⚡ Jogo ${currentGameNum}: ${chooserName} escolheu ${starterName} para começar a partida.`,
+      {
+        activePlayer: starterSlot,
+        startingPlayer: starterSlot,
+        rounds: 1,
+        turns: 0,
+        awaitingStarterChoice: false
+      }
+    );
+  };
+
+  // Admin/Judge ONLY: Declare Defeat on a player (NEVER triggered automatically when life hits 0!)
+  const handleDeclarePlayerDefeat = (loserSlot: 1 | 2) => {
+    if (!isJudgeOrAdmin) return;
+    const winnerSlot: 1 | 2 = loserSlot === 1 ? 2 : 1;
+    const loserName = loserSlot === 1 ? roomState.p1Name : roomState.p2Name;
+    const winnerName = winnerSlot === 1 ? roomState.p1Name : roomState.p2Name;
+
+    const nextP1Wins = winnerSlot === 1 ? Math.min(2, roomState.p1Wins + 1) : roomState.p1Wins;
+    const nextP2Wins = winnerSlot === 2 ? Math.min(2, roomState.p2Wins + 1) : roomState.p2Wins;
+
+    appendLog(
+      `💀 DERROTA no Jogo ${currentGameNum}: ${loserName} foi derrotado! Vitória de ${winnerName} (${nextP1Wins} x ${nextP2Wins}).`,
+      {
+        defeatedPlayer: loserSlot,
+        lastGameLoser: loserSlot,
+        p1Wins: nextP1Wins,
+        p2Wins: nextP2Wins
+      }
+    );
+
+    onSaveMatchScore?.(match.id, nextP1Wins, nextP2Wins, { markCompleted: false });
+  };
+
+  // Admin/Judge ONLY: Undo accidental defeat overlay
+  const handleUndoDefeat = () => {
+    if (!isJudgeOrAdmin || !roomState.defeatedPlayer) return;
+    const prevLoser = roomState.defeatedPlayer;
+    const prevWinner: 1 | 2 = prevLoser === 1 ? 2 : 1;
+    const nextP1Wins = prevWinner === 1 ? Math.max(0, roomState.p1Wins - 1) : roomState.p1Wins;
+    const nextP2Wins = prevWinner === 2 ? Math.max(0, roomState.p2Wins - 1) : roomState.p2Wins;
+
+    appendLog(`↩ Derrota desfeita. Partida retomada (${nextP1Wins} x ${nextP2Wins}).`, {
+      defeatedPlayer: null,
+      p1Wins: nextP1Wins,
+      p2Wins: nextP2Wins
+    });
+
+    onSaveMatchScore?.(match.id, nextP1Wins, nextP2Wins, { markCompleted: false });
+  };
+
+  // Start next game of MD3: resets counters to 20/12, clears defeat effect, and prompts the LOSER to pick who starts!
+  const handleStartNextGameMd3 = () => {
+    if (!canControlMatchCounters) return;
+    const loserSlot = roomState.defeatedPlayer || roomState.lastGameLoser || null;
+    const nextGameNum = Math.min(3, currentGameNum + 1);
+    const loserName =
+      loserSlot === 1 ? roomState.p1Name : loserSlot === 2 ? roomState.p2Name : null;
+
+    appendLog(
+      loserName
+        ? `🔄 Jogo ${nextGameNum} da MD3 iniciado! ${loserName} (perdedor) escolhe quem começa.`
+        : `🔄 Novo jogo da MD3 iniciado! Escolha quem começa.`,
+      {
+        currentGameNumber: nextGameNum,
+        defeatedPlayer: null,
+        lastGameLoser: loserSlot,
+        awaitingStarterChoice: true,
+        rounds: 1,
+        turns: 0,
+        p1Life: 20,
+        p1Mana: 12,
+        p1CtReduction: 0,
+        p1DeckDamage: 0,
+        p1Runes: 0,
+        p1Insanity: 100,
+        p2Life: 20,
+        p2Mana: 12,
+        p2CtReduction: 0,
+        p2DeckDamage: 0,
+        p2Runes: 0,
+        p2Insanity: 100
+      }
+    );
   };
 
   const handlePassTurn = () => {
@@ -862,35 +1153,16 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
         turns: 0,
         rounds: nextRound,
         p1Mana: 12,
-        p2Mana: 12
+        p2Mana: 12,
+        awaitingStarterChoice: false
       });
     } else {
       appendLog(`Turno passado para ${nextPlayer === 1 ? roomState.p1Name : roomState.p2Name}.`, {
         activePlayer: nextPlayer,
-        turns: newTurns
+        turns: newTurns,
+        awaitingStarterChoice: false
       });
     }
-  };
-
-  const handleResetGameCounters = (startingPlayer: 1 | 2 = 1) => {
-    if (!canControlMatchCounters) return;
-    appendLog(`Contadores reiniciados para novo jogo da MD3.`, {
-      rounds: 1,
-      turns: 0,
-      activePlayer: startingPlayer,
-      p1Life: 20,
-      p1Mana: 12,
-      p1CtReduction: 0,
-      p1DeckDamage: 0,
-      p1Runes: 0,
-      p1Insanity: 100,
-      p2Life: 20,
-      p2Mana: 12,
-      p2CtReduction: 0,
-      p2DeckDamage: 0,
-      p2Runes: 0,
-      p2Insanity: 100
-    });
   };
 
   const handleChangeWins = (playerNum: 1 | 2, delta: number) => {
@@ -981,7 +1253,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     ];
 
     setShowSpotlightOverlay(true);
-    appendLog(`Carta exibida na tela por ${effectiveName}: «${card.name}»`, {
+    appendLog(`Carta em destaque: «${card.name}»`, {
       spotlightCard: entry,
       spotlightHistory: nextHistory
     });
@@ -1005,25 +1277,23 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
 
       let hasFrame = false;
 
-      // 1. Prefer live WebRTC <video> element of target side (or local video if Admin/Judge is also playing)
       const targetVideo =
         scanTargetSide === 'p1'
           ? authorizedBroadcasterSlot === 'p1'
-            ? deckVideoRef.current
+            ? fieldVideoRef.current
             : remoteP1VideoRef.current
           : authorizedBroadcasterSlot === 'p2'
-            ? deckVideoRef.current
+            ? fieldVideoRef.current
             : remoteP2VideoRef.current;
 
       if (targetVideo && targetVideo.readyState >= 2 && ctx) {
         ctx.drawImage(targetVideo, 0, 0, canvas.width, canvas.height);
         hasFrame = true;
       } else {
-        // 2. Fallback to isolated fallback frame
         const frameUrl =
           scanTargetSide === 'p1'
-            ? remoteP1.fallbackDeckFrame || roomState.p1DeckFrame
-            : remoteP2.fallbackDeckFrame || roomState.p2DeckFrame;
+            ? remoteP1.fallbackFieldFrame || roomState.p1DeckFrame
+            : remoteP2.fallbackFieldFrame || roomState.p2DeckFrame;
         if (frameUrl && ctx) {
           const img = new Image();
           img.crossOrigin = 'anonymous';
@@ -1120,15 +1390,17 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
 
   const renderPlayerCameraAndHUD = (playerNum: 1 | 2) => {
     const isP1 = playerNum === 1;
-    // STRICT: Only the actual account owner in their own slot gets local broadcast controls!
     const isMyAuthorizedBoard =
       (isP1 && authorizedBroadcasterSlot === 'p1') ||
       (!isP1 && authorizedBroadcasterSlot === 'p2');
 
-    const canEditCounters = isMyAuthorizedBoard || (isJudgeOrAdmin && myRole !== 'spectator');
-    const isTurn = roomState.activePlayer === playerNum;
+    const canEditCounters = isMyAuthorizedBoard || isActiveAdminView;
+    const isTurn = roomState.activePlayer === playerNum && !roomState.defeatedPlayer;
+    const isDefeated = roomState.defeatedPlayer === playerNum;
+    const isGameWinner = Boolean(roomState.defeatedPlayer && roomState.defeatedPlayer !== playerNum);
 
     const pName = isP1 ? roomState.p1Name : roomState.p2Name;
+    const opponentName = isP1 ? roomState.p2Name : roomState.p1Name;
     const pWins = isP1 ? roomState.p1Wins : roomState.p2Wins;
     const life = isP1 ? roomState.p1Life : roomState.p2Life;
     const mana = isP1 ? roomState.p1Mana : roomState.p2Mana;
@@ -1140,13 +1412,19 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     const remoteViewer = isP1 ? remoteP1 : remoteP2;
     const remoteAudioMuted = isP1 ? p1RemoteAudioMuted : p2RemoteAudioMuted;
     const setRemoteAudioMuted = isP1 ? setP1RemoteAudioMuted : setP2RemoteAudioMuted;
-    const remoteDeckFallback = remoteViewer.fallbackDeckFrame || (isP1 ? roomState.p1DeckFrame : roomState.p2DeckFrame) || '';
-    const remoteFaceFrame = remoteViewer.fallbackFaceFrame || (isP1 ? roomState.p1FaceFrame : roomState.p2FaceFrame) || '';
-    const remoteFaceEnabled = isP1 ? roomState.p1FaceEnabled : roomState.p2FaceEnabled;
+    const remoteFieldFallback =
+      remoteViewer.fallbackFieldFrame || (isP1 ? roomState.p1DeckFrame : roomState.p2DeckFrame) || '';
     const remoteStreamMode = isP1 ? roomState.p1StreamMode : roomState.p2StreamMode;
-    const camRotation: 0 | 90 | 180 | 270 = (isP1 ? roomState.p1CamRotation : roomState.p2CamRotation) ?? 0;
-    const camFit: 'contain' | 'cover' = (isP1 ? roomState.p1CamFit : roomState.p2CamFit) ?? 'contain';
-    const mediaTransformClass = getCameraTransformClasses(camRotation, camFit);
+
+    const camRotation: CameraRotation =
+      (isP1 ? roomState.p1CamRotation : roomState.p2CamRotation) ?? 0;
+    const camFit: CameraFitMode =
+      (isP1 ? roomState.p1CamFit : roomState.p2CamFit) ?? 'contain';
+    const camScaleX = (isP1 ? roomState.p1CamScaleX : roomState.p2CamScaleX) ?? 1;
+    const camScaleY = (isP1 ? roomState.p1CamScaleY : roomState.p2CamScaleY) ?? 1;
+
+    const scaleWrapperClass = getScaleWrapperClasses(camScaleX, camScaleY);
+    const mediaTransformClass = getCameraTransformClasses(camRotation, camFit, isDefeated);
     const participantObj = isP1 ? match.player1 : match.player2;
 
     const setCounter = (field: keyof LiveDuelRoomState, val: number, label: string) => {
@@ -1155,14 +1433,18 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     };
 
     const hasRemoteWebRTC = !isMyAuthorizedBoard && Boolean(remoteViewer.remoteStream);
-    const hasRemoteFallback = !isMyAuthorizedBoard && !hasRemoteWebRTC && Boolean(remoteDeckFallback);
+    const hasRemoteFallback = !isMyAuthorizedBoard && !hasRemoteWebRTC && Boolean(remoteFieldFallback);
 
     return (
       <div
         className={`flex flex-col bg-[#0b0718] border-2 rounded-2xl overflow-hidden transition-all shadow-2xl ${
-          isTurn
-            ? 'border-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.3)]'
-            : 'border-purple-500/30'
+          isDefeated
+            ? 'border-red-600 shadow-[0_0_35px_rgba(220,38,38,0.65)]'
+            : isGameWinner
+              ? 'border-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.45)]'
+              : isTurn
+                ? 'border-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.3)]'
+                : 'border-purple-500/30'
         }`}
       >
         {/* TOP BAR OF PLAYER PANEL */}
@@ -1185,17 +1467,29 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
             <span className="font-cinzel font-black text-white text-sm sm:text-base truncate">
               {pName}
             </span>
-            {participantObj?.userId && (
+            {!isPublicSpectator && participantObj?.userId && (
               <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 text-[9px] font-bold">
-                <UserCheck size={10} /> Conta Titular
+                <UserCheck size={10} /> Titular
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isDefeated && (
+              <span className="px-2 py-0.5 rounded-full bg-red-600 text-white font-black text-[10px] uppercase flex items-center gap-1 shadow">
+                <Skull size={10} /> Derrotado
+              </span>
+            )}
+
+            {isGameWinner && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] uppercase flex items-center gap-1 shadow">
+                <Trophy size={10} /> Vencedor
+              </span>
+            )}
+
             {isTurn && (
               <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] uppercase flex items-center gap-1 shadow">
-                <Zap size={10} className="fill-slate-950" /> Turno Ativo
+                <Zap size={10} className="fill-slate-950" /> Turno
               </span>
             )}
 
@@ -1213,7 +1507,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                 />
               ))}
               <span className="ml-1 font-mono font-black text-sm text-amber-300">{pWins}</span>
-              {isJudgeOrAdmin && myRole !== 'spectator' && (
+              {isActiveAdminView && (
                 <div className="flex items-center gap-0.5 ml-1">
                   <button
                     onClick={() => handleChangeWins(playerNum, 1)}
@@ -1235,34 +1529,36 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
           </div>
         </div>
 
-        {/* CAMERA / SCREEN VIEWPORT */}
-        <div className="relative aspect-video bg-[#05030a] overflow-hidden border-b border-purple-500/25 group">
+        {/* SINGLE PLAYFIELD CAMERA / SCREEN VIEWPORT */}
+        <div className="relative aspect-video bg-black overflow-hidden border-b border-purple-500/25 group">
           {isMyAuthorizedBoard ? (
             <>
-              <video
-                ref={deckVideoRef}
-                autoPlay
-                playsInline
-                muted
-                className={`${mediaTransformClass} ${isDeckCamActive ? 'block' : 'hidden'}`}
-              />
-              {!isDeckCamActive && (
+              <div className={`${scaleWrapperClass} ${isFieldCamActive ? 'block' : 'hidden'}`}>
+                <video
+                  ref={fieldVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={mediaTransformClass}
+                />
+              </div>
+              {!isFieldCamActive && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#0b0618] to-[#05030a]">
                   <div className="w-12 h-12 rounded-2xl bg-purple-950/80 border border-purple-500/40 flex items-center justify-center text-purple-300 mb-2.5 shadow-lg">
                     <Camera size={24} />
                   </div>
                   <p className="text-xs sm:text-sm font-bold text-white mb-1">
-                    Sua Transmissão: Câmera ou Tela ({pName})
+                    Câmera do Campo / Tela ({pName})
                   </p>
                   <p className="text-[11px] text-slate-400 max-w-xs mb-3">
-                    Somente sua conta pode transmitir aqui. Escolha Câmera do Deck/Mesa ou Compartilhar Tela em tempo real HD.
+                    Posicione a câmera filmando seu campo ou compartilhe sua tela em HD.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
-                      onClick={() => startDeckCamera()}
+                      onClick={() => startFieldCamera()}
                       className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg transition"
                     >
-                      <Video size={14} /> Câmera do Deck
+                      <Video size={14} /> Câmera do Campo
                     </button>
                     <button
                       onClick={startScreenShare}
@@ -1275,172 +1571,178 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
               )}
             </>
           ) : hasRemoteWebRTC && remoteViewer.remoteStream ? (
-            <RemoteLiveVideo
-              stream={remoteViewer.remoteStream}
-              muted={remoteAudioMuted}
-              videoRefCallback={(el) => {
-                if (isP1) remoteP1VideoRef.current = el;
-                else remoteP2VideoRef.current = el;
-              }}
-              className={mediaTransformClass}
-            />
+            <div className={scaleWrapperClass}>
+              <RemoteLiveVideo
+                stream={remoteViewer.remoteStream}
+                muted={remoteAudioMuted}
+                videoRefCallback={(el) => {
+                  if (isP1) remoteP1VideoRef.current = el;
+                  else remoteP2VideoRef.current = el;
+                }}
+                className={mediaTransformClass}
+              />
+            </div>
           ) : hasRemoteFallback ? (
-            <img
-              src={remoteDeckFallback}
-              alt={`Transmissão de ${pName}`}
-              className={mediaTransformClass}
-            />
+            <div className={scaleWrapperClass}>
+              <img
+                src={remoteFieldFallback}
+                alt={`Campo de ${pName}`}
+                className={mediaTransformClass}
+              />
+            </div>
           ) : (
             <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#090514] to-[#040208]">
-              <VideoOff size={30} className="text-slate-600 mb-2" />
+              <VideoOff size={28} className="text-slate-600 mb-2" />
               <p className="text-xs font-bold text-slate-400">
-                Aguardando transmissão de {pName}
+                Aguardando tela de {pName}
               </p>
-              <span className="text-[10px] text-slate-500 mt-1 max-w-xs">
-                Somente a conta titular de {pName} pode transmitir esta tela/câmera.
+            </div>
+          )}
+
+          {/* DRAMATIC DEFEAT EFFECT OVERLAY ON THE DEFEATED PLAYER'S SCREEN */}
+          {isDefeated && (
+            <div className="absolute inset-0 z-30 pointer-events-none flex flex-col items-center justify-center bg-gradient-to-b from-red-950/75 via-black/65 to-red-950/85 border-4 border-red-600/90 shadow-[inset_0_0_90px_rgba(220,38,38,0.85)] animate-in fade-in zoom-in-95 duration-300">
+              <div className="relative flex flex-col items-center px-6 py-4 rounded-2xl bg-black/80 border-2 border-red-500/90 shadow-[0_0_50px_rgba(239,68,68,0.75)]">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-red-600/25 border-2 border-red-500 flex items-center justify-center mb-2 shadow-[0_0_25px_rgba(239,68,68,0.8)]">
+                  <Skull size={34} className="text-red-400" />
+                </div>
+                <span className="font-cinzel font-black text-2xl sm:text-4xl tracking-[0.22em] text-red-500 drop-shadow-[0_0_18px_rgba(239,68,68,0.95)] uppercase">
+                  DERROTADO
+                </span>
+                <div className="h-0.5 w-32 bg-gradient-to-r from-transparent via-red-500 to-transparent my-2" />
+                <span className="text-[11px] sm:text-xs font-mono uppercase tracking-widest text-red-200 font-bold">
+                  Jogo {currentGameNum} • Vitória de {opponentName}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* WINNER SUBTLE OVERLAY BADGE WHEN OPPONENT IS DEFEATED */}
+          {isGameWinner && (
+            <div className="absolute bottom-3 right-3 z-30 pointer-events-none px-3 py-1.5 rounded-xl bg-amber-500/95 text-slate-950 font-cinzel font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-[0_0_25px_rgba(251,191,36,0.85)] animate-in zoom-in-95 duration-300">
+              <Trophy size={14} />
+              <span>Vencedor do Jogo {currentGameNum}</span>
+            </div>
+          )}
+
+          {/* Top-Left Technical Tag — HIDDEN FROM PUBLIC SPECTATORS! */}
+          {!isPublicSpectator && (
+            <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-md border border-white/15 text-[10px] font-mono text-cyan-300">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  (isMyAuthorizedBoard && isFieldCamActive) || hasRemoteWebRTC
+                    ? 'bg-emerald-400 animate-pulse'
+                    : hasRemoteFallback
+                      ? 'bg-amber-400 animate-pulse'
+                      : 'bg-slate-600'
+                }`}
+              />
+              <span>
+                {isMyAuthorizedBoard
+                  ? streamSourceMode === 'screen'
+                    ? 'TELA • CAMPO HD'
+                    : isFieldCamActive
+                      ? 'CÂMERA • CAMPO HD'
+                      : 'CAMPO (OFFLINE)'
+                  : hasRemoteWebRTC
+                    ? remoteStreamMode === 'screen'
+                      ? 'TELA • CAMPO HD'
+                      : 'CAMPO • AO VIVO HD'
+                    : hasRemoteFallback
+                      ? 'CAMPO • SINCRONIZADO'
+                      : 'AGUARDANDO JOGADOR'}
               </span>
             </div>
           )}
 
-          {/* Top-Left Stream Status Tag */}
-          <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-md border border-white/15 text-[10px] font-mono text-cyan-300">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                (isMyAuthorizedBoard && isDeckCamActive) || hasRemoteWebRTC
-                  ? 'bg-emerald-400 animate-pulse'
-                  : hasRemoteFallback
-                    ? 'bg-amber-400 animate-pulse'
-                    : 'bg-slate-600'
-              }`}
-            />
-            <span>
-              {isMyAuthorizedBoard
-                ? streamSourceMode === 'screen'
-                  ? 'TELA AO VIVO • HD'
-                  : isDeckCamActive
-                    ? 'CAM 1 • DECK HD'
-                    : 'SUA TELA (OFFLINE)'
-                : hasRemoteWebRTC
-                  ? remoteStreamMode === 'screen'
-                    ? 'TELA AO VIVO • HD'
-                    : 'AO VIVO • HD'
-                  : hasRemoteFallback
-                    ? 'AO VIVO • SINCRONIZADO'
-                    : 'AGUARDANDO JOGADOR'}
-            </span>
-          </div>
-
-          {/* Top-Right: Judge/Admin Quick Camera Rotate + Broadcaster P2P count OR Remote Audio Unmute Button */}
+          {/* Top-Right: Judge/Admin Quick Camera Rotate + Fit + Broadcaster P2P count OR Subtle Remote Audio Toggle */}
           <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
-            {isJudgeOrAdmin && myRole !== 'spectator' && (
+            {isActiveAdminView && (
               <>
                 <button
                   onClick={() => handleRotatePlayerCamera(playerNum, 90)}
                   className="px-2 py-1 rounded-lg bg-amber-500/90 hover:bg-amber-400 text-slate-950 font-black text-[10px] flex items-center gap-1 shadow transition"
-                  title="Girar câmera em 90° para corrigir celular na vertical (sincroniza para todos)"
+                  title="Girar câmera em 90° (sincroniza para todos)"
                 >
                   <RotateCw size={11} />
                   <span>{camRotation}°</span>
                 </button>
                 <button
-                  onClick={() => handleTogglePlayerCameraFit(playerNum)}
+                  onClick={() => handleCyclePlayerCameraFit(playerNum)}
                   className="px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-amber-400/50 text-amber-200 font-bold text-[10px] flex items-center gap-1 shadow transition"
-                  title="Alternar entre Inteiro (sem cortes/sem achatar) e Preencher 16:9"
+                  title="Alternar modo de enquadramento (Inteiro / Preencher / Esticar)"
                 >
                   <Maximize2 size={10} />
-                  <span>{camFit === 'cover' ? '16:9' : 'Inteiro'}</span>
+                  <span>{FIT_MODE_LABELS[camFit]}</span>
                 </button>
               </>
             )}
 
-            {isMyAuthorizedBoard && isDeckCamActive && (
+            {isMyAuthorizedBoard && isFieldCamActive && (
               <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-950/85 border border-emerald-400/40 text-[10px] font-mono text-emerald-300">
                 <Wifi size={11} />
-                <span>{connectedViewersCount} HD P2P</span>
+                <span>{connectedViewersCount} HD</span>
               </div>
             )}
 
             {!isMyAuthorizedBoard && hasRemoteWebRTC && (
               <button
                 onClick={() => setRemoteAudioMuted((m) => !m)}
-                className="px-2 py-1 rounded-lg bg-black/75 hover:bg-black border border-white/20 text-[10px] font-bold text-white flex items-center gap-1 transition"
-                title={remoteAudioMuted ? 'Ativar som desta transmissão' : 'Silenciar som desta transmissão'}
+                className="p-1.5 rounded-lg bg-black/70 hover:bg-black border border-white/20 text-white flex items-center gap-1 transition"
+                title={remoteAudioMuted ? 'Ativar áudio' : 'Silenciar áudio'}
               >
-                {remoteAudioMuted ? <VolumeX size={12} className="text-slate-400" /> : <Volume2 size={12} className="text-emerald-400" />}
-                <span>{remoteAudioMuted ? 'Som Mudo' : 'Som Ativo'}</span>
+                {remoteAudioMuted ? (
+                  <VolumeX size={13} className="text-slate-400" />
+                ) : (
+                  <Volume2 size={13} className="text-emerald-400" />
+                )}
               </button>
             )}
           </div>
 
-          {/* Optional Camera 2: Face Picture-in-Picture */}
-          {isMyAuthorizedBoard ? (
-            <div
-              className={`absolute bottom-2.5 right-2.5 z-20 w-24 sm:w-32 aspect-[4/3] rounded-xl overflow-hidden border-2 border-amber-400/80 bg-black/90 shadow-2xl transition-all ${
-                isFaceCamActive ? 'opacity-100 scale-100' : 'opacity-0 pointer-events-none scale-90'
-              }`}
-            >
-              <video
-                ref={faceVideoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[8px] font-mono text-amber-300">
-                CAM 2 • ROSTO
-              </div>
-            </div>
-          ) : remoteFaceEnabled && remoteFaceFrame ? (
-            <div className="absolute bottom-2.5 right-2.5 z-20 w-24 sm:w-32 aspect-[4/3] rounded-xl overflow-hidden border-2 border-amber-400/80 bg-black/90 shadow-2xl">
-              <img
-                src={remoteFaceFrame}
-                alt={`Rosto de ${pName}`}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[8px] font-mono text-amber-300">
-                CAM 2 • ROSTO
-              </div>
-            </div>
-          ) : null}
-
-          {/* Local Broadcaster Controls Overlay Bar (STRICTLY ONLY FOR AUTHORIZED P1/P2 ACCOUNT OWNER!) */}
+          {/* Local Broadcaster Controls Overlay Bar (SINGLE PLAYFIELD CAMERA / SCREEN ONLY) */}
           {isMyAuthorizedBoard && (
             <div className="absolute bottom-2.5 left-2.5 z-20 flex flex-wrap items-center gap-1.5">
               <button
-                onClick={() => (isDeckCamActive && streamSourceMode === 'camera' ? stopDeckStream() : startDeckCamera())}
+                onClick={() =>
+                  isFieldCamActive && streamSourceMode === 'camera'
+                    ? stopFieldStream()
+                    : startFieldCamera()
+                }
                 className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border backdrop-blur-md transition ${
-                  isDeckCamActive && streamSourceMode === 'camera'
+                  isFieldCamActive && streamSourceMode === 'camera'
                     ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-300'
                     : 'bg-slate-900/90 border-slate-700 text-slate-300 hover:text-white'
                 }`}
               >
-                {isDeckCamActive && streamSourceMode === 'camera' ? <Video size={12} /> : <VideoOff size={12} />}
-                <span>{isDeckCamActive && streamSourceMode === 'camera' ? 'Câmera (ON)' : 'Câmera Deck'}</span>
+                {isFieldCamActive && streamSourceMode === 'camera' ? (
+                  <Video size={12} />
+                ) : (
+                  <VideoOff size={12} />
+                )}
+                <span>
+                  {isFieldCamActive && streamSourceMode === 'camera'
+                    ? 'Câmera Campo (ON)'
+                    : 'Câmera Campo'}
+                </span>
               </button>
 
               <button
-                onClick={() => (isDeckCamActive && streamSourceMode === 'screen' ? stopDeckStream() : startScreenShare())}
+                onClick={() =>
+                  isFieldCamActive && streamSourceMode === 'screen'
+                    ? stopFieldStream()
+                    : startScreenShare()
+                }
                 className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border backdrop-blur-md transition ${
-                  isDeckCamActive && streamSourceMode === 'screen'
+                  isFieldCamActive && streamSourceMode === 'screen'
                     ? 'bg-amber-500 border-amber-300 text-slate-950 font-black'
                     : 'bg-slate-900/90 border-slate-700 text-slate-300 hover:text-white'
                 }`}
               >
                 <Monitor size={12} />
-                <span>{isDeckCamActive && streamSourceMode === 'screen' ? 'Tela (ON)' : 'Tela'}</span>
-              </button>
-
-              <button
-                onClick={() => (isFaceCamActive ? stopFaceCamera() : startFaceCamera())}
-                className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border backdrop-blur-md transition ${
-                  isFaceCamActive
-                    ? 'bg-amber-950/90 border-amber-400/60 text-amber-300'
-                    : 'bg-slate-900/90 border-slate-700 text-slate-400 hover:text-white'
-                }`}
-                title="2ª câmera opcional para rosto"
-              >
-                <Camera size={12} />
-                <span>{isFaceCamActive ? 'Rosto (ON)' : 'Rosto'}</span>
+                <span>
+                  {isFieldCamActive && streamSourceMode === 'screen' ? 'Tela (ON)' : 'Tela'}
+                </span>
               </button>
 
               <button
@@ -1458,49 +1760,31 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
           )}
         </div>
 
-        {/* CAMERA DEVICE SELECTORS (ONLY shown to the authorized local player when multiple cameras exist) */}
+        {/* SINGLE CAMERA DEVICE SELECTOR (ONLY shown to the authorized local player when multiple cameras exist) */}
         {isMyAuthorizedBoard && videoDevices.length > 1 && (
-          <div className="px-3 py-1.5 bg-[#090514] border-b border-purple-500/20 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-400 font-bold shrink-0">Cam 1 (Deck):</span>
-              <select
-                value={deckCameraDeviceId}
-                onChange={(e) => {
-                  setDeckCameraDeviceId(e.target.value);
-                  if (isDeckCamActive && streamSourceMode === 'camera') startDeckCamera(e.target.value);
-                }}
-                className="flex-1 bg-black border border-slate-700 rounded px-1.5 py-0.5 text-white truncate"
-              >
-                {videoDevices.map((d, i) => (
-                  <option key={d.deviceId || i} value={d.deviceId}>
-                    {d.label || `Câmera ${i + 1}`}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-400 font-bold shrink-0">Cam 2 (Rosto):</span>
-              <select
-                value={faceCameraDeviceId}
-                onChange={(e) => {
-                  setFaceCameraDeviceId(e.target.value);
-                  if (isFaceCamActive) startFaceCamera(e.target.value);
-                }}
-                className="flex-1 bg-black border border-slate-700 rounded px-1.5 py-0.5 text-white truncate"
-              >
-                {videoDevices.map((d, i) => (
-                  <option key={d.deviceId || i} value={d.deviceId}>
-                    {d.label || `Câmera ${i + 1}`}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="px-3 py-1.5 bg-[#090514] border-b border-purple-500/20 flex items-center gap-2 text-[10px]">
+            <span className="text-slate-400 font-bold shrink-0">Câmera do Campo:</span>
+            <select
+              value={fieldCameraDeviceId}
+              onChange={(e) => {
+                setFieldCameraDeviceId(e.target.value);
+                if (isFieldCamActive && streamSourceMode === 'camera') {
+                  void startFieldCamera(e.target.value);
+                }
+              }}
+              className="flex-1 bg-black border border-slate-700 rounded px-1.5 py-0.5 text-white truncate"
+            >
+              {videoDevices.map((d, i) => (
+                <option key={d.deviceId || i} value={d.deviceId}>
+                  {d.label || `Câmera ${i + 1}`}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 
-        {/* APP DUELO COMPLETE HUD (VIDA, MANA, CT, PRIMORDIAL, RUNAS, SANIDADE) */}
+        {/* MATCH COUNTERS HUD (VIDA, MANA, CT, PRIMORDIAL, RUNAS, SANIDADE) — ZERO LIFE NEVER AUTO-DEFEATS */}
         <div className="p-3 space-y-2.5 bg-[#0e091d]">
-          {/* Row 1: VIDA & MANA */}
           <div className="grid grid-cols-2 gap-2.5">
             {/* VIDA */}
             <div className="bg-red-950/60 border border-red-500/50 rounded-xl p-2 flex flex-col items-center">
@@ -1742,38 +2026,42 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
 
   return (
     <div className="fixed inset-0 z-[150] bg-[#04020a] text-slate-100 flex flex-col overflow-hidden animate-in fade-in duration-200">
-      {/* BROADCAST STUDIO TOP HEADER */}
+      {/* BROADCAST STUDIO TOP HEADER — ULTRA CLEAN FOR PUBLIC SPECTATORS */}
       <div className="px-4 py-2.5 bg-gradient-to-r from-[#0d071c] via-[#130a2a] to-[#080511] border-b border-amber-500/40 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-xl">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div
-            className={`px-2.5 py-1 rounded-lg font-mono font-black text-xs uppercase flex items-center gap-1.5 border ${
+            className={`px-2.5 py-1 rounded-lg font-mono font-black text-xs uppercase flex items-center gap-1.5 border shrink-0 ${
               roomState.isLiveBroadcast
                 ? 'bg-red-600 text-white border-red-300 shadow-[0_0_15px_rgba(239,68,68,0.8)] animate-pulse'
                 : 'bg-slate-900 text-slate-400 border-slate-700'
             }`}
           >
             <Radio size={14} />
-            <span>{roomState.isLiveBroadcast ? 'AO VIVO • TRANSMISSÃO' : 'ESTÚDIO DE DUELO'}</span>
+            <span>{roomState.isLiveBroadcast ? 'AO VIVO' : 'DUELO'}</span>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="font-cinzel font-black text-sm sm:text-base text-amber-200 tracking-wider">
+              <h2 className="font-cinzel font-black text-sm sm:text-base text-amber-200 tracking-wider truncate">
                 {roomState.broadcastTitle}
               </h2>
-              <span className="px-2 py-0.5 rounded bg-purple-950 border border-purple-500/40 text-[10px] font-mono text-purple-200">
-                Juiz: <b className="text-amber-300">{roomState.refereeName}</b>
-              </span>
+              {!isPublicSpectator && (
+                <span className="px-2 py-0.5 rounded bg-purple-950 border border-purple-500/40 text-[10px] font-mono text-purple-200 shrink-0">
+                  Juiz: <b className="text-amber-300">{roomState.refereeName}</b>
+                </span>
+              )}
             </div>
-            <p className="text-[10px] font-mono text-cyan-300/90 tracking-widest uppercase">
-              {roomState.broadcastBannerText}
-            </p>
+            {!isPublicSpectator && (
+              <p className="text-[10px] font-mono text-cyan-300/90 tracking-widest uppercase truncate">
+                {roomState.broadcastBannerText}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* RIGHT HEADER: STRICT AUTHORIZED ROLE INDICATOR + ADMIN-ONLY RECORDING */}
+        {/* RIGHT HEADER: ROLE SWITCHER ONLY FOR AUTHORIZED USERS, ZERO CLUTTER FOR PUBLIC */}
         <div className="flex flex-wrap items-center gap-2">
-          {canSwitchRoles ? (
+          {canSwitchRoles && (
             <div className="flex items-center bg-black/70 p-1 rounded-xl border border-purple-500/30 text-[10px] font-bold">
               <button
                 onClick={() => setMyRole('spectator')}
@@ -1783,7 +2071,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <Eye size={11} /> Assistir
+                <Eye size={11} /> Público
               </button>
               {isRealP1 && (
                 <button
@@ -1818,15 +2106,10 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                 </button>
               )}
             </div>
-          ) : (
-            <div className="px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5">
-              <Eye size={13} />
-              <span>Convidado (Somente Assistir)</span>
-            </div>
           )}
 
           {/* Recording Controls — STRICTLY ADMIN / JUDGE ONLY */}
-          {isJudgeOrAdmin && myRole !== 'spectator' && (
+          {isActiveAdminView && (
             <>
               {!isRecording ? (
                 <button
@@ -1835,7 +2118,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                   title="Gravar partida em vídeo (.webm)"
                 >
                   <CircleDot size={14} />
-                  <span>Gravar Partida</span>
+                  <span>Gravar</span>
                 </button>
               ) : (
                 <button
@@ -1843,7 +2126,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                   className="px-3 py-1.5 rounded-xl bg-red-600 text-white font-black text-xs flex items-center gap-1.5 border-2 border-white animate-pulse shadow-lg"
                 >
                   <Square size={12} className="fill-white" />
-                  <span>REC {formatTimer(recordingSeconds)} (Parar)</span>
+                  <span>REC {formatTimer(recordingSeconds)}</span>
                 </button>
               )}
 
@@ -1854,7 +2137,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                   className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md"
                 >
                   <Download size={13} />
-                  <span>Baixar Gravação</span>
+                  <span>Baixar</span>
                 </a>
               )}
             </>
@@ -1870,9 +2153,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
           >
             <Sliders size={13} />
             <span>
-              {isJudgeOrAdmin && myRole !== 'spectator'
-                ? 'Painel Juiz & Cartas'
-                : 'Cartas na Tela & Log'}
+              {isActiveAdminView ? 'Painel Juiz' : 'Carta & Log'}
             </span>
           </button>
 
@@ -1885,7 +2166,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
         </div>
       </div>
 
-      {cameraError && (
+      {cameraError && !isPublicSpectator && (
         <div className="bg-amber-950/90 border-b border-amber-500/50 px-4 py-2 text-xs text-amber-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertTriangle size={14} className="text-amber-400 shrink-0" />
@@ -1902,52 +2183,50 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
 
       {/* MAIN ARENA & BROADCAST WORKSPACE */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* LEFT/CENTER: CAMERAS/SCREENS + APP DUELO TRACKERS + SPOTLIGHT CARD OVERLAY */}
+        {/* LEFT/CENTER: STATUS BAR + DICE/STARTER BANNER + CAMERAS + COUNTERS + CARD OVERLAY */}
         <div className="flex-1 flex flex-col overflow-y-auto p-3 sm:p-4 space-y-3 relative">
-          {/* MATCH SCOREBOARD & TURN BAR */}
+          {/* MATCH SCOREBOARD & STATUS BAR */}
           <div className="bg-gradient-to-r from-purple-950/70 via-[#120b24] to-cyan-950/70 border border-amber-500/40 rounded-2xl p-2.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2.5 flex-wrap">
               <div className="px-3 py-1 rounded-xl bg-black/70 border border-amber-500/40 text-center">
-                <span className="block text-[9px] font-mono text-slate-400 uppercase">RODADA</span>
-                <span className="text-lg sm:text-xl font-black font-mono text-amber-300">
-                  {roomState.rounds}
+                <span className="block text-[9px] font-mono text-slate-400 uppercase">
+                  JOGO {currentGameNum}/3
+                </span>
+                <span className="text-base sm:text-lg font-black font-mono text-amber-300">
+                  R{roomState.rounds}
                 </span>
               </div>
 
               {!canControlMatchCounters ? (
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-400/50 text-emerald-300 font-mono font-black text-xs flex items-center gap-1.5">
-                    <Eye size={13} className="text-emerald-400" />
-                    <span>CONVIDADO • TRANSMISSÃO AO VIVO</span>
+                <span className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 font-bold text-xs flex items-center gap-1.5">
+                  <Zap size={13} className="text-amber-400" />
+                  <span>
+                    Turno:{' '}
+                    <b className="text-white">
+                      {roomState.activePlayer === 1 ? roomState.p1Name : roomState.p2Name}
+                    </b>
                   </span>
-                  <span className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold text-xs flex items-center gap-1.5">
-                    <Zap size={13} className="text-amber-400" />
-                    <span>
-                      Turno:{' '}
-                      <b className="text-white">
-                        {roomState.activePlayer === 1 ? roomState.p1Name : roomState.p2Name}
-                      </b>
-                    </span>
-                  </span>
-                </div>
+                </span>
               ) : (
                 <>
                   <button
                     onClick={handlePassTurn}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition"
+                    className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition"
                   >
                     <Zap size={14} className="fill-slate-950" />
-                    <span>Passar Turno (+Mana Virada)</span>
+                    <span>Passar Turno</span>
                   </button>
 
-                  <button
-                    onClick={() => handleResetGameCounters(1)}
-                    className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition"
-                    title="Resetar Vida (20) e Mana (12) para o próximo jogo da MD3"
-                  >
-                    <RotateCcw size={13} />
-                    <span className="hidden sm:inline">Novo Jogo MD3</span>
-                  </button>
+                  {isActiveAdminView && (
+                    <button
+                      onClick={handleStartNextGameMd3}
+                      className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition"
+                      title="Iniciar próximo jogo da MD3 (perdedor escolhe quem começa)"
+                    >
+                      <Play size={12} />
+                      <span className="hidden sm:inline">Próx. Jogo MD3</span>
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -1966,32 +2245,144 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
               </span>
             </div>
 
-            {/* Spotlight Card Status Badge */}
-            {roomState.spotlightCard && (
-              <div className="flex items-center gap-2 bg-amber-950/70 border border-amber-400/60 px-3 py-1 rounded-xl">
-                <Sparkles size={13} className="text-amber-400" />
-                <span className="text-xs font-bold text-amber-200">
-                  Carta na Tela: <b className="text-white">{roomState.spotlightCard.name}</b>
-                </span>
-                <button
-                  onClick={() => setShowSpotlightOverlay((v) => !v)}
-                  className="text-amber-300 hover:text-white p-0.5"
-                  title="Ocultar/Mostrar apenas na sua tela"
-                >
-                  {showSpotlightOverlay ? <EyeOff size={13} /> : <Eye size={13} />}
-                </button>
-                {isJudgeOrAdmin && myRole !== 'spectator' && (
+            {/* Right quick slot: Card visibility toggle OR Admin Quick Defeat buttons */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {roomState.spotlightCard && (
+                <div className="flex items-center gap-1.5 bg-amber-950/70 border border-amber-400/60 px-2.5 py-1 rounded-xl">
+                  <Sparkles size={12} className="text-amber-400" />
+                  <span className="text-xs font-bold text-white truncate max-w-[130px]">
+                    {roomState.spotlightCard.name}
+                  </span>
                   <button
-                    onClick={clearSpotlightCard}
-                    className="text-red-400 hover:text-red-300 p-0.5"
-                    title="Remover carta da tela para todos (Admin/Juiz)"
+                    onClick={() => setShowSpotlightOverlay((v) => !v)}
+                    className="text-amber-300 hover:text-white p-0.5"
+                    title="Mostrar/Ocultar na tela"
                   >
-                    <X size={13} />
+                    {showSpotlightOverlay ? <EyeOff size={13} /> : <Eye size={13} />}
                   </button>
-                )}
-              </div>
-            )}
+                  {isActiveAdminView && (
+                    <button
+                      onClick={clearSpotlightCard}
+                      className="text-red-400 hover:text-red-300 p-0.5"
+                      title="Remover carta da tela"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* DICE ROLLER & STARTER CHOICE BAR (INTERACTIVE FOR PLAYERS & ADMIN/JUDGE; RESULT ALSO VISIBLE TO PUBLIC) */}
+          {(canControlMatchCounters || roomState.lastDiceRoll || roomState.awaitingStarterChoice) && (
+            <div className="bg-[#0d081c] border border-purple-500/35 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-md">
+              {/* Interactive Dice Controls (Players & Admin/Judge ONLY) */}
+              {canControlMatchCounters && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-mono uppercase text-purple-300 font-bold flex items-center gap-1 mr-1">
+                    <Dices size={13} className="text-amber-400" /> Dados:
+                  </span>
+                  {([4, 6, 10, 20] as const).map((sides) => (
+                    <button
+                      key={sides}
+                      onClick={() => handleRollSingleDie(sides)}
+                      className="px-2.5 py-1 rounded-lg bg-purple-950/80 hover:bg-purple-800 border border-purple-500/40 text-white font-mono font-black text-xs transition active:scale-95"
+                    >
+                      d{sides}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => handleRollStarterDiceDuel(20)}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] flex items-center gap-1 shadow transition active:scale-95"
+                    title="Rolar d20 para P1 e P2 decidirem quem escolhe começar o Jogo 1"
+                  >
+                    <Dices size={12} /> Disputar Início (d20)
+                  </button>
+                </div>
+              )}
+
+              {/* Live Synced Dice Result Display (Visible to EVERYONE including public) */}
+              {roomState.lastDiceRoll && (
+                <div className="flex items-center gap-2 bg-black/70 border border-amber-400/50 px-3 py-1 rounded-xl animate-in zoom-in-95 duration-200">
+                  <Dices size={14} className="text-amber-400 shrink-0" />
+                  {roomState.lastDiceRoll.mode === 'single' ? (
+                    <span className="text-xs font-mono text-slate-200">
+                      <b className="text-amber-300">D{roomState.lastDiceRoll.sides}</b> ({roomState.lastDiceRoll.rollerName}):{' '}
+                      <b className="text-lg text-white ml-1">{roomState.lastDiceRoll.value}</b>
+                    </span>
+                  ) : (
+                    <span className="text-xs font-mono text-slate-200">
+                      <b className="text-amber-300">D{roomState.lastDiceRoll.sides} Início:</b>{' '}
+                      <span className="text-purple-300 font-bold">
+                        {roomState.p1Name.split(' ')[0]} {roomState.lastDiceRoll.p1Value}
+                      </span>{' '}
+                      x{' '}
+                      <span className="text-cyan-300 font-bold">
+                        {roomState.p2Name.split(' ')[0]} {roomState.lastDiceRoll.p2Value}
+                      </span>
+                      {roomState.lastDiceRoll.isTie ? (
+                        <span className="ml-1.5 text-amber-300 font-black">• EMPATE!</span>
+                      ) : (
+                        <span className="ml-1.5 text-emerald-300 font-black">
+                          •{' '}
+                          {roomState.lastDiceRoll.winnerSlot === 1
+                            ? roomState.p1Name.split(' ')[0]
+                            : roomState.p2Name.split(' ')[0]}{' '}
+                          escolhe!
+                        </span>
+                      )}
+                    </span>
+                  )}
+                  {canControlMatchCounters && (
+                    <button
+                      onClick={() => void patchRoom({ lastDiceRoll: null })}
+                      className="text-slate-400 hover:text-white p-0.5"
+                      title="Limpar resultado do dado"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Starter Choice Prompt (Game 1: Dice Winner chooses | Game 2-3: Previous Game Loser chooses) */}
+              {roomState.awaitingStarterChoice && (
+                <div className="flex flex-wrap items-center gap-2 bg-amber-950/50 border border-amber-400/60 px-3 py-1.5 rounded-xl">
+                  <span className="text-[11px] font-bold text-amber-200">
+                    {currentGameNum <= 1
+                      ? roomState.game1DiceWinner
+                        ? `Jogo 1: ${
+                            roomState.game1DiceWinner === 1 ? roomState.p1Name : roomState.p2Name
+                          } (vencedor do dado) escolhe quem começa:`
+                        : 'Jogo 1: Decida no dado quem escolhe começar'
+                      : roomState.lastGameLoser
+                        ? `Jogo ${currentGameNum}: ${
+                            roomState.lastGameLoser === 1 ? roomState.p1Name : roomState.p2Name
+                          } (perdedor) escolhe quem começa:`
+                        : `Jogo ${currentGameNum}: Escolha quem começa:`}
+                  </span>
+
+                  {(canChooseStarterNow || isActiveAdminView) && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => handleSelectStartingPlayer(1)}
+                        className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-black text-[11px] shadow transition"
+                      >
+                        {roomState.p1Name.split(' ')[0]} Começa
+                      </button>
+                      <button
+                        onClick={() => handleSelectStartingPlayer(2)}
+                        className="px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[11px] shadow transition"
+                      >
+                        {roomState.p2Name.split(' ')[0]} Começa
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* PLAYERS CAMERAS & COUNTERS GRID */}
           <div
@@ -2012,28 +2403,24 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
               renderPlayerCameraAndHUD(rightSidePlayer)}
           </div>
 
-          {/* FLOATING CARD SPOTLIGHT OVERLAY (EXCLUSIVELY CARDS DISPLAYED BY ADMIN / JUDGE) */}
+          {/* FLOATING CARD SPOTLIGHT OVERLAY — CLEAN, NO "MOSTRADA POR ADMIN" TEXT */}
           {roomState.spotlightCard && showSpotlightOverlay && (
             <div className="fixed bottom-5 left-5 z-[170] w-72 sm:w-80 bg-[#0b0618]/95 backdrop-blur-xl border-2 border-amber-400 rounded-2xl shadow-[0_0_40px_rgba(251,191,36,0.45)] overflow-hidden animate-in zoom-in-95 duration-200">
               <div className="px-3 py-2 bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 flex items-center justify-between">
                 <div className="flex items-center gap-1.5 font-black text-[11px] uppercase tracking-wider">
                   <Sparkles size={13} className="fill-slate-950" />
-                  <span>CARTA EXIBIDA PELO JUIZ / ADMIN</span>
+                  <span>CARTA EM DESTAQUE</span>
                 </div>
                 <button
                   onClick={() => {
-                    if (isJudgeOrAdmin && myRole !== 'spectator') {
+                    if (isActiveAdminView) {
                       clearSpotlightCard();
                     } else {
                       setShowSpotlightOverlay(false);
                     }
                   }}
                   className="p-0.5 rounded bg-black/20 hover:bg-black/30 text-slate-950"
-                  title={
-                    isJudgeOrAdmin && myRole !== 'spectator'
-                      ? 'Remover carta da transmissão'
-                      : 'Minimizar na sua tela'
-                  }
+                  title={isActiveAdminView ? 'Remover carta da transmissão' : 'Minimizar'}
                 >
                   <X size={14} />
                 </button>
@@ -2074,31 +2461,105 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                     </div>
                   )}
 
-                  <p className="text-[11px] text-slate-300 leading-snug max-h-28 overflow-y-auto pr-1">
+                  <p className="text-[11px] text-slate-300 leading-snug max-h-32 overflow-y-auto pr-1">
                     {roomState.spotlightCard.description || 'Sem descrição adicional.'}
                   </p>
-
-                  <div className="text-[9px] font-mono text-amber-300/80 pt-1 border-t border-white/10">
-                    ⚡ Exibida por {roomState.spotlightCard.shownBy || 'Juiz / Admin'}
-                  </div>
                 </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* RIGHT SIDEBAR: STRICTLY GATED BY ROLE (ADMIN/JUDGE vs PLAYER vs GUEST SPECTATOR) */}
+        {/* RIGHT SIDEBAR: STRICTLY GATED BY ROLE (ADMIN/JUDGE vs CLEAN PUBLIC VIEW) */}
         {showSideDrawer && (
           <div className="w-full lg:w-96 bg-[#0a0614] border-t lg:border-t-0 lg:border-l border-purple-500/35 flex flex-col overflow-y-auto shrink-0">
-            {isJudgeOrAdmin && myRole !== 'spectator' ? (
-              /* PAINEL EXCLUSIVO DO ADMIN / JUIZ (EXIBIR CARTAS + CONFIGURAR TRANSMISSÃO) */
+            {isActiveAdminView ? (
+              /* PAINEL EXCLUSIVO DO ADMIN / JUIZ */
               <>
+                {/* Section 0: Admin Defeat Trigger & MD3 Starter Control */}
+                <div className="p-4 border-b border-purple-500/30 space-y-2.5 bg-red-950/15">
+                  <h3 className="font-cinzel font-black text-xs sm:text-sm text-red-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Skull size={15} className="text-red-400" />
+                    <span>Derrota & Controle de Jogo (MD3)</span>
+                  </h3>
+
+                  {!roomState.defeatedPlayer ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        onClick={() => handleDeclarePlayerDefeat(1)}
+                        className="py-2 px-2.5 rounded-xl bg-red-950/90 hover:bg-red-800 border border-red-500/60 text-red-200 font-black text-xs flex items-center justify-center gap-1.5 shadow transition"
+                        title="Ativa o efeito de DERROTADO sobre a tela do P1 e soma +1 vitória para P2"
+                      >
+                        <Skull size={13} />
+                        <span className="truncate">Derrota P1</span>
+                      </button>
+                      <button
+                        onClick={() => handleDeclarePlayerDefeat(2)}
+                        className="py-2 px-2.5 rounded-xl bg-red-950/90 hover:bg-red-800 border border-red-500/60 text-red-200 font-black text-xs flex items-center justify-center gap-1.5 shadow transition"
+                        title="Ativa o efeito de DERROTADO sobre a tela do P2 e soma +1 vitória para P1"
+                      >
+                        <Skull size={13} />
+                        <span className="truncate">Derrota P2</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="p-2 rounded-xl bg-red-950/70 border border-red-500/50 text-[11px] text-red-200 font-bold text-center">
+                        💀 {roomState.defeatedPlayer === 1 ? roomState.p1Name : roomState.p2Name} marcado como DERROTADO no Jogo {currentGameNum}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          onClick={handleStartNextGameMd3}
+                          className="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-1 shadow transition"
+                        >
+                          <Play size={12} /> Próx. Jogo
+                        </button>
+                        <button
+                          onClick={handleUndoDefeat}
+                          className="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs flex items-center justify-center gap-1 transition"
+                        >
+                          <RotateCcw size={12} /> Desfazer
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Manual Starter Override for Admin/Judge */}
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[10px] font-mono uppercase text-slate-400">
+                      Definir quem começa:
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => handleSelectStartingPlayer(1)}
+                        className={`px-2 py-1 rounded text-[10px] font-bold border ${
+                          roomState.activePlayer === 1 && !roomState.awaitingStarterChoice
+                            ? 'bg-purple-600 border-purple-400 text-white'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        P1
+                      </button>
+                      <button
+                        onClick={() => handleSelectStartingPlayer(2)}
+                        className={`px-2 py-1 rounded text-[10px] font-bold border ${
+                          roomState.activePlayer === 2 && !roomState.awaitingStarterChoice
+                            ? 'bg-cyan-500 border-cyan-300 text-slate-950'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        P2
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Section 1: Card Display on Screen (Camera Recognition + Fast Search) */}
                 <div className="p-4 border-b border-purple-500/30 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-cinzel font-black text-xs sm:text-sm text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
                       <ScanLine size={15} className="text-cyan-400" />
-                      <span>Mostrar Carta na Tela (Juiz/Admin)</span>
+                      <span>Mostrar Carta na Tela</span>
                     </h3>
                     {roomState.spotlightCard && (
                       <button
@@ -2149,7 +2610,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                       <span>
                         {isScanningCamera
                           ? 'Escaneando Transmissão...'
-                          : `Escanear Tela (${scanTargetSide === 'p1' ? roomState.p1Name : roomState.p2Name})`}
+                          : `Escanear Campo (${scanTargetSide === 'p1' ? roomState.p1Name : roomState.p2Name})`}
                       </span>
                     </button>
 
@@ -2163,7 +2624,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                   {/* Fast Admin/Judge Type-and-Click Search */}
                   <div className="space-y-2">
                     <label className="block text-[11px] font-bold text-amber-200">
-                      2. Busca Rápida do Admin / Juiz (Exibe para todos na tela):
+                      2. Busca Rápida (Exibe na tela para todos):
                     </label>
                     <div className="relative">
                       <Search
@@ -2227,11 +2688,11 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                   </div>
                 </div>
 
-                {/* Section 2: Admin / Judge Broadcast Configuration */}
+                {/* Section 2: Admin / Judge Camera Calibration & Broadcast Controls */}
                 <div className="p-4 border-b border-purple-500/30 space-y-3">
                   <h3 className="font-cinzel font-black text-xs sm:text-sm text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Tv size={15} className="text-amber-400" />
-                    <span>Configurações da Transmissão (Juiz/Admin)</span>
+                    <span>Câmeras & Transmissão</span>
                   </h3>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -2258,61 +2719,210 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                     </button>
                   </div>
 
-                  {/* Camera Rotation & Rectangular Aspect Ratio Controls (Judge / Admin Only) */}
-                  <div className="p-2.5 rounded-xl bg-black/50 border border-amber-500/30 space-y-2">
+                  {/* Full Camera Calibration: Rotate + Fit + Free Stretch/Squash (X & Y) */}
+                  <div className="p-2.5 rounded-xl bg-black/55 border border-amber-500/35 space-y-3">
                     <span className="block text-[10px] font-mono uppercase text-amber-300 font-bold">
-                      Rotação & Proporção Retangular (16:9):
+                      Ajuste de Câmera (Girar, Enquadrar & Esticar/Achatar):
                     </span>
+
                     {([1, 2] as const).map((pNum) => {
-                      const rot = (pNum === 1 ? roomState.p1CamRotation : roomState.p2CamRotation) ?? 0;
-                      const fit = (pNum === 1 ? roomState.p1CamFit : roomState.p2CamFit) ?? 'contain';
+                      const rot: CameraRotation =
+                        (pNum === 1 ? roomState.p1CamRotation : roomState.p2CamRotation) ?? 0;
+                      const fit: CameraFitMode =
+                        (pNum === 1 ? roomState.p1CamFit : roomState.p2CamFit) ?? 'contain';
+                      const sxPct = snapScalePercent(
+                        pNum === 1 ? roomState.p1CamScaleX : roomState.p2CamScaleX
+                      );
+                      const syPct = snapScalePercent(
+                        pNum === 1 ? roomState.p1CamScaleY : roomState.p2CamScaleY
+                      );
                       const label = pNum === 1 ? roomState.p1Name : roomState.p2Name;
+
                       return (
                         <div
                           key={pNum}
-                          className="flex items-center justify-between gap-2 bg-slate-950/80 border border-white/10 rounded-lg px-2 py-1.5"
+                          className="bg-slate-950/85 border border-white/10 rounded-xl p-2.5 space-y-2"
                         >
-                          <div className="min-w-0">
-                            <span
-                              className={`text-[10px] font-black mr-1 ${
-                                pNum === 1 ? 'text-purple-300' : 'text-cyan-300'
-                              }`}
-                            >
-                              P{pNum}
-                            </span>
-                            <span className="text-[11px] font-bold text-white truncate">
-                              {label.split(' ')[0]}
-                            </span>
-                            <span className="ml-1.5 text-[10px] font-mono text-amber-300">
-                              ({rot}°)
-                            </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span
+                                className={`text-[10px] font-black mr-1 ${
+                                  pNum === 1 ? 'text-purple-300' : 'text-cyan-300'
+                                }`}
+                              >
+                                P{pNum}
+                              </span>
+                              <span className="text-[11px] font-bold text-white truncate">
+                                {label.split(' ')[0]}
+                              </span>
+                              <span className="ml-1.5 text-[10px] font-mono text-amber-300">
+                                ({rot}°)
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => handleRotatePlayerCamera(pNum, -90)}
+                                className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                                title="Girar -90°"
+                              >
+                                <RotateCcw size={12} />
+                              </button>
+                              <button
+                                onClick={() => handleRotatePlayerCamera(pNum, 90)}
+                                className="p-1.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black"
+                                title="Girar +90°"
+                              >
+                                <RotateCw size={12} />
+                              </button>
+                              <button
+                                onClick={() => handleResetPlayerCameraCalibration(pNum)}
+                                className="px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[9px] font-bold text-slate-300 hover:text-white"
+                                title="Resetar rotação e escala para 100%"
+                              >
+                                Reset
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              onClick={() => handleRotatePlayerCamera(pNum, -90)}
-                              className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
-                              title="Girar -90° (Anti-horário)"
-                            >
-                              <RotateCcw size={12} />
-                            </button>
-                            <button
-                              onClick={() => handleRotatePlayerCamera(pNum, 90)}
-                              className="p-1.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black"
-                              title="Girar +90° (Horário)"
-                            >
-                              <RotateCw size={12} />
-                            </button>
-                            <button
-                              onClick={() => handleTogglePlayerCameraFit(pNum)}
-                              className={`px-2 py-1 rounded text-[10px] font-bold border ${
-                                fit === 'cover'
-                                  ? 'bg-purple-600 border-purple-400 text-white'
-                                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
-                              }`}
-                              title="Alternar entre Inteiro (sem cortes) e Preencher 16:9"
-                            >
-                              {fit === 'cover' ? 'Preencher' : 'Inteiro'}
-                            </button>
+
+                          <div className="grid grid-cols-3 gap-1">
+                            {(['contain', 'cover', 'fill'] as CameraFitMode[]).map((mode) => (
+                              <button
+                                key={mode}
+                                onClick={() => handleSetPlayerCameraFit(pNum, mode)}
+                                className={`py-1 rounded text-[10px] font-bold border transition ${
+                                  fit === mode
+                                    ? 'bg-purple-600 border-purple-400 text-white'
+                                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                                }`}
+                              >
+                                {FIT_MODE_LABELS[mode]}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Width (Horizontal Stretch / Squash X) */}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[10px]">
+                              <span className="text-slate-300 font-bold">
+                                Largura (Horizontal)
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  onClick={() =>
+                                    handleSetPlayerCameraScale(pNum, 'x', (sxPct - 5) / 100, true)
+                                  }
+                                  className="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center"
+                                >
+                                  <Minus size={10} />
+                                </button>
+                                <span className="font-mono text-amber-300 w-9 text-center font-bold">
+                                  {sxPct}%
+                                </span>
+                                <button
+                                  onClick={() =>
+                                    handleSetPlayerCameraScale(pNum, 'x', (sxPct + 5) / 100, true)
+                                  }
+                                  className="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center"
+                                >
+                                  <Plus size={10} />
+                                </button>
+                              </div>
+                            </div>
+                            <input
+                              type="range"
+                              min={50}
+                              max={200}
+                              step={5}
+                              value={sxPct}
+                              onChange={(e) =>
+                                handleSetPlayerCameraScale(
+                                  pNum,
+                                  'x',
+                                  Number(e.target.value) / 100,
+                                  false
+                                )
+                              }
+                              onMouseUp={(e) =>
+                                handleSetPlayerCameraScale(
+                                  pNum,
+                                  'x',
+                                  Number((e.target as HTMLInputElement).value) / 100,
+                                  true
+                                )
+                              }
+                              onTouchEnd={(e) =>
+                                handleSetPlayerCameraScale(
+                                  pNum,
+                                  'x',
+                                  Number((e.target as HTMLInputElement).value) / 100,
+                                  true
+                                )
+                              }
+                              className="w-full accent-amber-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                            />
+                          </div>
+
+                          {/* Height (Vertical Stretch / Squash Y) */}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[10px]">
+                              <span className="text-slate-300 font-bold">
+                                Altura (Vertical)
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  onClick={() =>
+                                    handleSetPlayerCameraScale(pNum, 'y', (syPct - 5) / 100, true)
+                                  }
+                                  className="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center"
+                                >
+                                  <Minus size={10} />
+                                </button>
+                                <span className="font-mono text-cyan-300 w-9 text-center font-bold">
+                                  {syPct}%
+                                </span>
+                                <button
+                                  onClick={() =>
+                                    handleSetPlayerCameraScale(pNum, 'y', (syPct + 5) / 100, true)
+                                  }
+                                  className="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center"
+                                >
+                                  <Plus size={10} />
+                                </button>
+                              </div>
+                            </div>
+                            <input
+                              type="range"
+                              min={50}
+                              max={200}
+                              step={5}
+                              value={syPct}
+                              onChange={(e) =>
+                                handleSetPlayerCameraScale(
+                                  pNum,
+                                  'y',
+                                  Number(e.target.value) / 100,
+                                  false
+                                )
+                              }
+                              onMouseUp={(e) =>
+                                handleSetPlayerCameraScale(
+                                  pNum,
+                                  'y',
+                                  Number((e.target as HTMLInputElement).value) / 100,
+                                  true
+                                )
+                              }
+                              onTouchEnd={(e) =>
+                                handleSetPlayerCameraScale(
+                                  pNum,
+                                  'y',
+                                  Number((e.target as HTMLInputElement).value) / 100,
+                                  true
+                                )
+                              }
+                              className="w-full accent-cyan-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                            />
                           </div>
                         </div>
                       );
@@ -2322,7 +2932,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                   {/* Camera Focus Mode */}
                   <div>
                     <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                      Enquadramento das Telas:
+                      Foco das Telas:
                     </label>
                     <div className="grid grid-cols-3 gap-1.5">
                       <button
@@ -2358,7 +2968,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                     </div>
                   </div>
 
-                  {/* Referee & Ticker Text (saves on blur / Enter to prevent write spam) */}
+                  {/* Referee & Ticker Text */}
                   <div className="space-y-2">
                     <div>
                       <label className="block text-[10px] font-mono uppercase text-slate-400 mb-0.5">
@@ -2446,7 +3056,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                   {roomState.spotlightHistory && roomState.spotlightHistory.length > 0 && (
                     <div>
                       <span className="block text-[10px] font-mono uppercase text-slate-400 mb-1.5">
-                        Cartas Exibidas Recentemente (Clique p/ Reexibir):
+                        Cartas Recentes (Clique p/ Reexibir):
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {roomState.spotlightHistory.map((h, i) => (
@@ -2464,9 +3074,9 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
 
                   <div>
                     <span className="block text-[10px] font-mono uppercase text-slate-400 mb-1.5 flex items-center gap-1">
-                      <History size={11} /> Log de Ações do Duelo:
+                      <History size={11} /> Log da Partida:
                     </span>
-                    <div className="space-y-1 max-h-40 overflow-y-auto text-[10px] font-mono bg-black/60 p-2 rounded-xl border border-white/10">
+                    <div className="space-y-1 max-h-48 overflow-y-auto text-[10px] font-mono bg-black/60 p-2 rounded-xl border border-white/10">
                       {(roomState.actionLogs || []).length === 0 ? (
                         <span className="text-slate-500">Nenhuma ação registrada ainda.</span>
                       ) : (
@@ -2481,45 +3091,23 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                 </div>
               </>
             ) : (
-              /* PAINEL DE JOGADOR (SEM CONTROLES DE ADMIN) OU CONVIDADO (SOMENTE VISUALIZAÇÃO) */
-              <div className="p-4 space-y-4 flex-1">
-                <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-950/60 via-[#120b24] to-purple-950/50 border border-emerald-500/40 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                      <Radio size={13} className="text-red-400 animate-pulse" />
-                      {authorizedBroadcasterSlot
-                        ? `JOGADOR ${authorizedBroadcasterSlot.toUpperCase()} • SUA PARTIDA`
-                        : 'TRANSMISSÃO PARA CONVIDADOS'}
+              /* PAINEL LIMPO PARA PÚBLICO & JOGADORES: SOMENTE CARTA MOSTRADA + LOG DA PARTIDA */
+              <div className="p-4 space-y-4 flex-1 flex flex-col">
+                {/* Carta Mostrada (somente quando houver carta ativa, sem texto de admin) */}
+                {roomState.spotlightCard && (
+                  <div className="space-y-2 shrink-0">
+                    <span className="block text-[10px] font-mono uppercase text-amber-300 font-bold flex items-center gap-1.5">
+                      <Sparkles size={12} /> Carta em Destaque
                     </span>
-                    <span className="text-[10px] font-mono text-amber-300">
-                      Rodada {roomState.rounds}
-                    </span>
-                  </div>
-                  <h3 className="font-cinzel font-black text-sm text-white">
-                    {roomState.p1Name} vs {roomState.p2Name}
-                  </h3>
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
-                    {authorizedBroadcasterSlot
-                      ? 'Use os botões no seu quadro para transmitir sua Câmera ou Compartilhar sua Tela em tempo real HD. A exibição de cartas na tela e configurações da live são gerenciadas exclusivamente pelo Juiz/Admin.'
-                      : 'Você está assistindo como convidado. Acompanhe as telas dos jogadores, o placar ao vivo e as cartas exibidas pelo Juiz ou Admin.'}
-                  </p>
-                </div>
-
-                {/* Carta Atualmente Exibida pelo Juiz / Admin (Somente Leitura) */}
-                <div className="space-y-2">
-                  <span className="block text-[10px] font-mono uppercase text-amber-300 font-bold flex items-center gap-1.5">
-                    <Sparkles size={12} /> Carta Exibida pelo Juiz / Admin:
-                  </span>
-                  {roomState.spotlightCard ? (
-                    <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-400/50 flex gap-2.5 items-start">
+                    <div className="p-2.5 rounded-xl bg-amber-950/25 border border-amber-400/50 flex gap-2.5 items-start">
                       {roomState.spotlightCard.imageUrl ? (
                         <img
                           src={roomState.spotlightCard.imageUrl}
                           alt={roomState.spotlightCard.name}
-                          className="w-16 aspect-[704/987] object-cover rounded-lg border border-amber-400/60 shrink-0"
+                          className="w-20 aspect-[704/987] object-cover rounded-lg border border-amber-400/60 shrink-0"
                         />
                       ) : (
-                        <div className="w-16 aspect-[704/987] rounded-lg bg-purple-900 flex items-center justify-center text-[10px] font-bold text-amber-200 shrink-0">
+                        <div className="w-20 aspect-[704/987] rounded-lg bg-purple-900 flex items-center justify-center text-[10px] font-bold text-amber-200 shrink-0">
                           LD
                         </div>
                       )}
@@ -2530,69 +3118,36 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                         <div className="text-[10px] font-mono text-purple-200">
                           {roomState.spotlightCard.type} • CT {roomState.spotlightCard.ct}
                         </div>
-                        <p className="text-[11px] text-slate-300 leading-snug max-h-24 overflow-y-auto">
+                        {(roomState.spotlightCard.attack !== undefined ||
+                          roomState.spotlightCard.defense !== undefined) && (
+                          <div className="flex items-center gap-2 text-[10px] font-mono font-bold">
+                            <span className="text-red-400">
+                              ATK {roomState.spotlightCard.attack ?? 0}
+                            </span>
+                            <span className="text-cyan-300">
+                              DEF {roomState.spotlightCard.defense ?? 0}
+                            </span>
+                          </div>
+                        )}
+                        <p className="text-[11px] text-slate-300 leading-snug max-h-28 overflow-y-auto">
                           {roomState.spotlightCard.description || 'Sem descrição adicional.'}
                         </p>
                       </div>
                     </div>
-                  ) : (
-                    <div className="p-3 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-400 flex items-center gap-2">
-                      <Lock size={13} className="text-slate-500 shrink-0" />
-                      <span>Aguardando o Juiz ou Admin exibir uma carta na tela.</span>
-                    </div>
-                  )}
-                </div>
+                  </div>
+                )}
 
-                {/* Cartas Já Exibidas pelo Juiz / Admin na Partida (Somente Leitura) */}
-                <div>
-                  <span className="block text-[10px] font-mono uppercase text-slate-400 font-bold mb-1.5">
-                    Histórico de Cartas Mostradas pelo Juiz / Admin:
+                {/* Log da Partida */}
+                <div className="flex-1 flex flex-col min-h-0">
+                  <span className="block text-[10px] font-mono uppercase text-slate-400 mb-1.5 flex items-center gap-1 shrink-0">
+                    <History size={11} /> Log da Partida
                   </span>
-                  {roomState.spotlightHistory && roomState.spotlightHistory.length > 0 ? (
-                    <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
-                      {roomState.spotlightHistory.map((h, i) => (
-                        <div
-                          key={`${h.code}-${i}`}
-                          className="flex items-center gap-2.5 p-2 rounded-xl bg-purple-950/40 border border-purple-500/25"
-                        >
-                          {h.imageUrl ? (
-                            <img
-                              src={h.imageUrl}
-                              alt={h.name}
-                              className="w-8 h-11 object-cover rounded border border-amber-400/50 shrink-0"
-                            />
-                          ) : (
-                            <div className="w-8 h-11 rounded bg-purple-900 flex items-center justify-center text-[9px] font-bold text-amber-200 shrink-0">
-                              LD
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <div className="text-xs font-bold text-white truncate">{h.name}</div>
-                            <div className="text-[10px] text-slate-400 truncate">
-                              {h.type} • CT {h.ct}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-500 italic bg-black/40 p-3 rounded-xl border border-white/5">
-                      Nenhuma carta destacada nesta partida ainda.
-                    </p>
-                  )}
-                </div>
-
-                {/* Log em Tempo Real do Duelo */}
-                <div>
-                  <span className="block text-[10px] font-mono uppercase text-slate-400 mb-1.5 flex items-center gap-1">
-                    <History size={11} /> Histórico Ao Vivo da Partida:
-                  </span>
-                  <div className="space-y-1 max-h-60 overflow-y-auto text-[10px] font-mono bg-black/60 p-2.5 rounded-xl border border-white/10">
+                  <div className="flex-1 space-y-1 overflow-y-auto text-[11px] font-mono bg-black/60 p-2.5 rounded-xl border border-white/10">
                     {(roomState.actionLogs || []).length === 0 ? (
-                      <span className="text-slate-500">Aguardando início das ações do duelo...</span>
+                      <span className="text-slate-500">Aguardando jogadas...</span>
                     ) : (
                       roomState.actionLogs.map((log, i) => (
-                        <div key={i} className="text-slate-300 border-b border-white/5 pb-1">
+                        <div key={i} className="text-slate-300 border-b border-white/5 pb-1.5">
                           <span className="text-amber-400">[R{log.round}]</span> {log.text}
                         </div>
                       ))

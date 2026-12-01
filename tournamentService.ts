@@ -10,7 +10,8 @@ import {
   query, 
   where, 
   orderBy, 
-  serverTimestamp 
+  serverTimestamp,
+  runTransaction
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 import { db, auth } from './firebase';
@@ -1174,5 +1175,272 @@ export async function respondLeagueDuelRequest(
     createdMatch
   };
 }
+
+// ============================================================================
+// INSCRIÇÃO AUTOMÁTICA SILENCIOSA DE USUÁRIOS CADASTRADOS NAS LIGAS ABERTAS
+// Preserva 100% dos participantes e configurações atuais sem duplicar contas.
+// ============================================================================
+
+export interface RegisteredUserCandidate {
+  uid: string;
+  displayName?: string | null;
+  email?: string | null;
+  photoURL?: string | null;
+  isAnonymous?: boolean;
+}
+
+function normalizeParticipantKey(value?: string | null): string {
+  if (!value) return '';
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function isGenericFallbackName(normalizedName: string): boolean {
+  return (
+    !normalizedName ||
+    normalizedName === 'jogador' ||
+    normalizedName === 'player' ||
+    normalizedName === 'usuario' ||
+    normalizedName.length < 2
+  );
+}
+
+function isParticipantMatchingUser(
+  participant: Participant,
+  candidate: RegisteredUserCandidate
+): boolean {
+  const pUid = (participant.userId || '').trim();
+  const cUid = (candidate.uid || '').trim();
+  if (pUid && cUid && pUid === cUid) return true;
+
+  const pEmail = (participant.userEmail || '').trim().toLowerCase();
+  const cEmail = (candidate.email || '').trim().toLowerCase();
+  if (pEmail && cEmail && pEmail === cEmail) return true;
+
+  const pName = normalizeParticipantKey(participant.name);
+  const cName = normalizeParticipantKey(candidate.displayName);
+  if (!isGenericFallbackName(pName) && !isGenericFallbackName(cName) && pName === cName) {
+    return true;
+  }
+
+  return false;
+}
+
+function buildLeagueParticipantForUser(
+  candidate: RegisteredUserCandidate,
+  seed: number,
+  initialPoints: number
+): Participant {
+  const cleanEmail = (candidate.email || '').trim().toLowerCase();
+  const rawName = (candidate.displayName || '').trim();
+  const fallbackFromEmail = cleanEmail.includes('@') ? cleanEmail.split('@')[0] : '';
+  const finalName =
+    rawName && !isGenericFallbackName(normalizeParticipantKey(rawName))
+      ? rawName
+      : fallbackFromEmail || rawName || 'Jogador';
+
+  return {
+    id: `p_auto_${candidate.uid}`,
+    seed,
+    name: finalName,
+    points: initialPoints,
+    wins: 0,
+    losses: 0,
+    ties: 0,
+    matchesPlayed: 0,
+    userId: candidate.uid,
+    userEmail: cleanEmail,
+    userPhoto: candidate.photoURL || '',
+    joinedAtMs: Date.now(),
+    isAvailableForDuel: false
+  };
+}
+
+/**
+ * Inscreve silenciosamente um único usuário cadastrado em todas as Ligas abertas (liga_pontos não finalizadas).
+ * Nunca altera participantes existentes, pontuações, partidas ou qualquer configuração da liga.
+ */
+export async function autoEnrollRegisteredUserInOpenLeagues(
+  userInfo: RegisteredUserCandidate,
+  specificTournamentId?: string
+): Promise<void> {
+  const cleanUid = (userInfo.uid || '').trim();
+  const cleanEmail = (userInfo.email || '').trim().toLowerCase();
+  if (!cleanUid || userInfo.isAnonymous || !cleanEmail) return;
+
+  const candidate: RegisteredUserCandidate = {
+    uid: cleanUid,
+    displayName: userInfo.displayName || '',
+    email: cleanEmail,
+    photoURL: userInfo.photoURL || '',
+    isAnonymous: false
+  };
+
+  try {
+    const targetIds: string[] = [];
+
+    if (specificTournamentId) {
+      targetIds.push(specificTournamentId);
+    } else {
+      const leaguesQuery = query(
+        collection(db, 'tournaments'),
+        where('format', '==', 'liga_pontos')
+      );
+      const leaguesSnap = await getDocs(leaguesQuery);
+      leaguesSnap.forEach((docSnap) => {
+        const data = docSnap.data() as TournamentData;
+        if (data && data.format === 'liga_pontos' && data.status !== 'completed') {
+          targetIds.push(docSnap.id);
+        }
+      });
+    }
+
+    for (const leagueId of targetIds) {
+      try {
+        const leagueRef = doc(db, 'tournaments', leagueId);
+        await runTransaction(db, async (tx) => {
+          const freshSnap = await tx.get(leagueRef);
+          if (!freshSnap.exists()) return;
+          const fresh = freshSnap.data() as TournamentData;
+          if (!fresh || fresh.format !== 'liga_pontos' || fresh.status === 'completed') return;
+
+          const existingParticipants: Participant[] = Array.isArray(fresh.participants)
+            ? fresh.participants
+            : [];
+
+          // Já está na liga (por UID, e-mail ou nome normalizado) -> não duplica e não altera nada
+          if (existingParticipants.some((p) => isParticipantMatchingUser(p, candidate))) {
+            return;
+          }
+
+          const startPoints = Number(fresh.leagueInitialPoints) || 1000;
+          const maxSeed = existingParticipants.reduce(
+            (max, p) => Math.max(max, Number(p.seed) || 0),
+            existingParticipants.length
+          );
+          const newParticipant = buildLeagueParticipantForUser(candidate, maxSeed + 1, startPoints);
+
+          tx.update(leagueRef, {
+            participants: [...existingParticipants, newParticipant],
+            updatedAt: new Date().toISOString()
+          });
+        });
+      } catch {
+        // Silencioso por liga para não interromper outras ligas nem exibir avisos
+      }
+    }
+  } catch {
+    // Silencioso conforme solicitado
+  }
+}
+
+/**
+ * Sincroniza silenciosamente TODOS os usuários cadastrados no site (coleção /users com e-mail)
+ * para dentro das Ligas abertas (liga_pontos não finalizadas).
+ * Executado apenas quando o Administrador Oficial está autenticado (regras do Firestore permitem leitura de /users).
+ * Nunca modifica nem duplica participantes ou configurações existentes.
+ */
+export async function syncAllRegisteredUsersIntoOpenLeagues(
+  specificTournamentId?: string
+): Promise<void> {
+  if (!isOfficialAdminUser(auth.currentUser)) return;
+
+  try {
+    const usersSnap = await getDocs(collection(db, 'users'));
+    const candidates: RegisteredUserCandidate[] = [];
+    const seenUids = new Set<string>();
+    const seenEmails = new Set<string>();
+
+    usersSnap.forEach((docSnap) => {
+      const data = docSnap.data() as Record<string, any> | undefined;
+      if (!data) return;
+      const uid = String(data.uid || docSnap.id || '').trim();
+      const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+      // Apenas contas cadastradas (com e-mail válido), ignorando convidados anônimos
+      if (!uid || !email || !email.includes('@')) return;
+      if (seenUids.has(uid) || seenEmails.has(email)) return;
+
+      seenUids.add(uid);
+      seenEmails.add(email);
+      candidates.push({
+        uid,
+        email,
+        displayName: typeof data.displayName === 'string' ? data.displayName : '',
+        photoURL: typeof data.photoURL === 'string' ? data.photoURL : '',
+        isAnonymous: false
+      });
+    });
+
+    if (candidates.length === 0) return;
+
+    const targetIds: string[] = [];
+    if (specificTournamentId) {
+      targetIds.push(specificTournamentId);
+    } else {
+      const leaguesQuery = query(
+        collection(db, 'tournaments'),
+        where('format', '==', 'liga_pontos')
+      );
+      const leaguesSnap = await getDocs(leaguesQuery);
+      leaguesSnap.forEach((docSnap) => {
+        const data = docSnap.data() as TournamentData;
+        if (data && data.format === 'liga_pontos' && data.status !== 'completed') {
+          targetIds.push(docSnap.id);
+        }
+      });
+    }
+
+    for (const leagueId of targetIds) {
+      try {
+        const leagueRef = doc(db, 'tournaments', leagueId);
+        await runTransaction(db, async (tx) => {
+          const freshSnap = await tx.get(leagueRef);
+          if (!freshSnap.exists()) return;
+          const fresh = freshSnap.data() as TournamentData;
+          if (!fresh || fresh.format !== 'liga_pontos' || fresh.status === 'completed') return;
+
+          const existingParticipants: Participant[] = Array.isArray(fresh.participants)
+            ? fresh.participants
+            : [];
+          const startPoints = Number(fresh.leagueInitialPoints) || 1000;
+          let nextSeed = existingParticipants.reduce(
+            (max, p) => Math.max(max, Number(p.seed) || 0),
+            existingParticipants.length
+          );
+
+          const toAdd: Participant[] = [];
+          const combinedForDedup: Participant[] = [...existingParticipants];
+
+          for (const candidate of candidates) {
+            if (combinedForDedup.some((p) => isParticipantMatchingUser(p, candidate))) {
+              continue;
+            }
+            nextSeed += 1;
+            const newParticipant = buildLeagueParticipantForUser(candidate, nextSeed, startPoints);
+            toAdd.push(newParticipant);
+            combinedForDedup.push(newParticipant);
+          }
+
+          // Se todos já estão na liga, não faz nenhuma escrita no documento
+          if (toAdd.length === 0) return;
+
+          tx.update(leagueRef, {
+            participants: [...existingParticipants, ...toAdd],
+            updatedAt: new Date().toISOString()
+          });
+        });
+      } catch {
+        // Silencioso por liga
+      }
+    }
+  } catch {
+    // Silencioso conforme solicitado
+  }
+}
+
 
 

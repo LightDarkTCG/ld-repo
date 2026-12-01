@@ -68,7 +68,7 @@ async function tuneVideoSender(sender: RTCRtpSender) {
     if (!params.encodings || params.encodings.length === 0) {
       params.encodings = [{}];
     }
-    params.encodings[0].maxBitrate = 950_000; // ~950 kbps: crisp 540p/720p @ 24-30fps without choking mobile
+    params.encodings[0].maxBitrate = 950_000;
     params.encodings[0].maxFramerate = 30;
     (params as any).degradationPreference = 'maintain-framerate';
     await sender.setParameters(params);
@@ -81,27 +81,23 @@ export interface UseDuelStreamBroadcasterOptions {
   enabled: boolean;
   roomId: string;
   slot: StreamSlot | null;
-  deckStream: MediaStream | null;
-  faceStream: MediaStream | null;
-  deckVideoRef: RefObject<HTMLVideoElement | null>;
-  faceVideoRef: RefObject<HTMLVideoElement | null>;
+  fieldStream: MediaStream | null;
+  fieldVideoRef: RefObject<HTMLVideoElement | null>;
   onSessionChange?: (slot: StreamSlot, sessionId: string) => void;
 }
 
 /**
- * Broadcaster hook for P1 or P2:
+ * Single-camera (playfield / screen) broadcaster hook for P1 or P2:
  * - Streams live 24-30 FPS video + audio via WebRTC P2P to all viewers (opponent, judge/admin, guests).
  * - Runs a separate, non-overlapping lightweight fallback frame publisher in `duelRooms/{roomId}/liveFrames/{slot}`
- *   so the main `duelRooms/{roomId}` document never gets bloated with base64 frames.
+ *   preserving native aspect ratio so the main `duelRooms/{roomId}` document stays tiny and lag-free.
  */
 export function useDuelStreamBroadcaster({
   enabled,
   roomId,
   slot,
-  deckStream,
-  faceStream,
-  deckVideoRef,
-  faceVideoRef,
+  fieldStream,
+  fieldVideoRef,
   onSessionChange
 }: UseDuelStreamBroadcasterOptions) {
   const [sessionId, setSessionId] = useState<string>('');
@@ -123,7 +119,7 @@ export function useDuelStreamBroadcaster({
 
   // 1. WebRTC Broadcaster Signaling Lifecycle
   useEffect(() => {
-    if (!enabled || !roomId || !slot || !deckStream) {
+    if (!enabled || !roomId || !slot || !fieldStream) {
       setSessionId('');
       setConnectedViewersCount(0);
       return;
@@ -190,9 +186,8 @@ export function useDuelStreamBroadcaster({
       };
       peersRef.current.set(peerDocId, entry);
 
-      // Attach all live video & audio tracks
-      deckStream.getTracks().forEach((track) => {
-        const sender = pc.addTrack(track, deckStream);
+      fieldStream.getTracks().forEach((track) => {
+        const sender = pc.addTrack(track, fieldStream);
         if (track.kind === 'video') {
           void tuneVideoSender(sender);
         }
@@ -256,7 +251,6 @@ export function useDuelStreamBroadcaster({
           activeIds.add(peerDocId);
           const data = docSnap.data() as RtcPeerDoc;
 
-          // Ignore very stale peer requests (> 2 minutes old)
           if (data.status === 'requesting' && Date.now() - (data.createdAt || 0) > 120_000) {
             return;
           }
@@ -298,7 +292,6 @@ export function useDuelStreamBroadcaster({
           }
         });
 
-        // Close peers whose docs were deleted (viewer left)
         for (const existingId of peersRef.current.keys()) {
           if (!activeIds.has(existingId)) {
             closePeer(existingId);
@@ -316,7 +309,6 @@ export function useDuelStreamBroadcaster({
         closePeer(id);
       }
       onSessionChangeRef.current?.(slot, '');
-      // Best-effort cleanup of this session's peer docs
       getDocs(peersQuery)
         .then((snap) => {
           snap.forEach((d) => {
@@ -325,11 +317,11 @@ export function useDuelStreamBroadcaster({
         })
         .catch(() => {});
     };
-  }, [enabled, roomId, slot, deckStream]);
+  }, [enabled, roomId, slot, fieldStream]);
 
-  // 2. Isolated Lightweight Fallback Frame Publisher for Deck/Screen (never bloats main duelRooms doc!)
+  // 2. Isolated Lightweight Fallback Frame Publisher (native aspect ratio, never bloats main duelRooms doc!)
   useEffect(() => {
-    if (!enabled || !roomId || !slot || !deckStream) return;
+    if (!enabled || !roomId || !slot || !fieldStream) return;
 
     let cancelled = false;
     let inFlight = false;
@@ -342,18 +334,18 @@ export function useDuelStreamBroadcaster({
 
     const publishOnce = async () => {
       if (cancelled) return;
-      if (!inFlight && ctx && deckVideoRef.current && deckVideoRef.current.readyState >= 2) {
+      if (!inFlight && ctx && fieldVideoRef.current && fieldVideoRef.current.readyState >= 2) {
         inFlight = true;
         try {
-          const vw = deckVideoRef.current.videoWidth || 640;
-          const vh = deckVideoRef.current.videoHeight || 360;
+          const vw = fieldVideoRef.current.videoWidth || 640;
+          const vh = fieldVideoRef.current.videoHeight || 360;
           const maxSide = 480;
           const scale = maxSide / Math.max(vw, vh, 1);
           const targetW = Math.max(160, Math.round(vw * scale));
           const targetH = Math.max(160, Math.round(vh * scale));
           canvas.width = targetW;
           canvas.height = targetH;
-          ctx.drawImage(deckVideoRef.current, 0, 0, targetW, targetH);
+          ctx.drawImage(fieldVideoRef.current, 0, 0, targetW, targetH);
           const dataUrl = canvas.toDataURL(mime, quality);
           await setDoc(frameDocRef, {
             frame: dataUrl,
@@ -368,8 +360,6 @@ export function useDuelStreamBroadcaster({
       }
 
       if (cancelled) return;
-      // Fast 420ms fallback if WebRTC hasn't connected to viewers yet or during first 10s;
-      // otherwise gently throttle to 3.5s thumbnail refresh so CPU & bandwidth stay super light!
       const elapsed = Date.now() - startedAt;
       const nextDelay = connectedCountRef.current > 0 && elapsed > 10_000 ? 3500 : 420;
       timer = setTimeout(publishOnce, nextDelay);
@@ -382,53 +372,7 @@ export function useDuelStreamBroadcaster({
       if (timer) clearTimeout(timer);
       void setDoc(frameDocRef, { frame: '', slot, updatedAt: Date.now() }).catch(() => {});
     };
-  }, [enabled, roomId, slot, deckStream, deckVideoRef]);
-
-  // 3. Isolated Lightweight Publisher for Optional Cam 2 (Face PiP)
-  useEffect(() => {
-    if (!enabled || !roomId || !slot || !faceStream) return;
-
-    let cancelled = false;
-    let inFlight = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    const { mime, quality } = detectBestImageMime();
-    const faceDocRef = doc(db, 'duelRooms', roomId, 'liveFrames', `${slot}_face`);
-
-    const publishFace = async () => {
-      if (cancelled) return;
-      if (!inFlight && ctx && faceVideoRef.current && faceVideoRef.current.readyState >= 2) {
-        inFlight = true;
-        try {
-          canvas.width = 200;
-          canvas.height = 150;
-          ctx.drawImage(faceVideoRef.current, 0, 0, 200, 150);
-          const dataUrl = canvas.toDataURL(mime, Math.min(0.55, quality));
-          await setDoc(faceDocRef, {
-            frame: dataUrl,
-            slot: `${slot}_face`,
-            updatedAt: Date.now()
-          });
-        } catch {
-          // ignore transient errors
-        } finally {
-          inFlight = false;
-        }
-      }
-      if (!cancelled) {
-        timer = setTimeout(publishFace, 550);
-      }
-    };
-
-    timer = setTimeout(publishFace, 200);
-
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      void setDoc(faceDocRef, { frame: '', slot: `${slot}_face`, updatedAt: Date.now() }).catch(() => {});
-    };
-  }, [enabled, roomId, slot, faceStream, faceVideoRef]);
+  }, [enabled, roomId, slot, fieldStream, fieldVideoRef]);
 
   return {
     sessionId,
@@ -441,11 +385,10 @@ export interface UseDuelStreamViewerOptions {
   roomId: string;
   slot: StreamSlot;
   broadcasterSessionId?: string;
-  faceEnabled?: boolean;
 }
 
 /**
- * Viewer hook for watching P1 or P2:
+ * Single-camera viewer hook for watching P1 or P2:
  * - Connects via WebRTC P2P for smooth 24-30 FPS real-time video & audio.
  * - Subscribes to `duelRooms/{roomId}/liveFrames/{slot}` as instant first-paint and firewall fallback.
  */
@@ -453,12 +396,10 @@ export function useDuelStreamViewer({
   enabled,
   roomId,
   slot,
-  broadcasterSessionId,
-  faceEnabled
+  broadcasterSessionId
 }: UseDuelStreamViewerOptions) {
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
-  const [fallbackDeckFrame, setFallbackDeckFrame] = useState<string>('');
-  const [fallbackFaceFrame, setFallbackFaceFrame] = useState<string>('');
+  const [fallbackFieldFrame, setFallbackFieldFrame] = useState<string>('');
   const [connectionMode, setConnectionMode] = useState<'webrtc' | 'fallback' | 'connecting' | 'offline'>('offline');
 
   const viewerIdRef = useRef<string>(
@@ -536,7 +477,6 @@ export function useDuelStreamViewer({
     pc.onconnectionstatechange = handleState;
     pc.oniceconnectionstatechange = handleState;
 
-    // Announce join request to broadcaster
     void setDoc(peerDocRef, {
       slot,
       sessionId: broadcasterSessionId,
@@ -598,7 +538,6 @@ export function useDuelStreamViewer({
       }
     );
 
-    // If WebRTC doesn't connect within 6s (strict corporate NAT), display fallback smoothly
     const fallbackTimeout = setTimeout(() => {
       if (!cancelled && pc.connectionState !== 'connected' && pc.iceConnectionState !== 'connected') {
         setConnectionMode((prev) => (prev === 'webrtc' ? 'webrtc' : 'fallback'));
@@ -624,7 +563,7 @@ export function useDuelStreamViewer({
     };
   }, [enabled, roomId, slot, broadcasterSessionId]);
 
-  // 2. Fallback Deck Frame Listener (only active when WebRTC isn't streaming yet!)
+  // 2. Fallback Frame Listener (only active when WebRTC isn't streaming yet)
   useEffect(() => {
     if (!enabled || !roomId || connectionMode === 'webrtc') {
       return;
@@ -635,12 +574,12 @@ export function useDuelStreamViewer({
       frameDocRef,
       (snap) => {
         if (!snap.exists()) {
-          setFallbackDeckFrame('');
+          setFallbackFieldFrame('');
           return;
         }
         const data = snap.data() as { frame?: string; updatedAt?: number };
         const fresh = data.frame && Date.now() - (data.updatedAt || 0) < 30_000;
-        setFallbackDeckFrame(fresh ? data.frame! : '');
+        setFallbackFieldFrame(fresh ? data.frame! : '');
       },
       () => {}
     );
@@ -648,35 +587,9 @@ export function useDuelStreamViewer({
     return () => unsub();
   }, [enabled, roomId, slot, connectionMode]);
 
-  // 3. Optional Cam 2 (Face PiP) Listener
-  useEffect(() => {
-    if (!enabled || !roomId || !faceEnabled) {
-      setFallbackFaceFrame('');
-      return;
-    }
-
-    const faceDocRef = doc(db, 'duelRooms', roomId, 'liveFrames', `${slot}_face`);
-    const unsub = onSnapshot(
-      faceDocRef,
-      (snap) => {
-        if (!snap.exists()) {
-          setFallbackFaceFrame('');
-          return;
-        }
-        const data = snap.data() as { frame?: string; updatedAt?: number };
-        const fresh = data.frame && Date.now() - (data.updatedAt || 0) < 30_000;
-        setFallbackFaceFrame(fresh ? data.frame! : '');
-      },
-      () => {}
-    );
-
-    return () => unsub();
-  }, [enabled, roomId, slot, faceEnabled]);
-
   return {
     remoteStream,
-    fallbackDeckFrame,
-    fallbackFaceFrame,
+    fallbackFieldFrame,
     connectionMode
   };
 }

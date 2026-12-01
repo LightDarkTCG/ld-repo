@@ -14,6 +14,10 @@ import { doc, getDoc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from 'fir
 import { auth, db, readBrowserCache, writeBrowserCache } from './firebase';
 import firebaseConfig from './firebase-applet-config.json';
 import { CollaboratorProfile, OfficialJudgeProfile } from './types';
+import {
+  autoEnrollRegisteredUserInOpenLeagues,
+  syncAllRegisteredUsersIntoOpenLeagues
+} from './tournamentService';
 
 export const ADMIN_EMAILS: string[] = [
   'viniciuspdiasuzumaki@gmail.com'
@@ -33,6 +37,9 @@ let collabSnapshotInitialized = false;
 
 const judgeListeners = new Set<(list: OfficialJudgeProfile[]) => void>();
 let judgeSnapshotInitialized = false;
+
+const autoEnrolledLeagueUids = new Set<string>();
+let adminBulkLeagueSyncStarted = false;
 
 function notifyCollaboratorListeners(list: CollaboratorProfile[]) {
   cachedCollaborators = list;
@@ -563,6 +570,7 @@ const syncUserProfile = async (user: User, fallbackName?: string) => {
     } else {
       await setDoc(userRef, {
         displayName: user.displayName || displayName,
+        ...(user.email ? { email: user.email } : {}),
         photoURL: user.photoURL || '',
         ...(matchedCollab
           ? { isCollaborator: true, collaboratorRole: matchedCollab.roleTitle }
@@ -600,6 +608,24 @@ const syncUserProfile = async (user: User, fallbackName?: string) => {
         JSON.parse(JSON.stringify(updatedJudge)),
         { merge: true }
       ).catch(() => {});
+    }
+
+    // Inscrição automática silenciosa na Liga para todos os usuários cadastrados (sem duplicar e sem alterar a liga atual)
+    if (!user.isAnonymous && user.email && !autoEnrolledLeagueUids.has(user.uid)) {
+      autoEnrolledLeagueUids.add(user.uid);
+      void autoEnrollRegisteredUserInOpenLeagues({
+        uid: user.uid,
+        displayName: user.displayName || displayName,
+        email: user.email,
+        photoURL: user.photoURL || '',
+        isAnonymous: user.isAnonymous
+      }).catch(() => {});
+    }
+
+    // Quando o Admin entra, garante silenciosamente que todos os usuários já cadastrados estejam nas ligas abertas
+    if (isUserAdmin(user) && !adminBulkLeagueSyncStarted) {
+      adminBulkLeagueSyncStarted = true;
+      void syncAllRegisteredUsersIntoOpenLeagues().catch(() => {});
     }
   } catch (firestoreErr) {
     console.warn('Não foi possível sincronizar perfil no Firestore:', firestoreErr);
