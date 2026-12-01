@@ -112,6 +112,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     match: Match;
     role: 'spectator' | 'admin';
   } | null>(null);
+  const [sandboxBroadcastOpen, setSandboxBroadcastOpen] = useState(false);
 
   // Navigation / Tabs
   const [activeTab, setActiveTab] = useState<'config' | 'participants' | 'bracket'>(() => {
@@ -3450,6 +3451,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
           onWatchLiveMatch={(t, m, role) => setHubBroadcastContext({ tournament: t, match: m, role })}
           onOpenHistory={() => setShowHistoryModal(true)}
           onOpenAuth={onOpenAuth}
+          onOpenBroadcastSandbox={() => setSandboxBroadcastOpen(true)}
         />
 
         {showHistoryModal && (
@@ -3467,6 +3469,52 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
               }
             }}
             onOpenAuth={onOpenAuth}
+          />
+        )}
+
+        {sandboxBroadcastOpen && (
+          <OnlineDuelBroadcastModal
+            isOpen={true}
+            sandboxMode={true}
+            onClose={() => setSandboxBroadcastOpen(false)}
+            tournamentId="sandbox_preview"
+            tournamentName="Arena de Teste · Light Dark TCG"
+            match={{
+              id: 'sandbox_match_1',
+              round: 1,
+              player1: {
+                id: 'sandbox_p1',
+                seed: 1,
+                name: 'Argor · Guardião da Luz',
+                points: 9,
+                wins: 3,
+                losses: 0,
+                ties: 0,
+                matchesPlayed: 3
+              },
+              player2: {
+                id: 'sandbox_p2',
+                seed: 2,
+                name: 'Noctis · Arauto das Trevas',
+                points: 9,
+                wins: 3,
+                losses: 0,
+                ties: 0,
+                matchesPlayed: 3
+              },
+              score1: 0,
+              score2: 0,
+              winnerId: null,
+              status: 'active',
+              isLive: true,
+              refereeName: user?.displayName || 'Juiz de Teste'
+            }}
+            allCards={allCards}
+            isAdminOrCreator={true}
+            currentUserUid={user?.uid}
+            currentUserEmail={user?.email || undefined}
+            currentUserName={user?.displayName || 'Juiz de Teste'}
+            initialRole="admin"
           />
         )}
 

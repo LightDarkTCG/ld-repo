@@ -376,9 +376,9 @@ div.fixed.inset-0 textarea:focus {
 }
 
 /* ==================== ULTRA-LIGHTWEIGHT MODE (EFEITOS DO SITE: OFF) ==================== */
-html.ld-effects-disabled *:not([data-blair-tour-blur="true"]),
-html.ld-effects-disabled *::before,
-html.ld-effects-disabled *::after {
+html.ld-effects-disabled *:not([data-blair-tour-blur="true"]):not([data-duel-vfx="true"]):not(.lor-life-crest-critical):not(.lor-life-inner-burn):not(.lor-lowlife-heart):not(.lor-stage-hit):not(.arena-btn),
+html.ld-effects-disabled *:not([data-duel-vfx="true"]):not(.arena-btn)::before,
+html.ld-effects-disabled *:not([data-duel-vfx="true"]):not(.arena-btn)::after {
   animation: none !important;
   animation-duration: 0s !important;
   transition: none !important;
@@ -459,8 +459,470 @@ a,
   .ld-anim-spin-ccw,
   .foil-card-rainbow::after,
   .foil-card-gold::after,
-  .foil-card-silver::after {
+  .foil-card-silver::after,
+  .lor-lowlife-vignette,
+  .lor-lowlife-heart,
+  .lor-stage-hit,
+  .lor-stage-heal,
+  .lor-float-burst,
+  .lor-turn-sweep,
+  .lor-defeat-shatter-anim,
+  .lor-victory-crest-anim,
+  .lor-life-crest-critical,
+  .lor-life-inner-burn {
     animation: none !important;
   }
 }
+
+/* ==================== LEGENDS OF RUNETERRA LIGHT/DARK MARBLE BROADCAST ARENA ==================== */
+.lor-brass-frame-light {
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 248, 224, 0.85),
+    inset 0 -1px 0 rgba(138, 102, 34, 0.55);
+}
+
+.lor-brass-frame-dark {
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(212, 175, 55, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.85);
+}
+
+.lor-active-turn-frame {
+  box-shadow:
+    0 0 0 1px rgba(232, 194, 96, 0.9),
+    0 0 32px rgba(212, 175, 55, 0.34),
+    0 22px 54px rgba(0, 0, 0, 0.82);
+}
+
+.lor-lowlife-frame {
+  box-shadow:
+    0 0 0 1px rgba(220, 38, 38, 0.85),
+    0 0 36px rgba(185, 28, 28, 0.48),
+    0 22px 54px rgba(0, 0, 0, 0.85);
+}
+
+.lor-carved-inset-light {
+  box-shadow:
+    inset 0 2px 5px rgba(48, 34, 16, 0.16),
+    inset 0 -1px 0 rgba(255, 252, 244, 0.8),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.lor-carved-inset-dark {
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(212, 175, 55, 0.16),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes lor-lowlife-vignette-kf {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  18% {
+    opacity: 0.95;
+    transform: scale(1.015);
+  }
+  32% {
+    opacity: 0.62;
+    transform: scale(1);
+  }
+  48% {
+    opacity: 0.88;
+    transform: scale(1.01);
+  }
+  70% {
+    opacity: 0.52;
+    transform: scale(1);
+  }
+}
+
+@keyframes lor-lowlife-heart-kf {
+  0%, 100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.045);
+  }
+  32% {
+    transform: scale(1);
+  }
+  48% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes lor-stage-hit-kf {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  15% {
+    transform: translate3d(-6px, 2px, 0);
+  }
+  35% {
+    transform: translate3d(5px, -2px, 0);
+  }
+  55% {
+    transform: translate3d(-4px, 1px, 0);
+  }
+  75% {
+    transform: translate3d(2px, -1px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lor-stage-heal-kf {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes lor-float-burst-kf {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 12px, 0) scale(0.7);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(-50%, -6px, 0) scale(1.12);
+  }
+  32% {
+    opacity: 1;
+    transform: translate3d(-50%, -14px, 0) scale(1);
+  }
+  80% {
+    opacity: 0.95;
+    transform: translate3d(-50%, -44px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -64px, 0) scale(0.92);
+  }
+}
+
+@keyframes lor-turn-sweep-kf {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scaleX(0.88);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scaleX(0.96);
+  }
+}
+
+@keyframes lor-defeat-shatter-kf {
+  0% {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(0.985);
+  }
+  45% {
+    transform: scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes lor-victory-crest-kf {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.86);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.lor-lowlife-vignette {
+  animation: lor-lowlife-vignette-kf 1.75s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+  will-change: opacity, transform;
+}
+
+.lor-lowlife-heart {
+  animation: lor-lowlife-heart-kf 1.75s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+  will-change: transform;
+}
+
+.lor-stage-hit {
+  animation: lor-stage-hit-kf 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  will-change: transform;
+}
+
+.lor-stage-heal {
+  animation: lor-stage-heal-kf 0.85s ease-out both;
+  will-change: opacity;
+}
+
+.lor-float-burst {
+  animation: lor-float-burst-kf 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.lor-turn-sweep {
+  animation: lor-turn-sweep-kf 2.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.lor-defeat-shatter-anim {
+  animation: lor-defeat-shatter-kf 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.lor-victory-crest-anim {
+  animation: lor-victory-crest-kf 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Sculpted Online Card Game Arena Geometries (Legends of Runeterra / Master Duel HUD) */
+.lor-crest-trapezoid {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%);
+}
+
+.lor-nexus-octagon {
+  clip-path: polygon(22% 0%, 78% 0%, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0% 78%, 0% 22%);
+}
+
+.lor-mana-hex {
+  clip-path: polygon(18% 0%, 82% 0%, 100% 25%, 100% 75%, 82% 100%, 18% 100%, 0% 75%, 0% 25%);
+}
+
+.lor-banner-ribbon {
+  clip-path: polygon(22px 0%, calc(100% - 22px) 0%, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0% 50%);
+}
+
+.lor-hud-wing-left {
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 100%, 0 100%);
+}
+
+.lor-hud-wing-right {
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.lor-turn-coin {
+  background: radial-gradient(circle at 32% 24%, #27202e 0%, #120e17 65%, #07050a 100%);
+  border: 2.5px solid #e8c367;
+  box-shadow:
+    0 0 0 4px rgba(7, 5, 10, 0.96),
+    0 0 0 6px rgba(212, 175, 55, 0.72),
+    0 12px 34px rgba(0, 0, 0, 0.95),
+    0 0 28px rgba(212, 175, 55, 0.35),
+    inset 0 2px 10px rgba(248, 224, 148, 0.28),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.85);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.lor-turn-coin:hover {
+  transform: scale(1.06);
+  border-color: #fff0b8;
+  box-shadow:
+    0 0 0 4px rgba(7, 5, 10, 0.98),
+    0 0 0 6.5px rgba(247, 223, 153, 0.95),
+    0 14px 40px rgba(0, 0, 0, 0.98),
+    0 0 42px rgba(232, 195, 103, 0.65),
+    inset 0 2px 12px rgba(255, 245, 204, 0.42),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.88);
+}
+
+.lor-turn-coin:active {
+  transform: scale(0.93);
+}
+
+/* Tactile Card-Game Button Effects (Hover Glow, Specular Sheen & Crisp Press) */
+.arena-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    filter 160ms ease;
+}
+
+.arena-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 244, 210, 0.22) 50%,
+    transparent 80%
+  );
+  transform: translateX(-130%);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.arena-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.55), 0 0 12px rgba(212, 175, 55, 0.28);
+}
+
+.arena-btn:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+.arena-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.93);
+  filter: brightness(0.96);
+}
+
+/* Localized Low-Life (<= 5 HP) Animated Octagonal Glow & Molten Inner Pulse */
+@keyframes lor-life-crest-critical-kf {
+  0%, 100% {
+    filter: drop-shadow(0 0 8px rgba(220, 38, 38, 0.72)) drop-shadow(0 0 18px rgba(185, 28, 28, 0.45));
+    transform: scale(1);
+  }
+  14% {
+    filter: drop-shadow(0 0 15px rgba(255, 82, 68, 0.98)) drop-shadow(0 0 32px rgba(220, 38, 38, 0.78));
+    transform: scale(1.04);
+  }
+  26% {
+    filter: drop-shadow(0 0 9px rgba(220, 38, 38, 0.76)) drop-shadow(0 0 20px rgba(185, 28, 28, 0.5));
+    transform: scale(1.005);
+  }
+  38% {
+    filter: drop-shadow(0 0 13px rgba(255, 96, 74, 0.92)) drop-shadow(0 0 26px rgba(220, 38, 38, 0.68));
+    transform: scale(1.028);
+  }
+  65% {
+    filter: drop-shadow(0 0 8px rgba(220, 38, 38, 0.7)) drop-shadow(0 0 16px rgba(185, 28, 28, 0.42));
+    transform: scale(1);
+  }
+}
+
+@keyframes lor-life-inner-burn-kf {
+  0% {
+    transform: translateY(35%) scale(1);
+    opacity: 0.32;
+  }
+  50% {
+    transform: translateY(-28%) scale(1.12);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(35%) scale(1);
+    opacity: 0.32;
+  }
+}
+
+.lor-life-crest-critical {
+  animation: lor-life-crest-critical-kf 1.45s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+  will-change: transform, filter;
+}
+
+.lor-life-inner-burn {
+  animation: lor-life-inner-burn-kf 1.65s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Explicit zero-latency sizing for Duel Broadcast WebGL/Canvas VFX layers (independent of Tailwind CDN scan) */
+.lor-diablo-orb-wrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 148px;
+  height: 148px;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.lor-diablo-orb-wrap > canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lor-mana-vfx-wrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 124px;
+  height: 124px;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.lor-mana-vfx-wrap > canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lor-wing-vfx-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -18px;
+  bottom: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.lor-wing-vfx-wrap > canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lor-stage-vfx-wrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 25;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.lor-stage-vfx-wrap > canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lor-stat-text-outline {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 1),
+    0 0 6px rgba(0, 0, 0, 0.98),
+    0 0 12px rgba(0, 0, 0, 0.92);
+}
+
 

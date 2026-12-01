@@ -11,9 +11,13 @@ export default defineConfig(({ mode }) => {
       },
       plugins: [react()],
       resolve: {
+        dedupe: ['react', 'react-dom'],
         alias: {
           '@': path.resolve(__dirname, '.'),
         }
+      },
+      optimizeDeps: {
+        include: ['react', 'react-dom', 'react/jsx-runtime', 'three', 'gsap', 'lucide-react', 'motion']
       }
     };
 });

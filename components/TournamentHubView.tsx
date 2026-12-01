@@ -66,6 +66,7 @@ interface TournamentHubViewProps {
   ) => void;
   onOpenHistory: () => void;
   onOpenAuth?: () => void;
+  onOpenBroadcastSandbox?: () => void;
 }
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -106,7 +107,8 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
   onDeleteTournament,
   onWatchLiveMatch,
   onOpenHistory,
-  onOpenAuth
+  onOpenAuth,
+  onOpenBroadcastSandbox
 }) => {
   const { user, isAdmin, isJudge, canManageTournaments, judges } = useAuth();
 
@@ -193,6 +195,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
       (t.matches || []).forEach((m) => {
         if (!m || m.isBye || m.status === 'completed' || !m.player1 || !m.player2) return;
         const key = `${t.id}__${m.id}`;
+        if (seenKeys.has(key)) return;
         const room = roomsByKey[key];
         const isLiveNow = Boolean(m.isLive || room?.isLiveBroadcast || room?.hasActiveCamera);
 
@@ -220,6 +223,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
       if (!t) return;
       const existingMatch = (t.matches || []).find((m) => m.id === room.matchId);
       if (existingMatch && existingMatch.status === 'completed') return;
+      seenKeys.add(key);
       const syntheticMatch: Match = existingMatch || {
         id: room.matchId,
         round: room.rounds || 1,
@@ -452,6 +456,18 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
               </button>
             )}
 
+            {onOpenBroadcastSandbox && (
+              <button
+                type="button"
+                onClick={onOpenBroadcastSandbox}
+                className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#241c13] via-[#1c1610] to-[#17121b] hover:from-[#332719] hover:to-[#241c29] border border-[#d4af37]/60 text-[#f5dfa0] font-bold text-xs transition flex items-center gap-1.5 shadow-md cursor-pointer"
+                title="Abrir o Estúdio de Transmissão em modo teste para experimentar a estética, animações e ferramentas do juiz sem precisar de partida"
+              >
+                <Tv size={14} className="text-[#e2be67]" />
+                <span>Testar Estúdio</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onOpenHistory}
@@ -665,7 +681,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {filteredTournaments.map((t) => {
+                  {filteredTournaments.map((t, tIdx) => {
                     const topPlayers = getSortedTopParticipants(t).slice(0, 3);
                     const totalMatches = (t.matches || []).filter((m) => !m.isBye).length;
                     const completedMatches = (t.matches || []).filter((m) => !m.isBye && m.status === 'completed').length;
@@ -691,7 +707,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
 
                     return (
                       <div
-                        key={t.id}
+                        key={t.id || `tournament-${tIdx}`}
                         className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 transition ${
                           t.isOfficial
                             ? 'bg-gradient-to-br from-amber-950/30 via-[#100b1e] to-[#080612] border-amber-500/50 hover:border-amber-400 shadow-lg shadow-amber-950/20'
@@ -830,7 +846,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                               <div className="space-y-1">
                                 {topPlayers.map((p, idx) => (
                                   <div
-                                    key={p.id}
+                                    key={`${t.id || tIdx}-top-${p.id || p.name || 'player'}-${idx}`}
                                     className="flex items-center justify-between gap-2 text-xs py-1 px-2 rounded-lg bg-slate-900/60"
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
@@ -929,7 +945,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                 </div>
 
                 {liveNowItems.length === 0 ? (
-                  <div className="p-8 rounded-2xl bg-[#0c0918] border border-slate-800 text-center space-y-2">
+                  <div className="p-8 rounded-2xl bg-[#0c0918] border border-slate-800 text-center space-y-3">
                     <Tv size={34} className="mx-auto text-slate-600" />
                     <h4 className="text-sm font-bold text-white">
                       Nenhuma câmera ou transmissão marcada como Ao Vivo no momento
@@ -937,10 +953,22 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                     <p className="text-xs text-slate-400 max-w-md mx-auto">
                       Assim que um juiz ou jogador iniciar uma sala de duelo ao vivo em qualquer torneio, ela aparecerá automaticamente aqui!
                     </p>
+                    {onOpenBroadcastSandbox && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={onOpenBroadcastSandbox}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#8f6a24] to-[#c89a3a] hover:from-[#a67b2a] hover:to-[#ddb04b] text-[#140e06] font-black text-xs uppercase tracking-wider shadow-lg transition cursor-pointer"
+                        >
+                          <Sparkles size={14} />
+                          <span>Abrir Estúdio de Teste (Sem Partida)</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {liveNowItems.map((item) => {
+                    {liveNowItems.map((item, idx) => {
                       const p1Name = item.room?.p1Name || item.match.player1?.name || 'Jogador 1';
                       const p2Name = item.room?.p2Name || item.match.player2?.name || 'Jogador 2';
                       const s1 = item.room?.p1Wins ?? item.match.score1 ?? 0;
@@ -949,7 +977,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
 
                       return (
                         <div
-                          key={item.key}
+                          key={`${item.key}-${idx}`}
                           className="rounded-2xl bg-gradient-to-br from-red-950/45 via-[#130a1e] to-[#080612] border-2 border-red-500/60 p-4 space-y-3 shadow-xl"
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -1084,9 +1112,9 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                     <span>Partidas Em Andamento nos Torneios Ativos ({ongoingMatchesItems.length})</span>
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {ongoingMatchesItems.slice(0, 18).map((item) => (
+                    {ongoingMatchesItems.slice(0, 18).map((item, idx) => (
                       <div
-                        key={item.key}
+                        key={`${item.key}-${idx}`}
                         className="p-3.5 rounded-xl bg-[#0e0a1a] border border-purple-500/25 flex flex-col justify-between gap-2.5"
                       >
                         <div className="flex items-center justify-between gap-2 text-[10px]">
@@ -1254,11 +1282,11 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                       />
                     </div>
                     <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
-                      {filteredSiteUsers.slice(0, 20).map((u) => {
+                      {filteredSiteUsers.slice(0, 20).map((u, idx) => {
                         const isSelected = selectedExistingUid === u.uid;
                         return (
                           <button
-                            key={u.uid}
+                            key={u.uid || u.email || `site-user-${idx}`}
                             type="button"
                             onClick={() => {
                               setSelectedExistingUid(u.uid);
@@ -1363,9 +1391,9 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {judges.map((j) => (
+                    {judges.map((j, idx) => (
                       <div
-                        key={j.email}
+                        key={j.email || j.uid || `judge-${idx}`}
                         className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">

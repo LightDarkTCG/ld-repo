@@ -19,6 +19,8 @@ export interface CameraBoardMarkersOverlayProps {
   archetypes: ArchetypeData[];
   canEdit: boolean;
   onChangeMarkers: (nextMarkers: CameraBoardMarker[]) => void;
+  paletteBottomClass?: string;
+  paletteAlign?: 'left' | 'right';
 }
 
 // Static Tailwind percentage classes (0% to 100%) so markers position cleanly with zero inline styles
@@ -100,7 +102,9 @@ export const CameraBoardMarkersOverlay: React.FC<CameraBoardMarkersOverlayProps>
   markers,
   archetypes,
   canEdit,
-  onChangeMarkers
+  onChangeMarkers,
+  paletteBottomClass = 'bottom-2.5',
+  paletteAlign = 'right'
 }) => {
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
@@ -549,11 +553,11 @@ export const CameraBoardMarkersOverlay: React.FC<CameraBoardMarkersOverlayProps>
         </div>
       )}
 
-      {/* MINIMALIST DRAG-AND-DROP MARKER PALETTE (BOTTOM-RIGHT, PLAYERS & JUDGES ONLY) */}
+      {/* MINIMALIST DRAG-AND-DROP MARKER PALETTE (PLAYERS & JUDGES ONLY) */}
       {canEdit && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-2.5 right-2.5 z-30 pointer-events-auto flex items-center gap-1 px-1.5 py-1 rounded-xl bg-black/75 backdrop-blur-md border border-white/15 shadow-lg"
+          className={`absolute ${paletteBottomClass} ${paletteAlign === 'left' ? 'left-2.5' : 'right-2.5'} z-[40] pointer-events-auto flex items-center gap-1 px-1.5 py-1 rounded-xl bg-black/82 backdrop-blur-md border border-white/15 shadow-lg`}
         >
           {/* Ataque (Bola Azul) */}
           <button
@@ -611,7 +615,9 @@ export const CameraBoardMarkersOverlay: React.FC<CameraBoardMarkersOverlayProps>
             </button>
 
             {showArchetypePicker && (
-              <div className="absolute bottom-full right-0 mb-2 z-50 w-56 sm:w-64 bg-[#0b0718]/98 border border-amber-400/50 rounded-xl shadow-2xl p-2 space-y-1.5 animate-in fade-in zoom-in-95 duration-100">
+              <div
+                className={`absolute bottom-full ${paletteAlign === 'left' ? 'left-0' : 'right-0'} mb-2 z-[70] w-60 sm:w-64 bg-[#0b0718] border border-[#d4af37]/70 rounded-xl shadow-[0_18px_48px_rgba(0,0,0,0.96)] p-2 space-y-1.5 animate-in fade-in zoom-in-95 duration-100`}
+              >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[10px] font-mono font-bold text-amber-300 uppercase">
                     Arquétipos (clique ou arraste)

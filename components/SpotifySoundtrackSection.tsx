@@ -159,6 +159,29 @@ interface MusicSnapshot {
   userPaused: boolean;
 }
 
+const LAST_OPENING_TRACK_STORAGE_KEY = 'ld_last_opening_track_id';
+
+function buildShuffledTracks(source: FullMicroTrack[]): FullMicroTrack[] {
+  const list = [...source];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  if (typeof window !== 'undefined' && list.length > 1) {
+    try {
+      const lastId = window.localStorage.getItem(LAST_OPENING_TRACK_STORAGE_KEY);
+      if (lastId && list[0].youtubeId === lastId) {
+        const swapIdx = 1 + Math.floor(Math.random() * (list.length - 1));
+        [list[0], list[swapIdx]] = [list[swapIdx], list[0]];
+      }
+      window.localStorage.setItem(LAST_OPENING_TRACK_STORAGE_KEY, list[0].youtubeId);
+    } catch {
+      // ignore storage errors in restricted environments
+    }
+  }
+  return list;
+}
+
 /**
  * SINGLETON Global YouTube Audio Engine
  * Garante que EXISTA APENAS UM ÚNICO player de áudio no site inteiro
@@ -166,7 +189,7 @@ interface MusicSnapshot {
  * e faz o botão Pausar funcionar instantaneamente no celular mesmo durante buffering).
  */
 class GlobalSoundtrackController {
-  private tracks = FULL_LIGHT_DARK_TRACKS;
+  private tracks = buildShuffledTracks(FULL_LIGHT_DARK_TRACKS);
   private currentIndex = 0;
   private isPlaying = false;
   private userPaused = false;
