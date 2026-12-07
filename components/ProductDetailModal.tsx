@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, ShoppingCart, Play, Image as ImageIcon, ChevronLeft, ChevronRight, Layers, Sword, Shield, Sparkles, ExternalLink, Copy, Check, Info, Calendar, Dices, Share2 } from 'lucide-react';
-import { ExclusiveProduct, ProductMediaItem, CardData, ProductPriceVariation, ProductIndividualCardItem } from '../types';
+import { X, ShoppingCart, Play, Image as ImageIcon, ChevronLeft, ChevronRight, Layers, Sword, Shield, Sparkles, ExternalLink, Copy, Check, Info, Calendar, Dices, Share2, Ticket } from 'lucide-react';
+import { ExclusiveProduct, ProductMediaItem, CardData, ProductPriceVariation, ProductIndividualCardItem, RafflePublicConfig } from '../types';
 import { parseDeckFromCode, ParsedDeckData, DeckCardEntry } from '../deckUtils';
 import { getOfficialProductShareUrl } from '../storeService';
+import { formatRaffleDateBR, isProductEligibleForRaffle } from '../raffleService';
 import { MulliganSimulatorModal } from './MulliganSimulatorModal';
 
 interface ProductDetailModalProps {
@@ -13,6 +14,8 @@ interface ProductDetailModalProps {
   initialVariationIndex?: number;
   onAddToCart?: (product: ExclusiveProduct, variationIndex: number) => void;
   onBuyNow?: (product: ExclusiveProduct, variationIndex: number) => void;
+  raffleConfig?: RafflePublicConfig;
+  allProducts?: ExclusiveProduct[];
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
@@ -22,7 +25,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onSelectCard,
   initialVariationIndex,
   onAddToCart,
-  onBuyNow
+  onBuyNow,
+  raffleConfig,
+  allProducts = []
 }) => {
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -310,6 +315,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </span>
                   </div>
                 )}
+
+                {raffleConfig?.isEnabled !== false &&
+                  isProductEligibleForRaffle(product, raffleConfig, allProducts.length > 0 ? allProducts : [product]) && (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/50 flex items-start gap-2.5 text-xs">
+                      <Ticket size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-black text-amber-300 uppercase tracking-wide">
+                          Participa do Sorteio Oficial ({formatRaffleDateBR(raffleConfig?.drawDate)})
+                        </div>
+                        <p className="text-slate-300 mt-0.5 leading-snug">
+                          Cada unidade comprada gera <strong className="text-amber-200">+1 ticket</strong> automático para o sorteio!
+                        </p>
+                      </div>
+                    </div>
+                  )}
               </div>
 
               {/* Buy Action & Variations */}

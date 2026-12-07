@@ -212,6 +212,7 @@ interface StoreModalProps {
   isAdmin?: boolean;
   onOpenProductDetail?: (product: ExclusiveProduct, variationIndex?: number) => void;
   onOpenAdminStore?: () => void;
+  onOpenAdminRaffle?: () => void;
   onOpenAuth?: () => void;
   onOpenUserOrders?: () => void;
   raffleConfig?: RafflePublicConfig;
@@ -230,6 +231,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   isAdmin,
   onOpenProductDetail,
   onOpenAdminStore,
+  onOpenAdminRaffle,
   onOpenAuth,
   onOpenUserOrders,
   raffleConfig
@@ -255,6 +257,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'name-asc'>('featured');
   const [onlyFreeShipping, setOnlyFreeShipping] = useState(false);
   const [onlyInStock, setOnlyInStock] = useState(false);
+  const [onlyRaffleEligible, setOnlyRaffleEligible] = useState(false);
 
   // Cart Drawer & Checkout Flow States
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -421,6 +424,10 @@ export const StoreModal: React.FC<StoreModalProps> = ({
           if (outOfStock) return false;
         }
 
+        if (onlyRaffleEligible && !isProductEligibleForRaffle(prod, raffleConfig, products)) {
+          return false;
+        }
+
         if (q) {
           const hay = `${prod.title || ''} ${prod.description || ''} ${prod.badge || ''} ${prod.category || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -440,7 +447,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
     });
 
     return list;
-  }, [activeProducts, selectedCategory, searchQuery, sortBy, onlyFreeShipping, onlyInStock]);
+  }, [activeProducts, selectedCategory, searchQuery, sortBy, onlyFreeShipping, onlyInStock, onlyRaffleEligible, raffleConfig, products]);
 
   const subtotal = useMemo(() => {
     return cart.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
@@ -916,6 +923,18 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                   </button>
                 )}
 
+                {isAdmin && onOpenAdminRaffle && (
+                  <button
+                    type="button"
+                    onClick={onOpenAdminRaffle}
+                    className="cyber-arcane-btn px-3 py-2.5 text-xs font-cyber font-bold uppercase tracking-wider bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-200 border border-emerald-400/60 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    title="Abrir Painel do Sorteio Oficial (09/01/2027)"
+                  >
+                    <Ticket size={14} className="text-amber-300" />
+                    <span className="hidden md:inline">Sorteio {formatRaffleDateBR(raffleConfig?.drawDate)}</span>
+                  </button>
+                )}
+
                 {isAdmin && onOpenAdminStore && (
                   <button
                     type="button"
@@ -1140,6 +1159,21 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                     className="accent-purple-500 w-4 h-4 rounded"
                   />
                 </label>
+
+                {raffleConfig?.isEnabled !== false && (
+                  <label className="flex items-center justify-between gap-2 text-xs text-amber-300 font-bold cursor-pointer py-1.5 border-t border-slate-800/80 pt-2.5">
+                    <span className="flex items-center gap-1.5">
+                      <Ticket size={13} className="text-amber-400" />
+                      <span>Itens do Sorteio ({formatRaffleDateBR(raffleConfig?.drawDate)})</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={onlyRaffleEligible}
+                      onChange={(e) => setOnlyRaffleEligible(e.target.checked)}
+                      className="accent-amber-500 w-4 h-4 rounded"
+                    />
+                  </label>
+                )}
               </div>
 
               {/* Quick CEP Shipping Simulator in Sidebar */}
@@ -1280,6 +1314,47 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 </div>
               </div>
 
+              {/* Compact Official Raffle Banner in Store Vitrine */}
+              {raffleConfig?.isEnabled !== false && (
+                <div className="bg-gradient-to-r from-[#140e06] via-[#120d1b] to-[#0e0e14] border border-amber-500/45 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-400 shrink-0">
+                      <Ticket size={20} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-amber-300 font-bold">
+                        Sorteio Oficial · {formatRaffleDateBR(raffleConfig?.drawDate)}
+                      </div>
+                      <p className="text-xs sm:text-sm font-bold text-white truncate">
+                        Produtos marcados com o selo dourado geram <span className="text-amber-300">+1 ticket por unidade comprada</span>!
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setOnlyRaffleEligible((prev) => !prev)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer border ${
+                        onlyRaffleEligible
+                          ? 'bg-amber-500 text-slate-950 border-amber-300'
+                          : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border-amber-400/50'
+                      }`}
+                    >
+                      {onlyRaffleEligible ? 'Mostrando só Sorteio ✓' : 'Filtrar Participantes'}
+                    </button>
+                    {isAdmin && onOpenAdminRaffle && (
+                      <button
+                        type="button"
+                        onClick={onOpenAdminRaffle}
+                        className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 text-xs font-bold transition cursor-pointer"
+                      >
+                        Configurar
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Products Grid */}
               {filteredProducts.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
@@ -1388,6 +1463,14 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                 )}
                               </div>
                             </div>
+
+                            {raffleConfig?.isEnabled !== false &&
+                              isProductEligibleForRaffle(prod, raffleConfig, products) && (
+                                <div className="absolute bottom-3 left-3 bg-[#090710]/92 backdrop-blur-sm border border-amber-400/75 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5 shadow-[0_0_16px_rgba(245,158,11,0.35)]">
+                                  <Ticket size={12} className="text-amber-400 shrink-0" />
+                                  <span>Sorteio · +1 Ticket</span>
+                                </div>
+                              )}
 
                             {onOpenProductDetail && (
                               <div className="absolute bottom-3 right-3 bg-black/80 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] text-slate-200 font-semibold flex items-center gap-1 border border-white/10">
@@ -1687,12 +1770,12 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                       Nenhum produto encontrado em "{activeCategoryMeta.label}"
                     </h3>
                     <p className="text-xs text-slate-400 max-w-md mx-auto">
-                      {searchQuery || onlyFreeShipping || onlyInStock
+                      {searchQuery || onlyFreeShipping || onlyInStock || onlyRaffleEligible
                         ? 'Tente limpar os filtros de busca ou selecionar outra categoria de produtos.'
                         : 'Em breve novos produtos desta categoria estarão disponíveis na Loja Oficial.'}
                     </p>
                   </div>
-                  {selectedCategory !== 'all' && (
+                  {(selectedCategory !== 'all' || onlyRaffleEligible || onlyFreeShipping || onlyInStock || searchQuery) && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1700,6 +1783,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                         setSearchQuery('');
                         setOnlyFreeShipping(false);
                         setOnlyInStock(false);
+                        setOnlyRaffleEligible(false);
                       }}
                       className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition cursor-pointer"
                     >

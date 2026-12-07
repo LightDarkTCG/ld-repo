@@ -5,7 +5,7 @@ import {
   ShoppingCart, ExternalLink, Search, Filter, Box, ArrowDownAZ,
   Menu, X, ChevronRight, ChevronDown, ChevronUp, Scale, Ghost, Instagram, MessageCircle, Mail, Music, Info,
   Sword, Shield, Clock, AlertTriangle, Users, FileText, CheckCircle, Crown, Youtube, Settings, Sparkles,
-  LogIn, LogOut, BookmarkCheck, Cloud, User as UserIcon, Edit2, Check, Flame, Trophy, Award, Package, Truck
+  LogIn, LogOut, BookmarkCheck, Cloud, User as UserIcon, Edit2, Check, Flame, Trophy, Award, Package, Truck, Ticket
 } from 'lucide-react';
 import { Card } from './components/Card';
 import { GameField } from './components/GameField';
@@ -2342,6 +2342,13 @@ export default function App() {
             });
           }
         }}
+        onOpenAdminRaffle={() => {
+          if (isAdmin) {
+            navigateToModal(() => {
+              setAdminMode('raffle');
+            });
+          }
+        }}
         onOpenUserOrders={() => {
           navigateToModal(() => {
             openUserProfile(null, 'orders');
@@ -2690,24 +2697,39 @@ export default function App() {
             </div>
 
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTextureModalSlotId(null);
-                  setIsTextureModalOpen(true);
-                }}
-                className={`cyber-arcane-btn px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider border transition flex items-center gap-1 whitespace-nowrap ${
-                  isChristmasTheme
-                    ? 'bg-red-600/30 border-red-400 text-red-100 shadow-[0_0_14px_rgba(239,68,68,0.45)]'
-                    : showPlaceholdersUI
-                    ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
-                    : 'bg-[#0d0b18]/90 border-amber-500/40 text-amber-300 hover:bg-amber-950/50'
-                }`}
-                title="Gerenciar Temas Animados & Texturas (TEX-01..11)"
-              >
-                <Sparkles size={12} className={isChristmasTheme ? 'text-red-300' : 'text-amber-400'} />
-                <span>{isChristmasTheme ? '🎄 Tema Natalino' : 'Temas & Texturas'}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigateToModal(() => {
+                      setAdminMode('raffle');
+                    });
+                  }}
+                  className="cyber-arcane-btn px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 transition flex items-center gap-1 whitespace-nowrap shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-pointer"
+                  title="Abrir Painel do Sorteio Oficial (09/01/2027): Produtos, Tickets Retroativos, Participantes Externos e Roleta"
+                >
+                  <Ticket size={12} className="text-amber-300" />
+                  <span>Sorteio 09/01</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTextureModalSlotId(null);
+                    setIsTextureModalOpen(true);
+                  }}
+                  className={`cyber-arcane-btn px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider border transition flex items-center gap-1 whitespace-nowrap ${
+                    isChristmasTheme
+                      ? 'bg-red-600/30 border-red-400 text-red-100 shadow-[0_0_14px_rgba(239,68,68,0.45)]'
+                      : showPlaceholdersUI
+                      ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                      : 'bg-[#0d0b18]/90 border-amber-500/40 text-amber-300 hover:bg-amber-950/50'
+                  }`}
+                  title="Gerenciar Temas Animados & Texturas (TEX-01..11)"
+                >
+                  <Sparkles size={12} className={isChristmasTheme ? 'text-red-300' : 'text-amber-400'} />
+                  <span>{isChristmasTheme ? '🎄 Tema Natalino' : 'Temas & Texturas'}</span>
+                </button>
+              </>
             )}
 
             {/* Conta / Perfil */}
@@ -2902,6 +2924,16 @@ export default function App() {
                         >
                           <Package size={14} className="text-amber-400" />
                           <span>Painel de Vendas & Frete (Admin)</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setAdminMode('raffle');
+                            setIsUserMenuOpen(false);
+                          }}
+                          className="px-3 py-2 text-left text-xs text-amber-200 hover:text-white hover:bg-amber-900/40 flex items-center gap-2 transition font-bold"
+                        >
+                          <Ticket size={14} className="text-amber-400" />
+                          <span>Painel do Sorteio 09/01/2027 (Admin)</span>
                         </button>
                         <button
                           onClick={() => {
@@ -3204,6 +3236,16 @@ export default function App() {
                           className="bg-amber-950/70 hover:bg-amber-900/70 text-amber-200 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-amber-700/60"
                         >
                           <Package size={14} className="text-amber-400" /> Painel de Vendas & Frete (Admin)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdminMode('raffle');
+                            setIsMenuOpen(false);
+                          }}
+                          className="bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-amber-400/60"
+                        >
+                          <Ticket size={14} className="text-amber-300" /> Painel do Sorteio 09/01/2027 (Admin)
                         </button>
                         <button
                           type="button"
@@ -3532,6 +3574,8 @@ export default function App() {
               setIsBuyModalOpen(true);
             });
           }}
+          raffleConfig={raffleConfig}
+          allProducts={homeSettings?.exclusiveProducts || []}
         />
       )}
 

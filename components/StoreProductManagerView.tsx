@@ -27,13 +27,15 @@ import {
   Loader2,
   SlidersHorizontal,
   DollarSign,
-  Calendar
+  Calendar,
+  Ticket
 } from 'lucide-react';
 import {
   CardData,
   CardVariationItem,
   ExclusiveProduct,
   ProductIndividualCardItem,
+  RafflePublicConfig,
   StoreSettings,
   SupplierOriginAddress
 } from '../types';
@@ -48,6 +50,16 @@ import {
   saveStoreSettings,
   uploadMarketplaceImage
 } from '../storeService';
+import {
+  computeDefaultEligibleProductIds,
+  formatRaffleDateBR,
+  getEffectiveEligibleProductIdSet,
+  getProductRaffleKey,
+  isProductEligibleForRaffle,
+  readCachedRafflePublicConfig,
+  saveRafflePublicConfig,
+  subscribeRafflePublicConfig
+} from '../raffleService';
 import { encodeDeckCode, parseDeckFromCode } from '../deckUtils';
 
 interface StoreProductManagerViewProps {
@@ -60,12 +72,14 @@ interface StoreProductManagerViewProps {
   initialCreateNew?: boolean;
   initialCreateHidden?: boolean;
   onOpenShippingSettings?: () => void;
+  onOpenRaffleManager?: () => void;
 }
 
 type ProductFilterMode =
   | 'all'
   | 'visible'
   | 'hidden'
+  | 'raffle'
   | 'in_stock'
   | 'out_of_stock'
   | 'pre_order'
@@ -88,7 +102,8 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
   initialEditingIndex = null,
   initialCreateNew = false,
   initialCreateHidden = false,
-  onOpenShippingSettings
+  onOpenShippingSettings,
+  onOpenRaffleManager
 }) => {
   const { saveCard, saveCollection, collections } = useCards();
   const [viewMode, setViewMode] = useState<'list' | 'editor'>(() =>
@@ -107,6 +122,8 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
 
   // Store Settings (for Default Origin & Saved Third-Party Suppliers)
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
+  const [raffleConfig, setRaffleConfig] = useState<RafflePublicConfig>(() => readCachedRafflePublicConfig());
+  const [savingRaffleToggle, setSavingRaffleToggle] = useState(false);
   const [customCepLoading, setCustomCepLoading] = useState(false);
   const [quickVarName, setQuickVarName] = useState('');
   const [quickVarPrice, setQuickVarPrice] = useState('');
@@ -129,6 +146,8 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
 
   useEffect(() => {
     fetchStoreSettings().then(setStoreSettings);
+    const unsubRaffle = subscribeRafflePublicConfig((cfg) => setRaffleConfig(cfg));
+    return () => unsubRaffle();
   }, []);
 
   // Automatically optimize any heavy inline Base64 images in existing products
@@ -310,6 +329,55 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
         ? '✓ Produto ATIVADO no Carrossel de Destaques da Página Inicial!'
         : '✓ Produto REMOVIDO do Carrossel de Destaques da Página Inicial.'
     );
+  };
+
+  const handleToggleProductRaffle = async (prod: ExclusiveProduct, participating: boolean) => {
+    setSavingRaffleToggle(true);
+    try {
+      const currentSet = getEffectiveEligibleProductIdSet(raffleConfig, products);
+      const key = getProductRaffleKey(prod);
+      if (participating) {
+        currentSet.add(key);
+      } else {
+        currentSet.delete(key);
+        if (prod.id) currentSet.delete(prod.id);
+      }
+      const nextCfg: RafflePublicConfig = {
+        ...raffleConfig,
+        eligibleProductIds: Array.from(currentSet),
+        eligibleProductsInitialized: true
+      };
+      setRaffleConfig(nextCfg);
+      await saveRafflePublicConfig(nextCfg);
+      setSavedBannerMsg(
+        participating
+          ? `✓ "${prod.title || 'Produto'}" marcado no Sorteio (${formatRaffleDateBR(nextCfg.drawDate)}) — agora exibe o selo +1 ticket/un. na loja!`
+          : `✓ "${prod.title || 'Produto'}" removido da lista do Sorteio.`
+      );
+      setTimeout(() => setSavedBannerMsg(null), 3500);
+    } finally {
+      setSavingRaffleToggle(false);
+    }
+  };
+
+  const handleMarkPlaymatsOnwardsForRaffle = async () => {
+    setSavingRaffleToggle(true);
+    try {
+      const defaultIds = computeDefaultEligibleProductIds(products);
+      const nextCfg: RafflePublicConfig = {
+        ...raffleConfig,
+        eligibleProductIds: defaultIds,
+        eligibleProductsInitialized: true
+      };
+      setRaffleConfig(nextCfg);
+      await saveRafflePublicConfig(nextCfg);
+      setSavedBannerMsg(
+        `✓ ${defaultIds.length} produto(s) marcados no Sorteio (dos Playmats pra frente) e atualizados na loja!`
+      );
+      setTimeout(() => setSavedBannerMsg(null), 3500);
+    } finally {
+      setSavingRaffleToggle(false);
+    }
   };
 
   const handleDuplicateProduct = (idx: number) => {
@@ -967,6 +1035,9 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
     const total = products.length;
     const visible = products.filter((p) => isProductVisibleInStore(p)).length;
     const hidden = total - visible;
+    const raffleCount = products.filter((p) =>
+      isProductEligibleForRaffle(p, raffleConfig, products)
+    ).length;
     const outOfStock = products.filter((p) => p.stock !== undefined && p.stock <= 0).length;
     const lowStock = products.filter(
       (p) => p.stock !== undefined && p.stock > 0 && p.stock <= 5
@@ -974,8 +1045,8 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
     const customSupplier = products.filter(
       (p) => p.originAddressMode === 'custom_supplier'
     ).length;
-    return { total, visible, hidden, outOfStock, lowStock, customSupplier };
-  }, [products]);
+    return { total, visible, hidden, raffleCount, outOfStock, lowStock, customSupplier };
+  }, [products, raffleConfig]);
 
   // Filtered Products for Dashboard View
   const filteredProducts = useMemo(() => {
@@ -986,6 +1057,9 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
         const isVisible = isProductVisibleInStore(prod);
         if (filterMode === 'visible' && !isVisible) return false;
         if (filterMode === 'hidden' && isVisible) return false;
+        if (filterMode === 'raffle' && !isProductEligibleForRaffle(prod, raffleConfig, products)) {
+          return false;
+        }
         if (filterMode === 'in_stock' && prod.stock !== undefined && prod.stock <= 0) return false;
         if (
           filterMode === 'out_of_stock' &&
@@ -1022,7 +1096,7 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
         }
         return true;
       });
-  }, [products, filterMode, searchQuery]);
+  }, [products, filterMode, searchQuery, raffleConfig]);
 
   const activeEditingProduct =
     editingIndex !== null && editingIndex >= 0 && editingIndex < products.length
@@ -1144,6 +1218,26 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                 className="w-4 h-4 accent-purple-500 rounded"
               />
               <span>Destaque no Carrossel da Home</span>
+            </label>
+
+            {/* Checkbox to toggle Raffle participation (+1 ticket/un.) */}
+            <label
+              className={`px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition flex items-center gap-2 select-none ${
+                isProductEligibleForRaffle(prod, raffleConfig, products)
+                  ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-md shadow-amber-950/40'
+                  : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-amber-500/40'
+              }`}
+              title="Marque para exibir o selo do Sorteio (09/01/2027) na loja e gerar +1 ticket por unidade comprada."
+            >
+              <input
+                type="checkbox"
+                disabled={savingRaffleToggle}
+                checked={isProductEligibleForRaffle(prod, raffleConfig, products)}
+                onChange={(e) => handleToggleProductRaffle(prod, e.target.checked)}
+                className="w-4 h-4 accent-amber-500 rounded"
+              />
+              <Ticket size={13} className="text-amber-400" />
+              <span>Participa do Sorteio (+1 ticket)</span>
             </label>
 
             <button
@@ -1292,6 +1386,18 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                         className="w-4 h-4 accent-purple-500 rounded"
                       />
                       <span>Destaque no Carrossel da Home</span>
+                    </label>
+
+                    <label className="flex items-center gap-2 text-xs font-bold text-amber-200 cursor-pointer bg-slate-950/90 border border-amber-500/50 px-3 py-2 rounded-xl">
+                      <input
+                        type="checkbox"
+                        disabled={savingRaffleToggle}
+                        checked={isProductEligibleForRaffle(prod, raffleConfig, products)}
+                        onChange={(e) => handleToggleProductRaffle(prod, e.target.checked)}
+                        className="w-4 h-4 accent-amber-500 rounded"
+                      />
+                      <Ticket size={13} className="text-amber-400 shrink-0" />
+                      <span>Participa do Sorteio (+1 ticket/un.)</span>
                     </label>
 
                     <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer px-1">
@@ -3428,6 +3534,29 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
 
             <button
               type="button"
+              disabled={savingRaffleToggle}
+              onClick={handleMarkPlaymatsOnwardsForRaffle}
+              className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              title="Marca automaticamente todos os produtos dos Playmats em diante para gerar tickets no Sorteio"
+            >
+              <Ticket size={15} className="text-amber-400" />
+              <span>Sorteio: Marcar dos Playmats pra frente</span>
+            </button>
+
+            {onOpenRaffleManager && (
+              <button
+                type="button"
+                onClick={onOpenRaffleManager}
+                className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-amber-950/40 cursor-pointer"
+                title="Abrir o Painel Completo do Sorteio (Roleta, Testes, Pedidos Retroativos e Participantes Externos)"
+              >
+                <Ticket size={15} />
+                <span>Abrir Painel do Sorteio ({formatRaffleDateBR(raffleConfig.drawDate)})</span>
+              </button>
+            )}
+
+            <button
+              type="button"
               disabled={saving}
               onClick={() => handleSaveAndNotify()}
               className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider transition flex items-center gap-2 shadow-lg shadow-emerald-950/50 cursor-pointer"
@@ -3497,6 +3626,7 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
             { id: 'all', label: `Todos (${stats.total})` },
             { id: 'visible', label: `À Vista na Loja (${stats.visible})` },
             { id: 'hidden', label: `Ocultos / Não à vista (${stats.hidden})` },
+            { id: 'raffle', label: `🎟️ No Sorteio (${stats.raffleCount})` },
             { id: 'in_stock', label: 'Em Estoque' },
             { id: 'out_of_stock', label: `Estoque Baixo / Esgotado (${stats.outOfStock + stats.lowStock})` },
             { id: 'pre_order', label: 'Pré-Venda' },
@@ -3629,6 +3759,13 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-950/80 border border-purple-700/50 text-purple-200">
                         {prod.category || prod.storeCategory || 'Decks'}
                       </span>
+
+                      {isProductEligibleForRaffle(prod, raffleConfig, products) && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-500/20 border border-amber-400/60 text-amber-200 flex items-center gap-1">
+                          <Ticket size={10} className="text-amber-400" />
+                          <span>Sorteio · +1 ticket/un.</span>
+                        </span>
+                      )}
 
                       {prod.isPreOrder && (
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-950/80 border border-amber-700/50 text-amber-300">
@@ -3769,6 +3906,25 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                         className="w-3.5 h-3.5 accent-purple-500 rounded"
                       />
                       <span>Destaque no Carrossel</span>
+                    </label>
+
+                    <label
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition flex items-center gap-2 select-none ${
+                        isProductEligibleForRaffle(prod, raffleConfig, products)
+                          ? 'bg-amber-500/25 border-amber-400/70 text-amber-200'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-amber-500/40'
+                      }`}
+                      title="Marcar ou desmarcar este produto no Sorteio Oficial (exibe selo +1 ticket/un. na loja)"
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={savingRaffleToggle}
+                        checked={isProductEligibleForRaffle(prod, raffleConfig, products)}
+                        onChange={(e) => handleToggleProductRaffle(prod, e.target.checked)}
+                        className="w-3.5 h-3.5 accent-amber-500 rounded"
+                      />
+                      <Ticket size={12} className="text-amber-400 shrink-0" />
+                      <span>Participa do Sorteio</span>
                     </label>
                   </div>
                 </div>

@@ -862,16 +862,18 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
                     <button onClick={() => { setActiveAdminTab('store_orders'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center gap-2 ${activeAdminTab === 'store_orders' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/40' : 'bg-slate-800 text-emerald-300 hover:bg-slate-700'}`}>
                       <ShoppingCart size={18}/> Pedidos e Frete
                     </button>
-                    <button onClick={() => { setActiveAdminTab('raffle'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center gap-2 ${activeAdminTab === 'raffle' ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-950/40' : 'bg-slate-800 text-amber-300 hover:bg-slate-700 border border-amber-500/35'}`}>
-                      <Ticket size={18}/> Sorteio (09/01/2027)
-                    </button>
                   </>
                 )}
 
                 {isUserAdmin(user) && (
-                  <button onClick={() => { setActiveAdminTab('collaborators'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center gap-2 ${activeAdminTab === 'collaborators' ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-950/40' : 'bg-slate-800 text-amber-300 hover:bg-slate-700 border border-amber-500/30'}`}>
-                    <Users size={18}/> Equipe / Colaboradores
-                  </button>
+                  <>
+                    <button onClick={() => { setActiveAdminTab('raffle'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center gap-2 ${activeAdminTab === 'raffle' ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-950/40' : 'bg-slate-800 text-amber-300 hover:bg-slate-700 border border-amber-500/40'}`}>
+                      <Ticket size={18}/> Sorteio (09/01/2027)
+                    </button>
+                    <button onClick={() => { setActiveAdminTab('collaborators'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center gap-2 ${activeAdminTab === 'collaborators' ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-950/40' : 'bg-slate-800 text-amber-300 hover:bg-slate-700 border border-amber-500/30'}`}>
+                      <Users size={18}/> Equipe / Colaboradores
+                    </button>
+                  </>
                 )}
                 
                 {(adminType === 'master' && canUserEditLore(user)) && (
@@ -1127,6 +1129,9 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
                     onOpenShippingSettings={() => {
                       setStoreOrdersInitialSubTab('shipping');
                       setActiveAdminTab('store_orders');
+                    }}
+                    onOpenRaffleManager={() => {
+                      setActiveAdminTab('raffle');
                     }}
                   />
                 )}
