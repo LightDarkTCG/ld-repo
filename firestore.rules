@@ -301,6 +301,11 @@ service cloud.firestore {
         allow delete: if presenceId.matches('^[a-zA-Z0-9_\\-]{1,120}$');
       }
     }
+
+    // Dados administrativos do Sorteio Oficial (participantes externos, ativações retroativas e sorteios)
+    match /raffleAdmin/{docId} {
+      allow read, write: if isAdmin();
+    }
   }
 }
 

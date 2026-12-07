@@ -46,14 +46,33 @@ import {
   Droplet,
   Gem,
   Brain,
-  Layers
+  Layers,
+  ShieldCheck,
+  Lock,
+  Clock,
+  Check,
+  Flag
 } from 'lucide-react';
 import { doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../authService';
 import { useCards } from '../CardContext';
 import { CardData } from '../types';
-import { Match, Referee, setTournamentMatchLiveStatus } from '../tournamentService';
+import {
+  Match,
+  Referee,
+  MatchAuditRecord,
+  setTournamentMatchLiveStatus,
+  mergeMatchAuditRecords,
+  agreeNoJudgeModeForMatch,
+  syncMatchAuditRecordToTournament,
+  submitNoJudgeMatchResult
+} from '../tournamentService';
+import {
+  captureAndUploadPlatformScreenshot,
+  formatAuditTimeOnly
+} from '../utils/duelScreenshotCompositor';
+import { MatchAuditViewerModal } from './MatchAuditViewerModal';
 import {
   useDuelStreamBroadcaster,
   useDuelStreamViewer,
@@ -103,6 +122,9 @@ export interface OnlineDuelBroadcastModalProps {
     score2: number,
     options?: { isWO?: boolean; woWinnerId?: string | null; markCompleted?: boolean }
   ) => void;
+  /** Permite que ambos os jogadores concordem em jogar sem juiz e salvem para aprovação posterior */
+  allowNoJudgeMatches?: boolean;
+  onNoJudgeMatchUpdated?: (updatedMatch: Match) => void;
   /** Modo local de teste/preview da estética e ferramentas sem gravar nada no Firestore */
   sandboxMode?: boolean;
 }
@@ -211,6 +233,18 @@ interface LiveDuelRoomState {
   spotlightCard: SpotlightCardState | null;
   spotlightHistory: SpotlightCardState[];
   actionLogs: CompactActionLogEntry[];
+  // Modo Sem Juiz (Acordo entre Jogadores) & Fila de Aprovação
+  noJudgeMode?: boolean;
+  p1NoJudgeAgreed?: boolean;
+  p2NoJudgeAgreed?: boolean;
+  p1SubmittedScore?: { score1: number; score2: number; atMs: number } | null;
+  p2SubmittedScore?: { score1: number; score2: number; atMs: number } | null;
+  approvalStatus?: 'none' | 'pending_approval' | 'approved' | 'rejected';
+  // Auditoria Automática (Prints da Plataforma & Horários)
+  auditRecord?: MatchAuditRecord;
+  p1LifeLostInGame?: number;
+  p2LifeLostInGame?: number;
+  capturedAuditTriggers?: Record<string, boolean>;
   updatedAt: number;
 }
 
@@ -346,16 +380,17 @@ const getCameraTransformClasses = (
   const fitClass =
     fit === 'cover' ? 'object-cover' : fit === 'fill' ? 'object-fill' : 'object-contain';
   const defeatFilter = isDefeated ? 'grayscale brightness-50 contrast-125' : '';
+  const solidMedia = 'opacity-100 mix-blend-normal bg-black transition-transform duration-300';
   if (rotation === 90) {
-    return `absolute top-1/2 left-1/2 w-[56.25%] h-[177.7778%] -translate-x-1/2 -translate-y-1/2 rotate-90 ${fitClass} ${defeatFilter} bg-black transition-all duration-300`;
+    return `absolute top-1/2 left-1/2 w-[56.25%] h-[177.7778%] -translate-x-1/2 -translate-y-1/2 rotate-90 ${fitClass} ${defeatFilter} ${solidMedia}`;
   }
   if (rotation === 270) {
-    return `absolute top-1/2 left-1/2 w-[56.25%] h-[177.7778%] -translate-x-1/2 -translate-y-1/2 -rotate-90 ${fitClass} ${defeatFilter} bg-black transition-all duration-300`;
+    return `absolute top-1/2 left-1/2 w-[56.25%] h-[177.7778%] -translate-x-1/2 -translate-y-1/2 -rotate-90 ${fitClass} ${defeatFilter} ${solidMedia}`;
   }
   if (rotation === 180) {
-    return `w-full h-full rotate-180 ${fitClass} ${defeatFilter} bg-black transition-all duration-300`;
+    return `w-full h-full rotate-180 ${fitClass} ${defeatFilter} ${solidMedia}`;
   }
-  return `w-full h-full ${fitClass} ${defeatFilter} bg-black transition-all duration-300`;
+  return `w-full h-full ${fitClass} ${defeatFilter} ${solidMedia}`;
 };
 
 const FIT_MODE_LABELS: Record<CameraFitMode, string> = {
@@ -465,6 +500,8 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
   initialRole,
   onLiveStatusChange,
   onSaveMatchScore,
+  allowNoJudgeMatches = true,
+  onNoJudgeMatchUpdated,
   sandboxMode = false
 }) => {
   const { user, isAdmin, isJudge, canManageTournaments } = useAuth();
@@ -616,8 +653,75 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     spotlightCard: null,
     spotlightHistory: [],
     actionLogs: [],
+    noJudgeMode: Boolean(match.noJudgeMode),
+    p1NoJudgeAgreed: Boolean(match.p1NoJudgeAgreed),
+    p2NoJudgeAgreed: Boolean(match.p2NoJudgeAgreed),
+    p1SubmittedScore: match.p1SubmittedScore || null,
+    p2SubmittedScore: match.p2SubmittedScore || null,
+    approvalStatus: match.approvalStatus || 'none',
+    auditRecord: match.auditRecord || {
+      roundTimestamps: [],
+      gameTimestamps: [],
+      screenshots: []
+    },
+    p1LifeLostInGame: 0,
+    p2LifeLostInGame: 0,
+    capturedAuditTriggers: {},
     updatedAt: Date.now()
   });
+
+  const roomStateRef = useRef<LiveDuelRoomState>(roomState);
+  roomStateRef.current = roomState;
+  const inFlightAuditTriggersRef = useRef<Set<string>>(new Set());
+
+  // Modo Sem Juiz + Auditoria Modal UI
+  const [showNoJudgePanel, setShowNoJudgePanel] = useState(false);
+  const [noJudgeS1, setNoJudgeS1] = useState<number>(match.score1 ?? 0);
+  const [noJudgeS2, setNoJudgeS2] = useState<number>(match.score2 ?? 0);
+  const [noJudgeBusy, setNoJudgeBusy] = useState(false);
+  const [noJudgeFeedback, setNoJudgeFeedback] = useState<string | null>(null);
+  const [showAuditModal, setShowAuditModal] = useState(false);
+  const [manualShotBusy, setManualShotBusy] = useState(false);
+
+  const effectiveNoJudgeMode = Boolean(
+    roomState.noJudgeMode ||
+      match.noJudgeMode ||
+      ((roomState.p1NoJudgeAgreed || match.p1NoJudgeAgreed) &&
+        (roomState.p2NoJudgeAgreed || match.p2NoJudgeAgreed))
+  );
+  const effectiveP1Agreed = Boolean(
+    roomState.p1NoJudgeAgreed || match.p1NoJudgeAgreed || effectiveNoJudgeMode
+  );
+  const effectiveP2Agreed = Boolean(
+    roomState.p2NoJudgeAgreed || match.p2NoJudgeAgreed || effectiveNoJudgeMode
+  );
+  const effectiveApprovalStatus = roomState.approvalStatus || match.approvalStatus || 'none';
+
+  useEffect(() => {
+    setNoJudgeS1(roomState.p1Wins);
+    setNoJudgeS2(roomState.p2Wins);
+  }, [roomState.p1Wins, roomState.p2Wins]);
+
+  useEffect(() => {
+    setRoomState((prev) => ({
+      ...prev,
+      noJudgeMode: Boolean(prev.noJudgeMode || match.noJudgeMode),
+      p1NoJudgeAgreed: Boolean(prev.p1NoJudgeAgreed || match.p1NoJudgeAgreed),
+      p2NoJudgeAgreed: Boolean(prev.p2NoJudgeAgreed || match.p2NoJudgeAgreed),
+      approvalStatus: match.approvalStatus || prev.approvalStatus || 'none',
+      p1SubmittedScore: match.p1SubmittedScore !== undefined ? match.p1SubmittedScore : prev.p1SubmittedScore,
+      p2SubmittedScore: match.p2SubmittedScore !== undefined ? match.p2SubmittedScore : prev.p2SubmittedScore,
+      auditRecord: mergeMatchAuditRecords(prev.auditRecord, match.auditRecord)
+    }));
+  }, [
+    match.noJudgeMode,
+    match.p1NoJudgeAgreed,
+    match.p2NoJudgeAgreed,
+    match.approvalStatus,
+    match.p1SubmittedScore,
+    match.p2SubmittedScore,
+    match.auditRecord
+  ]);
 
   // Silent Cinematic Feedback State + Randomized Faction Titles per Match
   const [matchFactions, setMatchFactions] = useState<[string, string]>(() =>
@@ -639,13 +743,13 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
   }, [isOpen, match.id]);
 
   const pushStageBurst = useCallback(
-    (targetPlayer: 1 | 2, burst: Omit<StageBurstItem, 'id'>) => {
+    (targetPlayer: 1 | 2, burst: Omit<StageBurstItem, 'id'>, durationMs = 1500) => {
       const id = `burst_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const setter = targetPlayer === 1 ? setP1Bursts : setP2Bursts;
       setter((prev) => [...prev.slice(-3), { ...burst, id }]);
       window.setTimeout(() => {
         setter((prev) => prev.filter((item) => item.id !== id));
-      }, 1500);
+      }, durationMs);
     },
     []
   );
@@ -675,20 +779,29 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
 
     if (ev.kind === 'turn_change' || ev.kind === 'round_start') {
       setActiveTurnBanner(ev);
-      if (Array.isArray(ev.auraBursts) && ev.auraBursts.length > 0) {
+      const hasAuraBursts = Array.isArray(ev.auraBursts) && ev.auraBursts.length > 0;
+      if (hasAuraBursts && ev.auraBursts) {
         ev.auraBursts.forEach((ab, idx) => {
           window.setTimeout(() => {
-            pushStageBurst(ab.targetPlayer, {
-              kind: 'aura',
-              text: ab.text,
-              subText: ab.subText
-            });
-          }, 260 + idx * 220);
+            pushStageBurst(
+              ab.targetPlayer,
+              {
+                kind: 'aura',
+                text: ab.text,
+                subText: ab.subText,
+                cardImageUrl: ab.cardImageUrl
+              },
+              2900
+            );
+          }, 240 + idx * 240);
         });
       }
-      const timer = window.setTimeout(() => {
-        setActiveTurnBanner((curr) => (curr?.id === ev.id ? null : curr));
-      }, 2250);
+      const timer = window.setTimeout(
+        () => {
+          setActiveTurnBanner((curr) => (curr?.id === ev.id ? null : curr));
+        },
+        hasAuraBursts ? 3850 : 2250
+      );
       return () => window.clearTimeout(timer);
     }
 
@@ -764,6 +877,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
   const [showSpotlightOverlay, setShowSpotlightOverlay] = useState(true);
   const [showSideDrawer, setShowSideDrawer] = useState(false);
   const [showDicePopover, setShowDicePopover] = useState(false);
+  const [showPlayerAurasPanel, setShowPlayerAurasPanel] = useState(false);
   const [judgeDrawerTab, setJudgeDrawerTab] = useState<'auras' | 'card' | 'media' | 'match'>('auras');
 
   // Online Viewers Popover + Judge Live Microphone State
@@ -1611,6 +1725,192 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
       (authorizedBroadcasterSlot === 'p2' && starterChooserSlot === 2)
   );
 
+  // Strict Active-Turn Passing: ONLY the player whose turn it currently is can pass the turn (or Judge/Admin in Judge view)
+  const isMyActiveTurn = Boolean(
+    sandboxMode ||
+      (myRole === 'p1' && isRealP1 && roomState.activePlayer === 1) ||
+      (myRole === 'p2' && isRealP2 && roomState.activePlayer === 2)
+  );
+  const canPassTurnNow = Boolean(
+    !roomState.defeatedPlayer &&
+      (isMyActiveTurn || (myRole === 'admin' && isJudgeOrAdmin))
+  );
+
+  // Automatic Platform-Only Spectator Screenshot Capture + Persistence to DuelRoom & Tournament Match
+  const triggerAutoAuditScreenshot = useCallback(
+    async (
+      triggerKey: string,
+      triggerLabel: string,
+      snapshotOverride?: Partial<LiveDuelRoomState>,
+      options?: { forceManual?: boolean }
+    ) => {
+      if (sandboxMode || !tournamentId || !match.id) return;
+      const latest = { ...roomStateRef.current, ...(snapshotOverride || {}) };
+      if (!options?.forceManual) {
+        if (inFlightAuditTriggersRef.current.has(triggerKey)) return;
+        if (latest.capturedAuditTriggers?.[triggerKey]) return;
+      }
+
+      inFlightAuditTriggersRef.current.add(triggerKey);
+      const nextCapturedMap = {
+        ...(latest.capturedAuditTriggers || {}),
+        [triggerKey]: true
+      };
+      if (!options?.forceManual) {
+        void patchRoom({ capturedAuditTriggers: nextCapturedMap });
+      }
+
+      try {
+        const gNum = latest.currentGameNumber || Math.max(1, latest.p1Wins + latest.p2Wins + 1);
+        const shot = await captureAndUploadPlatformScreenshot({
+          tournamentId,
+          matchId: match.id,
+          broadcastTitle: latest.broadcastTitle,
+          refereeName: latest.refereeName || 'Juiz Oficial',
+          noJudgeMode: Boolean(latest.noJudgeMode || effectiveNoJudgeMode),
+          isLiveBroadcast: Boolean(latest.isLiveBroadcast),
+          currentGameNumber: gNum,
+          roundNumber: latest.rounds || 1,
+          activePlayer: latest.activePlayer || 1,
+          adminSwapSides: Boolean(latest.adminSwapSides),
+          adminFocusTarget: latest.adminFocusTarget || 'split',
+          triggerKey,
+          triggerLabel,
+          capturedBy: effectiveName,
+          p1: {
+            playerNum: 1,
+            name: latest.p1Name,
+            wins: latest.p1Wins,
+            life: latest.p1Life,
+            mana: latest.p1Mana,
+            ct: latest.p1CtReduction,
+            primordial: latest.p1DeckDamage,
+            runes: latest.p1Runes,
+            sanity: latest.p1Insanity,
+            isTurn: latest.activePlayer === 1 && !latest.defeatedPlayer,
+            isDefeated: latest.defeatedPlayer === 1,
+            videoEl: authorizedBroadcasterSlot === 'p1' ? fieldVideoRef.current : remoteP1VideoRef.current,
+            fallbackFrameUrl: remoteP1.fallbackFieldFrame || latest.p1DeckFrame,
+            rotation: latest.p1CamRotation ?? 0,
+            fit: latest.p1CamFit ?? 'contain',
+            scaleX: latest.p1CamScaleX ?? 1,
+            scaleY: latest.p1CamScaleY ?? 1,
+            markers: latest.p1BoardMarkers || []
+          },
+          p2: {
+            playerNum: 2,
+            name: latest.p2Name,
+            wins: latest.p2Wins,
+            life: latest.p2Life,
+            mana: latest.p2Mana,
+            ct: latest.p2CtReduction,
+            primordial: latest.p2DeckDamage,
+            runes: latest.p2Runes,
+            sanity: latest.p2Insanity,
+            isTurn: latest.activePlayer === 2 && !latest.defeatedPlayer,
+            isDefeated: latest.defeatedPlayer === 2,
+            videoEl: authorizedBroadcasterSlot === 'p2' ? fieldVideoRef.current : remoteP2VideoRef.current,
+            fallbackFrameUrl: remoteP2.fallbackFieldFrame || latest.p2DeckFrame,
+            rotation: latest.p2CamRotation ?? 0,
+            fit: latest.p2CamFit ?? 'contain',
+            scaleX: latest.p2CamScaleX ?? 1,
+            scaleY: latest.p2CamScaleY ?? 1,
+            markers: latest.p2BoardMarkers || []
+          },
+          spotlightCard:
+            latest.spotlightCard && showSpotlightOverlay
+              ? {
+                  name: latest.spotlightCard.name,
+                  type: latest.spotlightCard.type,
+                  ct: latest.spotlightCard.ct,
+                  imageUrl: latest.spotlightCard.imageUrl
+                }
+              : null
+        });
+
+        const mergedAudit = mergeMatchAuditRecords(roomStateRef.current.auditRecord, {
+          screenshots: [shot]
+        });
+        await patchRoom({
+          auditRecord: mergedAudit,
+          capturedAuditTriggers: {
+            ...(roomStateRef.current.capturedAuditTriggers || {}),
+            [triggerKey]: true
+          }
+        });
+        await syncMatchAuditRecordToTournament(tournamentId, match.id, mergedAudit);
+      } catch (err) {
+        console.warn('Erro ao capturar print automático da partida:', err);
+        inFlightAuditTriggersRef.current.delete(triggerKey);
+      }
+    },
+    [
+      sandboxMode,
+      tournamentId,
+      match.id,
+      patchRoom,
+      effectiveNoJudgeMode,
+      effectiveName,
+      authorizedBroadcasterSlot,
+      remoteP1.fallbackFieldFrame,
+      remoteP2.fallbackFieldFrame,
+      showSpotlightOverlay
+    ]
+  );
+
+  // Fallback auto-capture for Game Start (Jogo 1, 2, 3) when awaitingStarterChoice is already false
+  useEffect(() => {
+    if (!isOpen || sandboxMode || roomState.awaitingStarterChoice) return;
+    const gNum = roomState.currentGameNumber || Math.max(1, roomState.p1Wins + roomState.p2Wins + 1);
+    const startKey = `g${gNum}_start`;
+    if (roomState.capturedAuditTriggers?.[startKey] || inFlightAuditTriggersRef.current.has(startKey)) {
+      return;
+    }
+
+    const isDesignatedCapturer =
+      isActiveAdminView ||
+      authorizedBroadcasterSlot === 'p1' ||
+      (authorizedBroadcasterSlot === 'p2' && !roomState.p1StreamSessionId);
+    if (!isDesignatedCapturer) return;
+
+    const timer = window.setTimeout(() => {
+      const latest = roomStateRef.current;
+      if (latest.capturedAuditTriggers?.[startKey] || inFlightAuditTriggersRef.current.has(startKey)) {
+        return;
+      }
+      const now = Date.now();
+      const existingGame = latest.auditRecord?.gameTimestamps?.find((gt) => gt.gameNumber === gNum);
+      const nextAudit = mergeMatchAuditRecords(latest.auditRecord, {
+        matchStartedAtMs: latest.auditRecord?.matchStartedAtMs || now,
+        gameTimestamps: existingGame?.startedAtMs
+          ? []
+          : [{ gameNumber: gNum, startedAtMs: now }]
+      });
+      void patchRoom({ auditRecord: nextAudit });
+      void syncMatchAuditRecordToTournament(tournamentId, match.id, nextAudit);
+      void triggerAutoAuditScreenshot(startKey, `Começo da Partida ${gNum}`, {
+        auditRecord: nextAudit
+      });
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    isOpen,
+    sandboxMode,
+    roomState.awaitingStarterChoice,
+    roomState.currentGameNumber,
+    roomState.p1Wins,
+    roomState.p2Wins,
+    roomState.capturedAuditTriggers,
+    roomState.p1StreamSessionId,
+    isActiveAdminView,
+    authorizedBroadcasterSlot,
+    patchRoom,
+    tournamentId,
+    match.id,
+    triggerAutoAuditScreenshot
+  ]);
+
   const handleSelectStartingPlayer = (starterSlot: 1 | 2) => {
     if (!canChooseStarterNow && !isActiveAdminView) return;
     const starterName = starterSlot === 1 ? roomState.p1Name : roomState.p2Name;
@@ -1621,30 +1921,84 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
           ? roomState.p2Name
           : effectiveName;
 
+    const now = Date.now();
+    const nextAudit = mergeMatchAuditRecords(roomStateRef.current.auditRecord, {
+      matchStartedAtMs: roomStateRef.current.auditRecord?.matchStartedAtMs || now,
+      gameTimestamps: [{ gameNumber: currentGameNum, startedAtMs: now }]
+    });
+
+    const startPatch: Partial<LiveDuelRoomState> = {
+      activePlayer: starterSlot,
+      startingPlayer: starterSlot,
+      rounds: 1,
+      turns: 0,
+      awaitingStarterChoice: false,
+      p1LifeLostInGame: 0,
+      p2LifeLostInGame: 0,
+      auditRecord: nextAudit
+    };
+
     appendLog(
       `⚡ Jogo ${currentGameNum}: ${chooserName} escolheu ${starterName} para começar a partida.`,
-      {
-        activePlayer: starterSlot,
-        startingPlayer: starterSlot,
-        rounds: 1,
-        turns: 0,
-        awaitingStarterChoice: false
-      }
+      startPatch
     );
+
+    if (!sandboxMode) {
+      void syncMatchAuditRecordToTournament(tournamentId, match.id, nextAudit);
+      const startKey = `g${currentGameNum}_start`;
+      window.setTimeout(() => {
+        void triggerAutoAuditScreenshot(
+          startKey,
+          `Começo da Partida ${currentGameNum}`,
+          startPatch
+        );
+      }, 450);
+    }
   };
 
-  // Admin/Judge ONLY: Declare Defeat on a player (NEVER triggered automatically when life hits 0!)
+  // Declare Defeat: Admin/Judge can declare either side; in No-Judge mode, a player can concede their own slot!
   const handleDeclarePlayerDefeat = (loserSlot: 1 | 2) => {
-    if (!isJudgeOrAdmin) return;
+    const canSelfConcedeNoJudge =
+      effectiveNoJudgeMode &&
+      ((loserSlot === 1 && authorizedBroadcasterSlot === 'p1') ||
+        (loserSlot === 2 && authorizedBroadcasterSlot === 'p2'));
+    if (!isJudgeOrAdmin && !canSelfConcedeNoJudge) return;
+
     const winnerSlot: 1 | 2 = loserSlot === 1 ? 2 : 1;
-    const loserName = loserSlot === 1 ? roomState.p1Name : roomState.p2Name;
     const winnerName = winnerSlot === 1 ? roomState.p1Name : roomState.p2Name;
 
     const nextP1Wins = winnerSlot === 1 ? Math.min(2, roomState.p1Wins + 1) : roomState.p1Wins;
     const nextP2Wins = winnerSlot === 2 ? Math.min(2, roomState.p2Wins + 1) : roomState.p2Wins;
 
+    const now = Date.now();
+    const nextAudit = mergeMatchAuditRecords(roomStateRef.current.auditRecord, {
+      matchStartedAtMs: roomStateRef.current.auditRecord?.matchStartedAtMs || now,
+      gameTimestamps: [
+        {
+          gameNumber: currentGameNum,
+          endedAtMs: now,
+          winnerSlot,
+          winnerName,
+          p1LifeAtEnd: roomState.p1Life,
+          p2LifeAtEnd: roomState.p2Life,
+          totalRounds: roomState.rounds
+        }
+      ],
+      roundTimestamps: [
+        {
+          gameNumber: currentGameNum,
+          roundNumber: roomState.rounds,
+          endedAtMs: now,
+          p1Life: roomState.p1Life,
+          p2Life: roomState.p2Life,
+          p1Wins: nextP1Wins,
+          p2Wins: nextP2Wins
+        }
+      ]
+    });
+
     const defeatEvent: BroadcastCinematicEvent = {
-      id: Date.now(),
+      id: now,
       kind: 'defeat',
       targetPlayer: loserSlot,
       label: 'DERROTADO',
@@ -1658,12 +2012,19 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
         lastGameLoser: loserSlot,
         p1Wins: nextP1Wins,
         p2Wins: nextP2Wins,
-        lastBroadcastEvent: defeatEvent
+        lastBroadcastEvent: defeatEvent,
+        auditRecord: nextAudit
       },
       { actor: loserSlot === 1 ? 'P1' : 'P2', kind: 'defeat', value: 'Derrotado' }
     );
 
-    onSaveMatchScore?.(match.id, nextP1Wins, nextP2Wins, { markCompleted: false });
+    if (!sandboxMode) {
+      void syncMatchAuditRecordToTournament(tournamentId, match.id, nextAudit);
+    }
+
+    if (isJudgeOrAdmin) {
+      onSaveMatchScore?.(match.id, nextP1Wins, nextP2Wins, { markCompleted: false });
+    }
   };
 
   // Admin/Judge ONLY: Undo accidental defeat overlay
@@ -1684,7 +2045,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     onSaveMatchScore?.(match.id, nextP1Wins, nextP2Wins, { markCompleted: false });
   };
 
-  // Start next game of MD3: resets counters to 20/12, clears defeat effect & active auras, and prompts the LOSER to pick who starts!
+  // Start next game of MD3: resets counters to 20/12, clears defeat effect & active auras, resets life-lost trackers for Game 2/3 prints, and prompts the LOSER to pick who starts!
   const handleStartNextGameMd3 = () => {
     if (!canControlMatchCounters) return;
     const loserSlot = roomState.defeatedPlayer || roomState.lastGameLoser || null;
@@ -1715,6 +2076,8 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
         p2DeckDamage: 0,
         p2Runes: 0,
         p2Insanity: 100,
+        p1LifeLostInGame: 0,
+        p2LifeLostInGame: 0,
         p1BoardMarkers: [],
         p2BoardMarkers: [],
         activeFieldEffects: [],
@@ -1723,11 +2086,13 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     );
   };
 
+  const canManageFieldAuras = Boolean(isActiveAdminView || authorizedBroadcasterSlot);
+
   const handleChangeActiveFieldEffects = (
     nextEffects: ActiveFieldEffect[],
     logMessage?: string
   ) => {
-    if (!isActiveAdminView) return;
+    if (!canManageFieldAuras) return;
     if (logMessage) {
       appendLog(logMessage, { activeFieldEffects: nextEffects });
     } else {
@@ -1736,7 +2101,8 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
   };
 
   const handlePassTurn = () => {
-    if (!canControlMatchCounters) return;
+    // STRICT RULE: ONLY the player whose turn it currently is (or Judge/Admin in Judge view) can pass the turn!
+    if (!canPassTurnNow) return;
     const nextPlayer: 1 | 2 = roomState.activePlayer === 1 ? 2 : 1;
     const nextPlayerName = nextPlayer === 1 ? roomState.p1Name : roomState.p2Name;
     const newTurns = roomState.turns + 1;
@@ -1758,20 +2124,40 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
       p2Insanity: roomState.p2Insanity
     };
 
-    // Authoritatively evaluate all active per-turn card automations (e.g., Busca Pela Eternidade, Arqcuia, custom cards)
+    // Authoritatively evaluate all active per-turn and start-of-round card automations
     const autoRes = applyActiveFieldEffectsOnTurnStart(
       roomState.activeFieldEffects,
       nextPlayer,
       baseStats,
       roomState.p1Name,
-      roomState.p2Name
+      roomState.p2Name,
+      isNewRound
     );
 
     const now = Date.now();
+    // Stamp end-of-round timestamp whenever a round concludes!
+    let nextAudit = roomStateRef.current.auditRecord;
+    if (isNewRound) {
+      nextAudit = mergeMatchAuditRecords(roomStateRef.current.auditRecord, {
+        matchStartedAtMs: roomStateRef.current.auditRecord?.matchStartedAtMs || now,
+        roundTimestamps: [
+          {
+            gameNumber: currentGameNum,
+            roundNumber: roomState.rounds,
+            endedAtMs: now,
+            p1Life: roomState.p1Life,
+            p2Life: roomState.p2Life,
+            p1Wins: roomState.p1Wins,
+            p2Wins: roomState.p2Wins
+          }
+        ]
+      });
+    }
+
     const newLogEntries: CompactActionLogEntry[] = [
       ...autoRes.bursts.map((b, i) => ({
         round: nextRound,
-        text: `${b.cardName} ${b.delta > 0 ? `+${b.delta}` : b.delta}`,
+        text: b.summary,
         timestamp: now + i + 1,
         actor: (b.targetPlayer === 1 ? 'P1' : 'P2') as 'P1' | 'P2',
         kind: 'aura' as const,
@@ -1831,7 +2217,9 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                     ? 'Primord.'
                     : 'Sanid.'
         }`,
-        subText: b.cardName
+        subText: b.cardName,
+        fullLabel: b.summary,
+        cardImageUrl: b.cardImageUrl
       }))
     };
 
@@ -1843,12 +2231,109 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
       rounds: nextRound,
       ...(isNewRound ? { p1Mana: 12, p2Mana: 12 } : {}),
       ...autoRes.statPatches,
+      ...(isNewRound && nextAudit ? { auditRecord: nextAudit } : {}),
       awaitingStarterChoice: false,
       lastBroadcastEvent: turnEvent,
       actionLogs: nextLogs
     };
 
     void patchRoom(patch);
+
+    if (isNewRound && nextAudit && !sandboxMode) {
+      void syncMatchAuditRecordToTournament(tournamentId, match.id, nextAudit);
+    }
+  };
+
+  // --- NO-JUDGE MODE (MUTUAL AGREEMENT & SCORE SUBMISSION FOR ADMIN/JUDGE APPROVAL) ---
+  const handleAgreeNoJudge = async () => {
+    if (!authorizedBroadcasterSlot || sandboxMode || !allowNoJudgeMatches) return;
+    setNoJudgeBusy(true);
+    setNoJudgeFeedback(null);
+    try {
+      const slotNum: 1 | 2 = authorizedBroadcasterSlot === 'p1' ? 1 : 2;
+      const updatedMatch = await agreeNoJudgeModeForMatch(tournamentId, match.id, slotNum, true);
+      if (updatedMatch) {
+        await patchRoom({
+          p1NoJudgeAgreed: Boolean(updatedMatch.p1NoJudgeAgreed),
+          p2NoJudgeAgreed: Boolean(updatedMatch.p2NoJudgeAgreed),
+          noJudgeMode: Boolean(updatedMatch.noJudgeMode)
+        });
+        onNoJudgeMatchUpdated?.(updatedMatch);
+        setNoJudgeFeedback(
+          updatedMatch.noJudgeMode
+            ? 'Acordo confirmado! Modo Sem Juiz ativado — prints e horários serão salvos para aprovação.'
+            : 'Seu acordo foi registrado! Aguardando o adversário concordar.'
+        );
+      }
+    } catch (err: any) {
+      setNoJudgeFeedback(err?.message || 'Erro ao registrar acordo.');
+    } finally {
+      setNoJudgeBusy(false);
+    }
+  };
+
+  const handleSubmitNoJudgeScore = async () => {
+    if (!authorizedBroadcasterSlot || sandboxMode || !effectiveNoJudgeMode) return;
+    setNoJudgeBusy(true);
+    setNoJudgeFeedback(null);
+    try {
+      const slotNum: 1 | 2 = authorizedBroadcasterSlot === 'p1' ? 1 : 2;
+      const now = Date.now();
+      const finalAudit = mergeMatchAuditRecords(roomStateRef.current.auditRecord, {
+        matchStartedAtMs: roomStateRef.current.auditRecord?.matchStartedAtMs || now,
+        matchEndedAtMs: now
+      });
+
+      const res = await submitNoJudgeMatchResult(
+        tournamentId,
+        match.id,
+        slotNum,
+        noJudgeS1,
+        noJudgeS2,
+        finalAudit
+      );
+
+      if (res.match) {
+        await patchRoom({
+          p1SubmittedScore: res.match.p1SubmittedScore || null,
+          p2SubmittedScore: res.match.p2SubmittedScore || null,
+          approvalStatus: res.match.approvalStatus || 'none',
+          auditRecord: res.match.auditRecord || finalAudit
+        });
+        onNoJudgeMatchUpdated?.(res.match);
+      }
+
+      if (res.bothConfirmed) {
+        void handleToggleLiveBroadcast(false);
+        setNoJudgeFeedback(
+          `Placar ${noJudgeS1} x ${noJudgeS2} confirmado por ambos! Partida salva com prints e horários para aprovação do Admin/Juiz.`
+        );
+      } else {
+        setNoJudgeFeedback(
+          `Seu placar (${noJudgeS1} x ${noJudgeS2}) foi enviado! Aguardando o adversário confirmar o mesmo placar.`
+        );
+      }
+    } catch (err: any) {
+      setNoJudgeFeedback(err?.message || 'Erro ao enviar placar para aprovação.');
+    } finally {
+      setNoJudgeBusy(false);
+    }
+  };
+
+  const handleManualAuditCapture = async () => {
+    if (sandboxMode || manualShotBusy) return;
+    setManualShotBusy(true);
+    try {
+      const manualKey = `manual_g${currentGameNum}_r${roomState.rounds}_${Date.now()}`;
+      await triggerAutoAuditScreenshot(
+        manualKey,
+        `Print Manual · Jogo ${currentGameNum} R${roomState.rounds}`,
+        undefined,
+        { forceManual: true }
+      );
+    } finally {
+      setManualShotBusy(false);
+    }
   };
 
   const handleChangeWins = (playerNum: 1 | 2, delta: number) => {
@@ -1866,6 +2351,15 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
 
   const handleFinishMd3FromStudio = (woWinnerId?: string | null) => {
     if (!isJudgeOrAdmin || !onSaveMatchScore) return;
+    const now = Date.now();
+    const finalAudit = mergeMatchAuditRecords(roomStateRef.current.auditRecord, {
+      matchStartedAtMs: roomStateRef.current.auditRecord?.matchStartedAtMs || now,
+      matchEndedAtMs: now
+    });
+    if (!sandboxMode) {
+      void patchRoom({ auditRecord: finalAudit });
+      void syncMatchAuditRecordToTournament(tournamentId, match.id, finalAudit);
+    }
     void handleToggleLiveBroadcast(false);
     if (woWinnerId) {
       const isP1 = woWinnerId === match.player1?.id;
@@ -2131,19 +2625,68 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                 ? 'runes'
                 : 'sanity';
 
+    // Track cumulative life lost in the current game for automatic audit screenshots (-10 life, <=5 life, 0 life)
+    const prevLifeLost =
+      playerNum === 1
+        ? roomState.p1LifeLostInGame ?? Math.max(0, 20 - prevVal)
+        : roomState.p2LifeLostInGame ?? Math.max(0, 20 - prevVal);
+    const nextLifeLost = isLifeField && delta < 0 ? prevLifeLost + Math.abs(delta) : prevLifeLost;
+
+    const lifeLostPatch: Partial<LiveDuelRoomState> =
+      isLifeField && delta < 0
+        ? playerNum === 1
+          ? { p1LifeLostInGame: nextLifeLost }
+          : { p2LifeLostInGame: nextLifeLost }
+        : {};
+
     const deltaStr = delta > 0 ? `+${delta}` : `${delta}`;
-    appendLog(
-      `${pName} • ${label}: ${val}`,
-      {
-        [field]: val,
-        ...(cinematicEvent ? { lastBroadcastEvent: cinematicEvent } : {})
-      } as Partial<LiveDuelRoomState>,
-      {
-        actor: playerNum === 1 ? 'P1' : 'P2',
-        kind: statKind,
-        value: delta !== 0 ? `${deltaStr} (${val})` : `${val}`
+    const counterPatch = {
+      [field]: val,
+      ...lifeLostPatch,
+      ...(cinematicEvent ? { lastBroadcastEvent: cinematicEvent } : {})
+    } as Partial<LiveDuelRoomState>;
+
+    appendLog(`${pName} • ${label}: ${val}`, counterPatch, {
+      actor: playerNum === 1 ? 'P1' : 'P2',
+      kind: statKind,
+      value: delta !== 0 ? `${deltaStr} (${val})` : `${val}`
+    });
+
+    // Automatic platform screenshot milestones for Game 1, Game 2 & Game 3
+    if (isLifeField && delta < 0 && !sandboxMode) {
+      const g = currentGameNum;
+      const p = playerNum;
+      const triggers = roomStateRef.current.capturedAuditTriggers || {};
+      const zeroKey = `g${g}_p${p}_zero`;
+      const low5Key = `g${g}_p${p}_low5`;
+      const lost10Key = `g${g}_p${p}_lost10`;
+
+      if (val <= 0 && !triggers[zeroKey]) {
+        window.setTimeout(() => {
+          void triggerAutoAuditScreenshot(
+            zeroKey,
+            `Jogo ${g}: ${pName} chegou a 0 de Vida`,
+            counterPatch
+          );
+        }, 120);
+      } else if (val <= 5 && val > 0 && !triggers[low5Key]) {
+        window.setTimeout(() => {
+          void triggerAutoAuditScreenshot(
+            low5Key,
+            `Jogo ${g}: ${pName} ficou com ${val} de Vida (<= 5)`,
+            counterPatch
+          );
+        }, 120);
+      } else if ((nextLifeLost >= 10 || val <= 10) && !triggers[lost10Key]) {
+        window.setTimeout(() => {
+          void triggerAutoAuditScreenshot(
+            lost10Key,
+            `Jogo ${g}: ${pName} perdeu 10 de Vida (Vida: ${val})`,
+            counterPatch
+          );
+        }, 120);
       }
-    );
+    }
   };
 
   const renderCompactLogItem = (log: CompactActionLogEntry, idx: number) => {
@@ -2402,29 +2945,23 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
     return (
       <section
         key={playerNum}
-        className={`relative w-full h-full overflow-hidden bg-[#08070c] ${
+        className={`relative w-full h-full overflow-hidden bg-black ${
           stageFlash === 'damage' && stageShakeKey > 0 ? 'lor-stage-hit' : ''
         }`}
       >
-        {/* Clean neutral dark camera bay backdrop (no distracting example playmat artwork behind cameras) */}
-        <div
-          className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,#14111b_0%,#09080d_68%,#050408_100%)]"
-          aria-hidden="true"
-        />
-
-        {/* Active Turn Subtle Gold Perimeter Highlight */}
+        {/* Active Turn Crisp Gold Perimeter Border (zero translucent wash over camera) */}
         {isTurn && (
           <div
-            className="absolute inset-0 z-[12] pointer-events-none transition-opacity duration-300 shadow-[inset_0_0_46px_rgba(212,175,55,0.38),inset_0_0_8px_rgba(245,214,126,0.52)]"
+            className="absolute inset-0 z-[12] pointer-events-none ring-2 ring-inset ring-[#e8c367]/90"
             aria-hidden="true"
           />
         )}
 
-        {/* 1. FULL-BLEED LIVE CAMERA / SCREEN SHARE FEED */}
-        <div className="absolute inset-0 z-[5] overflow-hidden">
+        {/* 1. FULL-BLEED 100% OPAQUE LIVE CAMERA / SCREEN SHARE FEED */}
+        <div className="absolute inset-0 z-[5] overflow-hidden bg-black opacity-100">
           {isMyAuthorizedBoard ? (
             <>
-              <div className={`${scaleWrapperClass} ${isFieldCamActive ? 'block' : 'hidden'}`}>
+              <div className={`${scaleWrapperClass} bg-black opacity-100 ${isFieldCamActive ? 'block' : 'hidden'}`}>
                 <video
                   ref={fieldVideoRef}
                   autoPlay
@@ -2434,14 +2971,8 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                 />
               </div>
               {!isFieldCamActive && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
-                  <div className="pointer-events-auto relative overflow-hidden flex flex-col items-center max-w-xs px-5 py-4 bg-[#100d16]/90 border border-[#c8a252]/55 shadow-[0_14px_40px_rgba(0,0,0,0.8)]">
-                    <img
-                      src={ARENA_TEXTURES.darkMarble}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
-                    />
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center pointer-events-none bg-[#08070c]">
+                  <div className="pointer-events-auto relative overflow-hidden flex flex-col items-center max-w-xs px-5 py-4 bg-[#100d16] border border-[#c8a252]/65 shadow-[0_14px_40px_rgba(0,0,0,0.88)]">
                     <div className="relative flex flex-col items-center">
                       <div className="w-10 h-10 bg-[#1e1710] border border-[#d4af37]/70 flex items-center justify-center text-[#f0d27a] mb-2">
                         <Camera size={19} />
@@ -2475,7 +3006,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
               )}
             </>
           ) : hasRemoteWebRTC && remoteViewer.remoteStream ? (
-            <div className={scaleWrapperClass}>
+            <div className={`${scaleWrapperClass} bg-black opacity-100`}>
               <RemoteLiveVideo
                 stream={remoteViewer.remoteStream}
                 muted={remoteAudioMuted}
@@ -2487,7 +3018,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
               />
             </div>
           ) : hasRemoteFallback ? (
-            <div className={scaleWrapperClass}>
+            <div className={`${scaleWrapperClass} bg-black opacity-100`}>
               <img
                 src={remoteFieldFallback}
                 alt={`Campo de ${pName}`}
@@ -2496,14 +3027,8 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
               />
             </div>
           ) : !isDefeated ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none px-4">
-              <div className="relative overflow-hidden px-5 py-3 border border-[#c8a252]/40 bg-[#100d15]/82 text-center shadow-[0_12px_36px_rgba(0,0,0,0.75)]">
-                <img
-                  src={ARENA_TEXTURES.darkMarble}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none"
-                />
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none px-4 bg-[#08070c]">
+              <div className="relative overflow-hidden px-5 py-3 border border-[#c8a252]/55 bg-[#100d15] text-center shadow-[0_12px_36px_rgba(0,0,0,0.85)]">
                 <div className="relative">
                   <div className="text-[11px] font-cinzel font-black tracking-[0.22em] text-[#e8cf8e] uppercase">
                     {factionTitle}
@@ -2558,7 +3083,7 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
         >
           <ActiveFieldAurasBar
             effects={playerFieldEffects}
-            canRemove={isActiveAdminView}
+            canRemove={canManageFieldAuras}
             alignSide={side}
             onRemoveEffect={(effectId) => {
               const target = (roomState.activeFieldEffects || []).find((e) => e.id === effectId);
@@ -2633,9 +3158,9 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
           )}
         </div>
 
-        {/* 6. TEXTURED BOTTOM PLATFORM CHROME — SCULPTED GAME HUD */}
+        {/* 6. SCULPTED BOTTOM GAME HUD (ZERO TRANSLUCENT WASH OVER CAMERA FEED) */}
         <div
-          className={`absolute inset-x-0 bottom-0 z-[26] pointer-events-none bg-gradient-to-t from-[#050407]/96 via-[#08060c]/75 to-transparent pt-8 ${
+          className={`absolute inset-x-0 bottom-0 z-[26] pointer-events-none ${
             sandboxMode ? 'pb-11 sm:pb-12' : 'pb-2.5 sm:pb-3.5'
           } px-3 sm:px-4`}
         >
@@ -3569,6 +4094,41 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
               </div>
             </div>
 
+            {/* Auditoria Automática: Prints da Plataforma & Horários */}
+            {!sandboxMode && (
+              <div className="pt-3 border-t border-[#c8a252]/20 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-mono uppercase text-[#a69a86] font-bold flex items-center gap-1">
+                    <Camera size={11} className="text-[#d4af37]" />
+                    Auditoria ({roomState.auditRecord?.screenshots?.length || 0} prints)
+                  </span>
+                  {roomState.auditRecord?.matchStartedAtMs && (
+                    <span className="text-[9px] font-mono text-emerald-300 flex items-center gap-1">
+                      <Clock size={10} />
+                      Início {formatAuditTimeOnly(roomState.auditRecord.matchStartedAtMs)}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAuditModal(true)}
+                    className="arena-btn py-1.5 px-2 bg-[#1e1928] hover:bg-[#2c243a] border border-[#c8a252]/40 text-[#f5dfa0] text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <ShieldCheck size={12} /> Ver Prints/Horas
+                  </button>
+                  <button
+                    type="button"
+                    disabled={manualShotBusy}
+                    onClick={() => void handleManualAuditCapture()}
+                    className="arena-btn py-1.5 px-2 bg-[#162721] hover:bg-[#1f3930] border border-emerald-500/40 text-emerald-200 text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <Camera size={12} /> {manualShotBusy ? 'Salvando...' : 'Print Agora'}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {onSaveMatchScore && (
               <div className="pt-3 border-t border-[#c8a252]/20 space-y-2">
                 <span className="block text-[10px] font-mono uppercase text-[#e5cfa0] font-bold">
@@ -4013,6 +4573,309 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
               </button>
             )}
 
+            {/* CARTAS POR TURNO / RODADA (EFEITOS PASSIVOS PARA OS JOGADORES) */}
+            {authorizedBroadcasterSlot && !isActiveAdminView && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowPlayerAurasPanel((v) => !v)}
+                  className={`arena-btn px-2 py-1.5 border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                    showPlayerAurasPanel
+                      ? 'bg-[#2c2214]/95 border-[#e8c367] text-[#f7df99]'
+                      : (roomState.activeFieldEffects || []).length > 0
+                        ? 'bg-[#231a0f]/92 hover:bg-[#312414] border-[#d4af37]/75 text-[#f5d57a]'
+                        : 'bg-[#120f17]/88 hover:bg-[#1e1926] border-[#c8a252]/40 text-[#e8cf8e]'
+                  }`}
+                  title="Adicionar ou remover cartas com efeitos automáticos por turno/rodada"
+                >
+                  <Sparkles size={13} />
+                  <span className="hidden lg:inline">Efeitos/Turno</span>
+                  {(roomState.activeFieldEffects || []).length > 0 && (
+                    <span className="px-1 py-0.2 bg-[#d4af37] text-[#140e07] text-[9px] font-mono font-black rounded-sm leading-tight">
+                      {(roomState.activeFieldEffects || []).length}
+                    </span>
+                  )}
+                </button>
+
+                {showPlayerAurasPanel && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowPlayerAurasPanel(false)}
+                    />
+                    <div className="fixed sm:absolute right-2 sm:right-0 top-12 sm:top-full sm:mt-2 z-50 w-[350px] max-w-[94vw] max-h-[80vh] overflow-y-auto custom-scrollbar bg-[#110e17]/98 backdrop-blur-xl border border-[#d4af37]/75 shadow-[0_24px_60px_rgba(0,0,0,0.95)] text-left animate-in fade-in zoom-in-95 duration-150">
+                      <div className="sticky top-0 z-10 flex items-center justify-between px-3.5 py-2.5 bg-[#16111e]/98 border-b border-[#c8a252]/30">
+                        <div className="flex items-center gap-1.5">
+                          <Sparkles size={14} className="text-[#e8c367]" />
+                          <span className="font-cinzel font-black text-xs text-[#f5dfa0] tracking-wide">
+                            EFEITOS POR TURNO / RODADA
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowPlayerAurasPanel(false)}
+                          className="text-[#a69a86] hover:text-white cursor-pointer"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <DuelFieldAutomationPanel
+                        allCards={uniqueCatalogCards}
+                        p1Name={roomState.p1Name}
+                        p2Name={roomState.p2Name}
+                        activeEffects={roomState.activeFieldEffects || []}
+                        onChangeEffects={handleChangeActiveFieldEffects}
+                        defaultOwner={authorizedBroadcasterSlot === 'p1' ? 1 : 2}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* MODO SEM JUIZ (ACORDO ENTRE JOGADORES + ENVIO PARA APROVAÇÃO) */}
+            {!sandboxMode && authorizedBroadcasterSlot && allowNoJudgeMatches && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowNoJudgePanel((v) => !v)}
+                  className={`arena-btn px-2 py-1.5 border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                    effectiveApprovalStatus === 'pending_approval'
+                      ? 'bg-amber-900/90 border-amber-400 text-amber-100'
+                      : effectiveNoJudgeMode
+                        ? 'bg-emerald-950/90 border-emerald-400/70 text-emerald-200'
+                        : 'bg-[#120f17]/88 hover:bg-[#1e1926] border-[#c8a252]/40 text-[#e8cf8e]'
+                  }`}
+                  title="Jogar sem Juiz (acordo entre os dois jogadores + aprovação posterior)"
+                >
+                  <ShieldCheck size={13} />
+                  <span className="hidden lg:inline">
+                    {effectiveApprovalStatus === 'pending_approval'
+                      ? 'Em Aprovação'
+                      : effectiveNoJudgeMode
+                        ? 'Sem Juiz ✓'
+                        : 'Sem Juiz'}
+                  </span>
+                </button>
+
+                {showNoJudgePanel && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowNoJudgePanel(false)}
+                    />
+                    <div className="fixed sm:absolute right-3 sm:right-0 top-12 sm:top-full sm:mt-2 z-50 w-80 max-w-[92vw] bg-[#110e17]/98 backdrop-blur-xl border border-[#d4af37]/70 shadow-2xl p-3.5 space-y-3 text-left animate-in fade-in zoom-in-95 duration-150">
+                      <div className="flex items-center justify-between border-b border-[#c8a252]/25 pb-2">
+                        <div className="flex items-center gap-1.5">
+                          <ShieldCheck size={14} className="text-[#e8c367]" />
+                          <span className="font-cinzel font-black text-xs text-[#f5dfa0]">
+                            MODO SEM JUIZ
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowNoJudgePanel(false)}
+                          className="text-[#a69a86] hover:text-white cursor-pointer"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+
+                      {!effectiveNoJudgeMode ? (
+                        <div className="space-y-2.5">
+                          <p className="text-[11px] text-[#d6cbb7] leading-relaxed">
+                            Se ambos os jogadores concordarem, vocês podem jogar esta partida sem
+                            juiz ao vivo. A plataforma tira prints automáticos e marca os horários,
+                            e ao final o resultado fica salvo para aprovação do Admin/Juiz.
+                          </p>
+                          <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+                            <div
+                              className={`px-2 py-1.5 border flex items-center justify-between ${
+                                effectiveP1Agreed
+                                  ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200'
+                                  : 'bg-[#17131e] border-[#c8a252]/25 text-[#9c8f7a]'
+                              }`}
+                            >
+                              <span className="truncate">P1: {roomState.p1Name.split(' ')[0]}</span>
+                              <span>{effectiveP1Agreed ? '✓' : '…'}</span>
+                            </div>
+                            <div
+                              className={`px-2 py-1.5 border flex items-center justify-between ${
+                                effectiveP2Agreed
+                                  ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200'
+                                  : 'bg-[#17131e] border-[#c8a252]/25 text-[#9c8f7a]'
+                              }`}
+                            >
+                              <span className="truncate">P2: {roomState.p2Name.split(' ')[0]}</span>
+                              <span>{effectiveP2Agreed ? '✓' : '…'}</span>
+                            </div>
+                          </div>
+
+                          {((authorizedBroadcasterSlot === 'p1' && !effectiveP1Agreed) ||
+                            (authorizedBroadcasterSlot === 'p2' && !effectiveP2Agreed)) ? (
+                            <button
+                              type="button"
+                              disabled={noJudgeBusy}
+                              onClick={() => void handleAgreeNoJudge()}
+                              className="arena-btn w-full py-2 bg-gradient-to-r from-[#b8892b] to-[#dfba5c] hover:from-[#c99834] hover:to-[#ebca6d] text-[#161008] font-cinzel font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                              <Check size={14} />
+                              <span>Concordar em Jogar Sem Juiz</span>
+                            </button>
+                          ) : (
+                            <div className="p-2 bg-amber-950/50 border border-amber-500/40 text-[11px] text-amber-200 text-center font-bold">
+                              Você já concordou! Aguardando o adversário aceitar.
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="p-2 bg-emerald-950/50 border border-emerald-500/40 text-[10px] text-emerald-200 flex items-center justify-between">
+                            <span className="font-bold">✓ Acordo Ativo (Sem Juiz)</span>
+                            <span className="font-mono">
+                              {roomState.auditRecord?.screenshots?.length || 0} print(s)
+                            </span>
+                          </div>
+
+                          {/* Controle de Jogo da MD3 sem Juiz */}
+                          <div className="space-y-1.5">
+                            {!roomState.defeatedPlayer ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDeclarePlayerDefeat(
+                                    authorizedBroadcasterSlot === 'p1' ? 1 : 2
+                                  )
+                                }
+                                className="arena-btn w-full py-1.5 px-2.5 bg-[#5e1418] hover:bg-[#7a1b20] border border-red-400/40 text-red-100 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <Flag size={12} />
+                                <span>Reconhecer Minha Derrota (Jogo {currentGameNum})</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={handleStartNextGameMd3}
+                                className="arena-btn w-full py-1.5 px-2.5 bg-[#1e5c42] hover:bg-[#267353] text-white text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <Play size={12} />
+                                <span>Iniciar Próximo Jogo MD3</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Finalizar e Enviar para Aprovação */}
+                          <div className="pt-2 border-t border-[#c8a252]/20 space-y-2">
+                            <span className="block text-[10px] font-mono uppercase text-[#f0dca0] font-bold">
+                              Finalizar Partida p/ Aprovação do Admin/Juiz:
+                            </span>
+
+                            {effectiveApprovalStatus === 'pending_approval' ? (
+                              <div className="p-2.5 bg-amber-950/60 border border-amber-400/60 text-[11px] text-amber-100 space-y-1">
+                                <div className="font-black text-amber-300">
+                                  ⏳ Aguardando Aprovação do Admin/Juiz
+                                </div>
+                                <div>
+                                  Placar enviado:{' '}
+                                  <b>
+                                    {roomState.p1Name.split(' ')[0]} {roomState.p1SubmittedScore?.score1 ?? noJudgeS1} x{' '}
+                                    {roomState.p1SubmittedScore?.score2 ?? noJudgeS2} {roomState.p2Name.split(' ')[0]}
+                                  </b>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="flex items-center justify-between gap-2 bg-[#0b090e] p-2 border border-[#c8a252]/25">
+                                  <div className="flex flex-col items-center flex-1">
+                                    <span className="text-[9px] text-[#c7b9a2] truncate max-w-[95px]">
+                                      {roomState.p1Name}
+                                    </span>
+                                    <div className="flex items-center gap-1 mt-1">
+                                      {[0, 1, 2].map((n) => (
+                                        <button
+                                          key={n}
+                                          type="button"
+                                          onClick={() => setNoJudgeS1(n)}
+                                          className={`w-6 h-6 text-xs font-mono font-black border cursor-pointer ${
+                                            noJudgeS1 === n
+                                              ? 'bg-[#d4af37] text-[#140e06] border-[#fff0b8]'
+                                              : 'bg-[#191520] text-[#c7b9a2] border-[#c8a252]/30'
+                                          }`}
+                                        >
+                                          {n}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                  <span className="text-xs font-black text-[#d4af37]">X</span>
+                                  <div className="flex flex-col items-center flex-1">
+                                    <span className="text-[9px] text-[#c7b9a2] truncate max-w-[95px]">
+                                      {roomState.p2Name}
+                                    </span>
+                                    <div className="flex items-center gap-1 mt-1">
+                                      {[0, 1, 2].map((n) => (
+                                        <button
+                                          key={n}
+                                          type="button"
+                                          onClick={() => setNoJudgeS2(n)}
+                                          className={`w-6 h-6 text-xs font-mono font-black border cursor-pointer ${
+                                            noJudgeS2 === n
+                                              ? 'bg-[#d4af37] text-[#140e06] border-[#fff0b8]'
+                                              : 'bg-[#191520] text-[#c7b9a2] border-[#c8a252]/30'
+                                          }`}
+                                        >
+                                          {n}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {(roomState.p1SubmittedScore || roomState.p2SubmittedScore) && (
+                                  <div className="text-[10px] font-mono text-[#c7b9a2] space-y-0.5">
+                                    {roomState.p1SubmittedScore && (
+                                      <div>
+                                        • P1 confirmou: {roomState.p1SubmittedScore.score1} x{' '}
+                                        {roomState.p1SubmittedScore.score2}
+                                      </div>
+                                    )}
+                                    {roomState.p2SubmittedScore && (
+                                      <div>
+                                        • P2 confirmou: {roomState.p2SubmittedScore.score1} x{' '}
+                                        {roomState.p2SubmittedScore.score2}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                <button
+                                  type="button"
+                                  disabled={noJudgeBusy}
+                                  onClick={() => void handleSubmitNoJudgeScore()}
+                                  className="arena-btn w-full py-2 bg-[#1e5c42] hover:bg-[#267353] text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                >
+                                  <CheckCircle2 size={13} />
+                                  <span>
+                                    Confirmar Placar ({noJudgeS1} x {noJudgeS2}) p/ Aprovação
+                                  </span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {noJudgeFeedback && (
+                        <div className="p-2 bg-[#1a1524] border border-[#c8a252]/40 text-[10px] text-[#f5dfa0] leading-snug">
+                          {noJudgeFeedback}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
             {canSwitchRoles && (
               <div className="hidden sm:flex items-center bg-[#0d0a12]/92 p-0.5 border border-[#c8a252]/35 text-[10px] font-bold">
                 <button
@@ -4206,13 +5069,13 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
             </div>
           )}
 
-          {/* HIGH-CONTRAST CENTRAL TURN MEDALLION (DARK OBSIDIAN CORE + DOUBLE GOLD RING) */}
-          {canControlMatchCounters ? (
+          {/* HIGH-CONTRAST CENTRAL TURN MEDALLION — STRICTLY ACTIVE PLAYER (OR JUDGE) ONLY */}
+          {canPassTurnNow ? (
             <button
               type="button"
               onClick={handlePassTurn}
               className="pointer-events-auto lor-turn-coin w-[84px] h-[84px] sm:w-[94px] sm:h-[94px] rounded-full flex flex-col items-center justify-center text-center group cursor-pointer"
-              title="Passar turno e disparar auras automáticas"
+              title="Passar o seu turno e disparar auras automáticas"
             >
               <Zap
                 size={15}
@@ -4225,6 +5088,19 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
                 P{roomState.activePlayer}
               </span>
             </button>
+          ) : authorizedBroadcasterSlot ? (
+            <div
+              className="pointer-events-auto lor-turn-coin w-[80px] h-[80px] sm:w-[88px] sm:h-[88px] rounded-full flex flex-col items-center justify-center text-center opacity-75 cursor-not-allowed"
+              title={`Apenas P${roomState.activePlayer} pode passar o turno atual`}
+            >
+              <Lock size={13} className="text-[#c8b896] mb-0.5" />
+              <span className="font-cinzel font-black text-[9px] tracking-[0.12em] text-[#d8cbb4] leading-none">
+                VEZ DE
+              </span>
+              <span className="mt-1 px-2 py-0.5 bg-[#2a241b] border border-[#c8a252]/50 text-[#f5dfa0] font-mono font-black text-[9px] leading-none">
+                P{roomState.activePlayer}
+              </span>
+            </div>
           ) : (
             <div className="pointer-events-auto lor-turn-coin w-[78px] h-[78px] sm:w-[86px] sm:h-[86px] rounded-full flex flex-col items-center justify-center text-center">
               <Zap
@@ -4526,6 +5402,21 @@ export const OnlineDuelBroadcastModal: React.FC<OnlineDuelBroadcastModalProps> =
           {renderJudgeGrimoireBody()}
         </aside>
       )}
+
+      {/* MODAL DE AUDITORIA (PRINTS AUTOMÁTICOS & HORÁRIOS) */}
+      <MatchAuditViewerModal
+        isOpen={showAuditModal}
+        onClose={() => setShowAuditModal(false)}
+        match={{
+          ...match,
+          score1: roomState.p1Wins,
+          score2: roomState.p2Wins,
+          noJudgeMode: effectiveNoJudgeMode,
+          approvalStatus: effectiveApprovalStatus,
+          auditRecord: roomState.auditRecord
+        }}
+        canApprove={false}
+      />
     </div>
   );
 };

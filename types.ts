@@ -498,6 +498,7 @@ export interface StoreOrder {
   updatedAt: string;
   paidAt?: string;
   shippedAt?: string;
+  raffleTicketsEarned?: number;
 }
 
 export interface FeaturedRareCardItem {
@@ -520,6 +521,70 @@ export interface FeaturedRareCardsConfig {
   subtitle?: string;
   frequencyMode?: 'high_interleaved' | 'medium_interleaved' | 'per_card_interleaved' | 'once_first';
   cards: FeaturedRareCardItem[];
+}
+
+export interface RaffleOrderTicketOverride {
+  orderId: string;
+  included: boolean;
+  customTickets?: number;
+  note?: string;
+  activatedAt?: string;
+}
+
+export interface RaffleManualParticipant {
+  id: string;
+  name: string;
+  contact?: string;
+  tickets: number;
+  note?: string;
+  createdAt: string;
+}
+
+export interface RaffleDrawResult {
+  id: string;
+  drawnAt: string;
+  prizeName: string;
+  prizeImageUrl?: string;
+  winnerName: string;
+  winnerContact?: string;
+  winnerSource: 'order' | 'manual' | 'test';
+  sourceOrderId?: string;
+  winningTicketNumber: number;
+  winnerTotalTickets: number;
+  totalTicketsInPool: number;
+  totalParticipantsInPool: number;
+  isTestDraw: boolean;
+}
+
+export interface RafflePublicConfig {
+  isEnabled: boolean;
+  showInHomeCarousel: boolean;
+  title: string;
+  subtitle: string;
+  prizeName: string;
+  prizeDescription: string;
+  prizeImageUrl: string;
+  drawDate: string; // YYYY-MM-DD (ex: '2027-01-09')
+  drawTime?: string; // ex: '20:00'
+  eligibleProductIds: string[];
+  eligibleProductsInitialized?: boolean;
+  totalTicketsActive?: number;
+  totalParticipantsActive?: number;
+  lastOfficialWinner?: {
+    winnerName: string;
+    winningTicketNumber: number;
+    totalTicketsInPool: number;
+    drawnAt: string;
+    prizeName: string;
+  } | null;
+  updatedAt?: string;
+}
+
+export interface RaffleAdminData {
+  orderTicketOverrides: Record<string, RaffleOrderTicketOverride>;
+  manualParticipants: RaffleManualParticipant[];
+  officialDraws: RaffleDrawResult[];
+  updatedAt?: string;
 }
 
 

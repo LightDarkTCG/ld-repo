@@ -55,10 +55,59 @@ export interface LeagueDuelRequest {
   targetName: string;
   targetUserId?: string;
   message?: string;
+  proposeNoJudge?: boolean;
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
   createdAtMs: number;
   respondedAtMs?: number;
   matchId?: string;
+}
+
+export interface MatchRoundTimestamp {
+  gameNumber: number;
+  roundNumber: number;
+  startedAtMs?: number;
+  endedAtMs: number;
+  p1Life: number;
+  p2Life: number;
+  p1Wins: number;
+  p2Wins: number;
+}
+
+export interface MatchGameTimestamp {
+  gameNumber: number;
+  startedAtMs?: number;
+  endedAtMs?: number;
+  winnerSlot?: 1 | 2 | null;
+  winnerName?: string;
+  p1LifeAtEnd?: number;
+  p2LifeAtEnd?: number;
+  totalRounds?: number;
+}
+
+export interface MatchAuditScreenshot {
+  id: string;
+  triggerKey: string;
+  triggerLabel: string;
+  gameNumber: number;
+  roundNumber: number;
+  timestampMs: number;
+  imageUrl: string;
+  p1Name: string;
+  p2Name: string;
+  p1Life: number;
+  p2Life: number;
+  p1Wins: number;
+  p2Wins: number;
+  capturedBy?: string;
+}
+
+export interface MatchAuditRecord {
+  matchStartedAtMs?: number;
+  matchEndedAtMs?: number;
+  gameTimestamps: MatchGameTimestamp[];
+  roundTimestamps: MatchRoundTimestamp[];
+  screenshots: MatchAuditScreenshot[];
+  lastUpdatedAtMs?: number;
 }
 
 export interface Referee {
@@ -92,6 +141,23 @@ export interface Match {
   isLive?: boolean; // Indica se a partida está sendo transmitida ao vivo no momento
   isManualEntry?: boolean; // Partida presencial/manual lançada diretamente com resultado e juiz
   notes?: string;
+  // Modo Sem Juiz (Acordo mútuo entre os dois jogadores + fila de aprovação do Admin/Juiz)
+  noJudgeMode?: boolean;
+  p1NoJudgeAgreed?: boolean;
+  p2NoJudgeAgreed?: boolean;
+  p1NoJudgeAgreedAtMs?: number;
+  p2NoJudgeAgreedAtMs?: number;
+  approvalStatus?: 'none' | 'pending_approval' | 'approved' | 'rejected';
+  submittedScore1?: number | null;
+  submittedScore2?: number | null;
+  p1SubmittedScore?: { score1: number; score2: number; atMs: number } | null;
+  p2SubmittedScore?: { score1: number; score2: number; atMs: number } | null;
+  submittedAtMs?: number;
+  approvedBy?: string;
+  approvedAtMs?: number;
+  rejectionReason?: string;
+  // Auditoria automática (Horários de início/rounds/fim + Prints automáticos da plataforma)
+  auditRecord?: MatchAuditRecord;
   // Liga (Pontos de Liga / Rating Dinâmico)
   p1LeagueDelta?: number;
   p2LeagueDelta?: number;
@@ -218,6 +284,7 @@ export interface TournamentData {
   leagueInactivityPenaltyEnabled?: boolean; // Ativa penalidade automática/manual por semanas sem jogar
   leagueInactivityPenaltyPointsPerWeek?: number; // Quantos PDL o jogador perde a cada semana inativo (sem partida)
   allowLateJoin?: boolean; // Permitir novos jogadores durante o campeonato
+  allowNoJudgeMatches?: boolean; // Permitir partidas Sem Juiz por acordo mútuo (salvas p/ aprovação do Admin/Juiz)
   // State
   participants: Participant[];
   matches: Match[];
@@ -1027,7 +1094,8 @@ export async function sendLeagueDuelRequest(
   tournamentId: string,
   challenger: Participant,
   target: Participant,
-  message?: string
+  message?: string,
+  options?: { proposeNoJudge?: boolean }
 ): Promise<LeagueDuelRequest[]> {
   if (challenger.id === target.id) {
     throw new Error('Você não pode solicitar um duelo contra si mesmo.');
@@ -1061,6 +1129,7 @@ export async function sendLeagueDuelRequest(
     targetName: target.name,
     ...(target.userId ? { targetUserId: target.userId } : {}),
     ...(message && message.trim() ? { message: message.trim().slice(0, 120) } : {}),
+    ...(options?.proposeNoJudge ? { proposeNoJudge: true } : {}),
     status: 'pending',
     createdAtMs: Date.now()
   };
@@ -1084,7 +1153,7 @@ export async function respondLeagueDuelRequest(
   tournamentId: string,
   requestId: string,
   action: 'accept' | 'decline' | 'cancel',
-  options?: { refereeName?: string }
+  options?: { refereeName?: string; acceptNoJudge?: boolean }
 ): Promise<{
   requests: LeagueDuelRequest[];
   matches: Match[];
@@ -1131,6 +1200,11 @@ export async function respondLeagueDuelRequest(
     throw new Error('Um dos jogadores não está mais inscrito nesta Liga.');
   }
 
+  const allowNoJudge = data.allowNoJudgeMatches !== false;
+  const p1Agreed = Boolean(allowNoJudge && targetReq.proposeNoJudge);
+  const p2Agreed = Boolean(allowNoJudge && options?.acceptNoJudge);
+  const startInNoJudgeMode = Boolean(allowNoJudge && p1Agreed && p2Agreed);
+
   const matchId = `m_league_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 5)}`;
   const createdMatch: Match = {
     id: matchId,
@@ -1142,10 +1216,18 @@ export async function respondLeagueDuelRequest(
     winnerId: null,
     status: 'active',
     bestOf: 3,
-    refereeName: (options?.refereeName || '').trim(),
+    refereeName:
+      (options?.refereeName || '').trim() ||
+      (startInNoJudgeMode ? 'Sem Juiz (Acordo)' : ''),
     scheduledAt: 'Duelo Livre (Solicitado Agora)',
     liveRoomId: `live_${tournamentId}_${matchId}`,
-    notes: targetReq.message ? `Desafio: ${targetReq.message}` : 'Duelo aceito na Liga Livre'
+    notes: targetReq.message ? `Desafio: ${targetReq.message}` : 'Duelo aceito na Liga Livre',
+    noJudgeMode: startInNoJudgeMode,
+    p1NoJudgeAgreed: p1Agreed,
+    p2NoJudgeAgreed: p2Agreed,
+    ...(p1Agreed ? { p1NoJudgeAgreedAtMs: targetReq.createdAtMs || nowMs } : {}),
+    ...(p2Agreed ? { p2NoJudgeAgreedAtMs: nowMs } : {}),
+    approvalStatus: 'none'
   };
 
   const nextMatches = [createdMatch, ...currentMatches];
@@ -1532,6 +1614,289 @@ export async function clearLiveDuelRoom(
     )
   );
 }
+
+/**
+ * Mescla com segurança dois registros de auditoria de partida (horários + prints automáticos),
+ * evitando duplicação entre clientes conectados simultaneamente.
+ */
+export function mergeMatchAuditRecords(
+  existing?: MatchAuditRecord | null,
+  incoming?: Partial<MatchAuditRecord> | null
+): MatchAuditRecord {
+  const base: MatchAuditRecord = existing || {
+    gameTimestamps: [],
+    roundTimestamps: [],
+    screenshots: []
+  };
+  if (!incoming) {
+    return {
+      ...base,
+      gameTimestamps: Array.isArray(base.gameTimestamps) ? base.gameTimestamps : [],
+      roundTimestamps: Array.isArray(base.roundTimestamps) ? base.roundTimestamps : [],
+      screenshots: Array.isArray(base.screenshots) ? base.screenshots : []
+    };
+  }
+
+  const gameMap = new Map<number, MatchGameTimestamp>();
+  for (const g of base.gameTimestamps || []) {
+    gameMap.set(g.gameNumber, { ...g });
+  }
+  for (const g of incoming.gameTimestamps || []) {
+    const prev = gameMap.get(g.gameNumber);
+    if (!prev) {
+      gameMap.set(g.gameNumber, { ...g });
+    } else {
+      const mergedStart =
+        prev.startedAtMs && g.startedAtMs
+          ? Math.min(prev.startedAtMs, g.startedAtMs)
+          : prev.startedAtMs ?? g.startedAtMs;
+      gameMap.set(g.gameNumber, {
+        ...prev,
+        ...g,
+        ...(mergedStart !== undefined ? { startedAtMs: mergedStart } : {}),
+        endedAtMs: g.endedAtMs ?? prev.endedAtMs
+      });
+    }
+  }
+
+  const roundMap = new Map<string, MatchRoundTimestamp>();
+  for (const r of base.roundTimestamps || []) {
+    roundMap.set(`${r.gameNumber}_${r.roundNumber}`, { ...r });
+  }
+  for (const r of incoming.roundTimestamps || []) {
+    const key = `${r.gameNumber}_${r.roundNumber}`;
+    const prev = roundMap.get(key);
+    roundMap.set(key, prev ? { ...prev, ...r } : { ...r });
+  }
+
+  const shotMap = new Map<string, MatchAuditScreenshot>();
+  for (const s of base.screenshots || []) {
+    shotMap.set(s.triggerKey || s.id, s);
+  }
+  for (const s of incoming.screenshots || []) {
+    const key = s.triggerKey || s.id;
+    const prev = shotMap.get(key);
+    // Preserva o primeiro print capturado com URL válida para aquele gatilho
+    if (!prev || (!prev.imageUrl && s.imageUrl)) {
+      shotMap.set(key, s);
+    }
+  }
+
+  const matchStartedAtMs =
+    base.matchStartedAtMs && incoming.matchStartedAtMs
+      ? Math.min(base.matchStartedAtMs, incoming.matchStartedAtMs)
+      : base.matchStartedAtMs ?? incoming.matchStartedAtMs;
+
+  const matchEndedAtMs = incoming.matchEndedAtMs ?? base.matchEndedAtMs;
+
+  return {
+    ...(matchStartedAtMs ? { matchStartedAtMs } : {}),
+    ...(matchEndedAtMs ? { matchEndedAtMs } : {}),
+    gameTimestamps: Array.from(gameMap.values()).sort((a, b) => a.gameNumber - b.gameNumber),
+    roundTimestamps: Array.from(roundMap.values()).sort(
+      (a, b) => a.gameNumber - b.gameNumber || a.roundNumber - b.roundNumber
+    ),
+    screenshots: Array.from(shotMap.values())
+      .sort((a, b) => a.timestampMs - b.timestampMs)
+      .slice(0, 48),
+    lastUpdatedAtMs: Date.now()
+  };
+}
+
+/**
+ * Registra o acordo de um jogador (P1 ou P2) para jogar a partida no modo Sem Juiz.
+ * Quando ambos concordam, ativa `noJudgeMode = true` automaticamente.
+ */
+export async function agreeNoJudgeModeForMatch(
+  tournamentId: string,
+  matchId: string,
+  playerSlot: 1 | 2,
+  agreed: boolean
+): Promise<Match | null> {
+  if (!tournamentId || !matchId) return null;
+  const tRef = doc(db, 'tournaments', tournamentId);
+  let updatedMatch: Match | null = null;
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(tRef);
+    if (!snap.exists()) return;
+    const data = snap.data() as TournamentData;
+    if (data.allowNoJudgeMatches === false) {
+      throw new Error('Este campeonato não permite partidas sem juiz.');
+    }
+
+    const nowMs = Date.now();
+    const nextMatches = (data.matches || []).map((m) => {
+      if (m.id !== matchId) return m;
+      const p1Agreed = playerSlot === 1 ? agreed : Boolean(m.p1NoJudgeAgreed);
+      const p2Agreed = playerSlot === 2 ? agreed : Boolean(m.p2NoJudgeAgreed);
+      const bothAgreed = p1Agreed && p2Agreed;
+      const next: Match = {
+        ...m,
+        p1NoJudgeAgreed: p1Agreed,
+        p2NoJudgeAgreed: p2Agreed,
+        p1NoJudgeAgreedAtMs: playerSlot === 1 ? (agreed ? nowMs : undefined) : m.p1NoJudgeAgreedAtMs,
+        p2NoJudgeAgreedAtMs: playerSlot === 2 ? (agreed ? nowMs : undefined) : m.p2NoJudgeAgreedAtMs,
+        noJudgeMode: bothAgreed,
+        refereeName: bothAgreed
+          ? m.refereeName && m.refereeName.trim() && m.refereeName !== 'A definir'
+            ? m.refereeName
+            : 'Sem Juiz (Acordo)'
+          : m.refereeName === 'Sem Juiz (Acordo)'
+            ? ''
+            : m.refereeName,
+        status: bothAgreed && m.status === 'pending' ? 'active' : m.status
+      };
+      updatedMatch = next;
+      return next;
+    });
+
+    if (updatedMatch) {
+      tx.update(
+        tRef,
+        JSON.parse(
+          JSON.stringify({
+            matches: nextMatches,
+            updatedAt: new Date().toISOString()
+          })
+        )
+      );
+    }
+  });
+
+  return updatedMatch;
+}
+
+/**
+ * Sincroniza horários e prints automáticos de auditoria para a partida no documento do torneio.
+ */
+export async function syncMatchAuditRecordToTournament(
+  tournamentId: string,
+  matchId: string,
+  auditRecord: MatchAuditRecord
+): Promise<void> {
+  if (!tournamentId || !matchId) return;
+  const tRef = doc(db, 'tournaments', tournamentId);
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(tRef);
+      if (!snap.exists()) return;
+      const data = snap.data() as TournamentData;
+      let found = false;
+      const nextMatches = (data.matches || []).map((m) => {
+        if (m.id !== matchId) return m;
+        found = true;
+        return {
+          ...m,
+          auditRecord: mergeMatchAuditRecords(m.auditRecord, auditRecord)
+        };
+      });
+      if (!found) return;
+      tx.update(
+        tRef,
+        JSON.parse(
+          JSON.stringify({
+            matches: nextMatches,
+            updatedAt: new Date().toISOString()
+          })
+        )
+      );
+    });
+  } catch (err) {
+    console.warn('Falha silenciosa ao sincronizar auditoria da partida:', err);
+  }
+}
+
+/**
+ * Submete o placar final de uma partida jogada Sem Juiz por um dos jogadores (P1 ou P2).
+ * Quando AMBOS confirmam o mesmo placar, a partida entra automaticamente na fila `pending_approval`
+ * (salva com todos os prints e horários para aprovação final do Admin/Juiz, sem alterar pontos ainda).
+ */
+export async function submitNoJudgeMatchResult(
+  tournamentId: string,
+  matchId: string,
+  playerSlot: 1 | 2,
+  score1: number,
+  score2: number,
+  auditRecord?: MatchAuditRecord
+): Promise<{ match: Match | null; bothConfirmed: boolean }> {
+  const tRef = doc(db, 'tournaments', tournamentId);
+  let resultMatch: Match | null = null;
+  let bothConfirmed = false;
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(tRef);
+    if (!snap.exists()) throw new Error('Campeonato não encontrado.');
+    const data = snap.data() as TournamentData;
+    const nowMs = Date.now();
+    const s1 = Math.max(0, Math.min(2, Math.round(score1)));
+    const s2 = Math.max(0, Math.min(2, Math.round(score2)));
+
+    const nextMatches = (data.matches || []).map((m) => {
+      if (m.id !== matchId) return m;
+      const nextP1Sub =
+        playerSlot === 1 ? { score1: s1, score2: s2, atMs: nowMs } : m.p1SubmittedScore || null;
+      const nextP2Sub =
+        playerSlot === 2 ? { score1: s1, score2: s2, atMs: nowMs } : m.p2SubmittedScore || null;
+
+      const agreedOnScore = Boolean(
+        nextP1Sub &&
+          nextP2Sub &&
+          nextP1Sub.score1 === nextP2Sub.score1 &&
+          nextP1Sub.score2 === nextP2Sub.score2
+      );
+      bothConfirmed = agreedOnScore;
+
+      const mergedAudit = mergeMatchAuditRecords(
+        m.auditRecord,
+        auditRecord
+          ? {
+              ...auditRecord,
+              ...(agreedOnScore ? { matchEndedAtMs: auditRecord.matchEndedAtMs || nowMs } : {})
+            }
+          : agreedOnScore
+            ? {
+                matchEndedAtMs: nowMs,
+                gameTimestamps: [],
+                roundTimestamps: [],
+                screenshots: []
+              }
+            : undefined
+      );
+
+      const next: Match = {
+        ...m,
+        noJudgeMode: true,
+        p1SubmittedScore: nextP1Sub,
+        p2SubmittedScore: nextP2Sub,
+        submittedScore1: agreedOnScore ? s1 : m.submittedScore1 ?? null,
+        submittedScore2: agreedOnScore ? s2 : m.submittedScore2 ?? null,
+        submittedAtMs: agreedOnScore ? nowMs : m.submittedAtMs,
+        approvalStatus: agreedOnScore ? 'pending_approval' : m.approvalStatus || 'none',
+        rejectionReason: agreedOnScore ? undefined : m.rejectionReason,
+        isLive: agreedOnScore ? false : m.isLive,
+        auditRecord: mergedAudit
+      };
+      resultMatch = next;
+      return next;
+    });
+
+    if (resultMatch) {
+      tx.update(
+        tRef,
+        JSON.parse(
+          JSON.stringify({
+            matches: nextMatches,
+            updatedAt: new Date().toISOString()
+          })
+        )
+      );
+    }
+  });
+
+  return { match: resultMatch, bothConfirmed };
+}
+
 
 
 

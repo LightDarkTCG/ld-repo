@@ -28,12 +28,13 @@ import { db, storage, readBrowserCache, writeBrowserCache } from './firebase';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { ref, listAll, getDownloadURL } from 'firebase/storage';
 import { useCards, cleanCardCode, getBaseCardCode, getCardDisplayPriority, resolveModernFrameOnly, isLegacyCard } from './CardContext';
-import { CardData, CardType, ArchetypeData, ExclusiveProduct, FeaturedRareCardsConfig, LEGADO_RARITIES, MODERNO_RARITIES } from './types';
+import { CardData, CardType, ArchetypeData, ExclusiveProduct, FeaturedRareCardsConfig, RafflePublicConfig, LEGADO_RARITIES, MODERNO_RARITIES } from './types';
 import { NovidadesSection } from './components/NovidadesSection';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { GameGuideSections } from './components/GameGuideSections';
 import { StoreModal } from './components/StoreModal';
 import { addToCart, getCartItems, optimizeBase64ImagesInProducts, toProductSlug } from './storeService';
+import { readCachedRafflePublicConfig, subscribeRafflePublicConfig } from './raffleService';
 import { DuelBotModal } from './duel-bot/DuelBotModal';
 import { NavbarSpotifyMicroPlayer } from './components/SpotifySoundtrackSection';
 import { downloadPresentationGuidePdf } from './utils/presentationPdfGenerator';
@@ -1536,7 +1537,7 @@ export default function App() {
     setUserProfileInitialTab(tab);
     setIsUserProfileOpen(true);
   };
-  const [adminMode, setAdminMode] = useState<'none' | 'home' | 'catalog' | 'master' | 'store'>('none');
+  const [adminMode, setAdminMode] = useState<'none' | 'home' | 'catalog' | 'master' | 'store' | 'raffle'>('none');
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
@@ -1625,7 +1626,7 @@ export default function App() {
     isUserProfileOpen: boolean;
     targetUserProfile: TargetUserProfile | null;
     userProfileInitialTab: 'wishlist' | 'most_wanted' | 'stats' | 'verifications' | 'orders';
-    adminMode: 'none' | 'home' | 'catalog' | 'master' | 'store';
+    adminMode: 'none' | 'home' | 'catalog' | 'master' | 'store' | 'raffle';
     selectedType: string | null;
     selectedProduct: ExclusiveProduct | null;
     selectedProductVariationIndex: number | undefined;
@@ -1789,6 +1790,9 @@ export default function App() {
     return legacyHome?.featuredRareCardsConfig;
   });
 
+  // Configuração pública do Sorteio Oficial (armazenada em homeSettings/rafflePublic)
+  const [raffleConfig, setRaffleConfig] = useState<RafflePublicConfig>(() => readCachedRafflePublicConfig());
+
   useEffect(() => {
     const syncCartCount = () => {
       setCartCount(getCartItems().reduce((sum, i) => sum + i.quantity, 0));
@@ -1950,10 +1954,15 @@ export default function App() {
       console.error('Erro ao escutar featuredRareCards:', err);
     });
 
+    const unsubRaffle = subscribeRafflePublicConfig((cfg) => {
+      setRaffleConfig(cfg);
+    });
+
     return () => {
       window.removeEventListener('popstate', applyUrlRoute);
       unsubHomeSettings();
       unsubRareCards();
+      unsubRaffle();
     };
   }, []);
 
@@ -2092,11 +2101,19 @@ export default function App() {
     fetchVideos();
   }, []);
 
-  const backgroundVideos = homeSettings?.videos?.length > 0 ? homeSettings.videos : fetchedVideos.map(url => ({ url, duration: 0, position: 'center', transition: 'fade' }));
+  const backgroundVideos = useMemo(() => {
+    const hasConfiguredVideos = Array.isArray(homeSettings?.videos) && homeSettings.videos.length > 0;
+    const sourceList = hasConfiguredVideos
+      ? homeSettings.videos
+      : fetchedVideos.map((url) => ({ url, duration: 0, position: 'center', transition: 'fade', hidden: false }));
+    return sourceList.filter(
+      (vid: any) => vid && typeof vid.url === 'string' && vid.url.trim().length > 0 && !vid.hidden
+    );
+  }, [homeSettings?.videos, fetchedVideos]);
 
   useEffect(() => {
     if (!backgroundVideos || backgroundVideos.length === 0) return;
-    const currentVideo = backgroundVideos[currentVideoIndex];
+    const currentVideo = backgroundVideos[currentVideoIndex] || backgroundVideos[0];
     if (currentVideo?.duration > 0) {
       const timer = setTimeout(() => {
         setCurrentVideoIndex((prev) => (prev + 1) % backgroundVideos.length);
@@ -2197,6 +2214,8 @@ export default function App() {
   useEffect(() => {
     if (backgroundVideos.length > 0) {
       setCurrentVideoIndex(Math.floor(Math.random() * backgroundVideos.length));
+    } else {
+      setCurrentVideoIndex(0);
     }
     const handleScroll = () => { setScrolled(window.scrollY > 50); };
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -2332,6 +2351,7 @@ export default function App() {
         initialOrderId={storeInitialOrderId}
         initialListingId={storeInitialListingId}
         initialVariationIdx={storeInitialVariationIdx}
+        raffleConfig={raffleConfig}
       />
       <CatalogModal
         isOpen={isCatalogOpen}
@@ -3329,11 +3349,26 @@ export default function App() {
           showPlaceholderBadge={showPlaceholdersUI}
           onConfigureTexture={handleOpenTextureSlotConfig}
           rareCardsConfig={featuredRareCardsConfig || homeSettings?.featuredRareCardsConfig}
+          raffleConfig={raffleConfig}
           isAdmin={isAdmin}
           onOpenCatalog={() => {
             navigateToModal(() => {
               setIsCatalogOpen(true);
             });
+          }}
+          onOpenStore={() => {
+            navigateToModal(() => {
+              setStoreInitialOrderId(null);
+              setStoreInitialTab('vitrine');
+              setIsBuyModalOpen(true);
+            });
+          }}
+          onOpenRaffleAdmin={() => {
+            if (isAdmin) {
+              navigateToModal(() => {
+                setAdminMode('raffle');
+              });
+            }
           }}
           onSaveRareCardsConfig={async (config) => {
             const cleanConfig: FeaturedRareCardsConfig = JSON.parse(JSON.stringify(config));

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Sparkles,
   Search,
@@ -8,11 +8,16 @@ import {
   Play,
   Wand2,
   X,
-  Clock
+  Clock,
+  Pencil
 } from 'lucide-react';
 import { CardData } from '../types';
 
-export type FieldEffectTriggerWhen = 'owner_turn' | 'opponent_turn' | 'every_turn';
+export type FieldEffectTriggerWhen =
+  | 'start_of_round'
+  | 'every_turn'
+  | 'opponent_turn'
+  | 'owner_turn';
 export type FieldEffectTriggerTarget = 'owner' | 'opponent' | 'both';
 export type FieldEffectStat = 'life' | 'mana' | 'ct' | 'primordial' | 'runes' | 'sanity';
 
@@ -90,15 +95,18 @@ const STAT_META: Record<
   }
 };
 
+const CUSTOM_BUILDER_STATS: FieldEffectStat[] = ['mana', 'life', 'runes', 'ct'];
+
 const WHEN_LABELS: Record<FieldEffectTriggerWhen, string> = {
-  owner_turn: 'No turno do dono',
-  opponent_turn: 'No turno do oponente',
-  every_turn: 'Em todo turno'
+  start_of_round: 'No começo da rodada',
+  every_turn: 'No começo de turno',
+  opponent_turn: 'No começo do turno inimigo',
+  owner_turn: 'No começo do seu turno'
 };
 
 const TARGET_LABELS: Record<FieldEffectTriggerTarget, string> = {
-  owner: 'Dono',
-  opponent: 'Oponente',
+  owner: 'Você (Dono)',
+  opponent: 'Inimigo',
   both: 'Ambos'
 };
 
@@ -106,18 +114,20 @@ export function formatTriggerRuleShort(rule: FieldEffectTriggerRule): string {
   const sign = rule.delta > 0 ? `+${rule.delta}` : `${rule.delta}`;
   const statLabel = STAT_META[rule.stat]?.short || rule.stat;
   const whenShort =
-    rule.when === 'every_turn'
-      ? 'todo turno'
-      : rule.when === 'owner_turn'
-        ? 'seu turno'
-        : 'turno inimigo';
+    rule.when === 'start_of_round'
+      ? 'começo da rodada'
+      : rule.when === 'every_turn'
+        ? 'começo de turno'
+        : rule.when === 'owner_turn'
+          ? 'seu turno'
+          : 'turno inimigo';
   const targetShort =
-    rule.target === 'owner' ? '' : rule.target === 'opponent' ? ' (oponente)' : ' (ambos)';
+    rule.target === 'owner' ? '' : rule.target === 'opponent' ? ' (inimigo)' : ' (ambos)';
   return `${sign} ${statLabel}${targetShort} · ${whenShort}`;
 }
 
 /**
- * Pure authoritative turn-start evaluator.
+ * Pure authoritative turn/round-start evaluator.
  * Executes inside `handlePassTurn` before writing to Firestore so multi-client rooms
  * NEVER double-trigger automatic card effects.
  */
@@ -126,7 +136,8 @@ export function applyActiveFieldEffectsOnTurnStart(
   nextActivePlayer: 1 | 2,
   baseStats: PlayerNumericStats,
   p1Name: string,
-  p2Name: string
+  p2Name: string,
+  isNewRound: boolean = false
 ): {
   statPatches: Partial<PlayerNumericStats>;
   logLines: string[];
@@ -152,6 +163,7 @@ export function applyActiveFieldEffectsOnTurnStart(
       if (!rule || !rule.delta || !STAT_META[rule.stat]) continue;
 
       const shouldFire =
+        (rule.when === 'start_of_round' && isNewRound) ||
         rule.when === 'every_turn' ||
         (rule.when === 'owner_turn' && isOwnersTurn) ||
         (rule.when === 'opponent_turn' && !isOwnersTurn);
@@ -188,7 +200,7 @@ export function applyActiveFieldEffectsOnTurnStart(
           delta: rule.delta,
           cardName: eff.cardName,
           cardImageUrl: eff.cardImageUrl,
-          summary: `${eff.cardName} · ${deltaStr} ${meta.short}`
+          summary: `${eff.cardName}: ${deltaStr} ${meta.short}`
         });
       }
     }
@@ -253,6 +265,7 @@ interface DuelFieldAutomationPanelProps {
   p2Name: string;
   activeEffects: ActiveFieldEffect[];
   onChangeEffects: (nextEffects: ActiveFieldEffect[], logMessage?: string) => void;
+  defaultOwner?: 1 | 2;
 }
 
 export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> = ({
@@ -260,14 +273,20 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
   p1Name,
   p2Name,
   activeEffects,
-  onChangeEffects
+  onChangeEffects,
+  defaultOwner = 1
 }) => {
-  const [selectedOwner, setSelectedOwner] = useState<1 | 2>(1);
+  const [selectedOwner, setSelectedOwner] = useState<1 | 2>(defaultOwner);
+
+  useEffect(() => {
+    setSelectedOwner(defaultOwner);
+  }, [defaultOwner]);
   const [showCustomBuilder, setShowCustomBuilder] = useState(false);
+  const [editingEffectId, setEditingEffectId] = useState<string | null>(null);
   const [cardQuery, setCardQuery] = useState('');
   const [selectedCard, setSelectedCard] = useState<CardData | null>(null);
   const [draftRules, setDraftRules] = useState<FieldEffectTriggerRule[]>([
-    { when: 'owner_turn', target: 'owner', stat: 'runes', delta: 1 }
+    { when: 'start_of_round', target: 'owner', stat: 'mana', delta: 1 }
   ]);
 
   const findCardInCatalog = (queryName: string): CardData | undefined => {
@@ -313,7 +332,7 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
   const handleAddDraftRule = () => {
     setDraftRules((prev) => [
       ...prev,
-      { when: 'opponent_turn', target: 'opponent', stat: 'ct', delta: 1 }
+      { when: 'owner_turn', target: 'owner', stat: 'life', delta: 1 }
     ]);
   };
 
@@ -328,31 +347,81 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
     setDraftRules((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
   };
 
+  const handleStartEditEffect = (eff: ActiveFieldEffect) => {
+    const matched = findCardInCatalog(eff.cardName);
+    setSelectedOwner(eff.ownerPlayer === 2 ? 2 : 1);
+    setEditingEffectId(eff.id);
+    setSelectedCard(
+      matched ||
+        ({
+          name: eff.cardName,
+          imageUrl: eff.cardImageUrl || '',
+          code: eff.cardCode || '',
+          type: 'Magia',
+          archetype: '',
+          collection: '',
+          description: '',
+          ct: 0
+        } as unknown as CardData)
+    );
+    setDraftRules(
+      eff.triggers.length > 0
+        ? eff.triggers.map((r) => ({ ...r }))
+        : [{ when: 'start_of_round', target: 'owner', stat: 'mana', delta: 1 }]
+    );
+    setShowCustomBuilder(true);
+  };
+
+  const handleCancelBuilder = () => {
+    setEditingEffectId(null);
+    setSelectedCard(null);
+    setCardQuery('');
+    setDraftRules([{ when: 'start_of_round', target: 'owner', stat: 'mana', delta: 1 }]);
+    setShowCustomBuilder(false);
+  };
+
   const handleSaveCustomEffect = () => {
     if (!selectedCard) return;
     const validRules = draftRules.filter((r) => Number.isFinite(r.delta) && r.delta !== 0);
     if (validRules.length === 0) return;
 
     const ownerName = selectedOwner === 1 ? p1Name : p2Name;
-    const newEff: ActiveFieldEffect = {
-      id: `aura_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      ownerPlayer: selectedOwner,
-      cardName: selectedCard.name,
-      cardImageUrl: selectedCard.imageUrl || '',
-      cardCode: selectedCard.code || '',
-      enabled: true,
-      triggers: validRules,
-      createdAt: Date.now()
-    };
     const summary = validRules.map(formatTriggerRuleShort).join(' | ');
-    onChangeEffects(
-      [...activeEffects, newEff],
-      `Aura automática ativada (${ownerName}): ${newEff.cardName} (${summary}).`
-    );
-    setSelectedCard(null);
-    setCardQuery('');
-    setDraftRules([{ when: 'owner_turn', target: 'owner', stat: 'runes', delta: 1 }]);
-    setShowCustomBuilder(false);
+
+    if (editingEffectId) {
+      onChangeEffects(
+        activeEffects.map((e) =>
+          e.id === editingEffectId
+            ? {
+                ...e,
+                ownerPlayer: selectedOwner,
+                cardName: selectedCard.name,
+                cardImageUrl: selectedCard.imageUrl || e.cardImageUrl || '',
+                cardCode: selectedCard.code || e.cardCode || '',
+                triggers: validRules
+              }
+            : e
+        ),
+        `Efeitos atualizados (${ownerName}): ${selectedCard.name} (${summary}).`
+      );
+    } else {
+      const newEff: ActiveFieldEffect = {
+        id: `aura_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        ownerPlayer: selectedOwner,
+        cardName: selectedCard.name,
+        cardImageUrl: selectedCard.imageUrl || '',
+        cardCode: selectedCard.code || '',
+        enabled: true,
+        triggers: validRules,
+        createdAt: Date.now()
+      };
+      onChangeEffects(
+        [...activeEffects, newEff],
+        `Aura automática ativada (${ownerName}): ${newEff.cardName} (${summary}).`
+      );
+    }
+
+    handleCancelBuilder();
   };
 
   const handleToggleEffect = (effectId: string) => {
@@ -456,7 +525,14 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
       {/* Botão para Vincular Qualquer Carta do Acervo */}
       <button
         type="button"
-        onClick={() => setShowCustomBuilder((v) => !v)}
+        onClick={() => {
+          if (showCustomBuilder) {
+            handleCancelBuilder();
+          } else {
+            setEditingEffectId(null);
+            setShowCustomBuilder(true);
+          }
+        }}
         className={`arena-btn w-full py-2 px-3 border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
           showCustomBuilder
             ? 'bg-[#2a2216] border-[#d4af37]/70 text-[#f5dfa0]'
@@ -561,29 +637,36 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
                 </button>
               </div>
 
-              {/* Lista de regras de gatilho */}
+              {/* Lista de regras de efeito na mesma carta */}
               <div className="space-y-2">
-                {draftRules.map((rule, idx) => (
-                  <div
-                    key={idx}
-                    className="p-2 rounded-lg bg-[#16131a] border border-[#c8a252]/20 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[10px] font-bold text-[#c8a252]">
-                        Gatilho #{idx + 1}
-                      </span>
-                      {draftRules.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDraftRule(idx)}
-                          className="text-red-400 hover:text-red-300 text-[10px] cursor-pointer"
-                        >
-                          Remover
-                        </button>
-                      )}
-                    </div>
+                {draftRules.map((rule, idx) => {
+                  const isNegative = rule.delta < 0;
+                  const absAmount = Math.max(1, Math.abs(rule.delta || 1));
+                  const statOptions: FieldEffectStat[] = CUSTOM_BUILDER_STATS.includes(rule.stat)
+                    ? CUSTOM_BUILDER_STATS
+                    : [...CUSTOM_BUILDER_STATS, rule.stat];
 
-                    <div className="grid grid-cols-2 gap-1.5">
+                  return (
+                    <div
+                      key={idx}
+                      className="p-2 rounded-lg bg-[#16131a] border border-[#c8a252]/25 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-[10px] font-bold text-[#e8cf8e]">
+                          Efeito #{idx + 1}
+                        </span>
+                        {draftRules.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveDraftRule(idx)}
+                            className="text-red-400 hover:text-red-300 text-[10px] font-bold cursor-pointer"
+                          >
+                            Remover
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Quando dispara */}
                       <select
                         value={rule.when}
                         onChange={(e) =>
@@ -591,7 +674,7 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
                             when: e.target.value as FieldEffectTriggerWhen
                           })
                         }
-                        className="bg-[#0c0a0f] border border-[#c8a252]/30 rounded px-2 py-1 text-[11px] text-[#f3ece0]"
+                        className="w-full bg-[#0c0a0f] border border-[#c8a252]/30 rounded px-2 py-1 text-[11px] text-[#f3ece0]"
                       >
                         {(Object.keys(WHEN_LABELS) as FieldEffectTriggerWhen[]).map((k) => (
                           <option key={k} value={k}>
@@ -600,87 +683,153 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
                         ))}
                       </select>
 
-                      <select
-                        value={rule.target}
-                        onChange={(e) =>
-                          handleUpdateDraftRule(idx, {
-                            target: e.target.value as FieldEffectTriggerTarget
-                          })
-                        }
-                        className="bg-[#0c0a0f] border border-[#c8a252]/30 rounded px-2 py-1 text-[11px] text-[#f3ece0]"
-                      >
-                        {(Object.keys(TARGET_LABELS) as FieldEffectTriggerTarget[]).map((k) => (
-                          <option key={k} value={k}>
-                            Alvo: {TARGET_LABELS[k]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-[1fr_auto] gap-1.5 items-center">
-                      <select
-                        value={rule.stat}
-                        onChange={(e) =>
-                          handleUpdateDraftRule(idx, {
-                            stat: e.target.value as FieldEffectStat
-                          })
-                        }
-                        className="bg-[#0c0a0f] border border-[#c8a252]/30 rounded px-2 py-1 text-[11px] text-[#f3ece0]"
-                      >
-                        {(Object.keys(STAT_META) as FieldEffectStat[]).map((k) => (
-                          <option key={k} value={k}>
-                            {STAT_META[k].label}
-                          </option>
-                        ))}
-                      </select>
-
-                      <div className="flex items-center gap-1 bg-[#0c0a0f] border border-[#c8a252]/30 rounded px-1.5 py-0.5">
-                        <button
-                          type="button"
-                          onClick={() =>
+                      {/* Alvo + Atributo (Mana / Vida / Runa / CT) */}
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <select
+                          value={rule.target}
+                          onChange={(e) =>
                             handleUpdateDraftRule(idx, {
-                              delta: rule.delta - 1 === 0 ? -1 : rule.delta - 1
+                              target: e.target.value as FieldEffectTriggerTarget
                             })
                           }
-                          className="w-5 h-5 rounded bg-[#231d16] hover:bg-[#352b20] text-[#f3ece0] text-xs font-bold cursor-pointer"
+                          className="bg-[#0c0a0f] border border-[#c8a252]/30 rounded px-2 py-1 text-[11px] text-[#f3ece0]"
                         >
-                          -
-                        </button>
-                        <span className="w-8 text-center font-mono tabular-nums text-xs font-bold text-[#f5dfa0]">
-                          {rule.delta > 0 ? `+${rule.delta}` : rule.delta}
+                          {(Object.keys(TARGET_LABELS) as FieldEffectTriggerTarget[]).map((k) => (
+                            <option key={k} value={k}>
+                              Alvo: {TARGET_LABELS[k]}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          value={rule.stat}
+                          onChange={(e) =>
+                            handleUpdateDraftRule(idx, {
+                              stat: e.target.value as FieldEffectStat
+                            })
+                          }
+                          className="bg-[#0c0a0f] border border-[#c8a252]/30 rounded px-2 py-1 text-[11px] text-[#f3ece0]"
+                        >
+                          {statOptions.map((k) => (
+                            <option key={k} value={k}>
+                              {STAT_META[k].short}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* + ou - X */}
+                      <div className="flex items-center justify-between gap-1.5 bg-[#0c0a0f] border border-[#c8a252]/30 rounded p-1">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateDraftRule(idx, { delta: Math.abs(absAmount) })
+                            }
+                            className={`px-2 py-0.5 rounded text-[11px] font-black cursor-pointer transition ${
+                              !isNegative
+                                ? 'bg-emerald-600 text-white shadow'
+                                : 'bg-[#1a1720] text-[#9c8f7a] hover:text-white'
+                            }`}
+                            title="Somar (+X)"
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateDraftRule(idx, { delta: -Math.abs(absAmount) })
+                            }
+                            className={`px-2 py-0.5 rounded text-[11px] font-black cursor-pointer transition ${
+                              isNegative
+                                ? 'bg-red-600 text-white shadow'
+                                : 'bg-[#1a1720] text-[#9c8f7a] hover:text-white'
+                            }`}
+                            title="Subtrair (-X)"
+                          >
+                            -
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextAbs = Math.max(1, absAmount - 1);
+                              handleUpdateDraftRule(idx, {
+                                delta: isNegative ? -nextAbs : nextAbs
+                              });
+                            }}
+                            className="w-5 h-5 rounded bg-[#231d16] hover:bg-[#352b20] text-[#f3ece0] text-xs font-bold cursor-pointer"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            max={99}
+                            value={absAmount}
+                            onChange={(e) => {
+                              const parsed = parseInt(e.target.value, 10);
+                              const nextAbs = Number.isNaN(parsed)
+                                ? 1
+                                : Math.max(1, Math.min(99, Math.abs(parsed)));
+                              handleUpdateDraftRule(idx, {
+                                delta: isNegative ? -nextAbs : nextAbs
+                              });
+                            }}
+                            className="w-11 text-center font-mono tabular-nums text-xs font-black text-[#f5dfa0] bg-[#16131c] border border-[#c8a252]/35 rounded py-0.5 outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextAbs = Math.min(99, absAmount + 1);
+                              handleUpdateDraftRule(idx, {
+                                delta: isNegative ? -nextAbs : nextAbs
+                              });
+                            }}
+                            className="w-5 h-5 rounded bg-[#231d16] hover:bg-[#352b20] text-[#f3ece0] text-xs font-bold cursor-pointer"
+                          >
+                            +
+                          </button>
+                        </div>
+
+                        <span className="text-[10px] font-mono font-bold text-[#e8cf8e] pr-1">
+                          {isNegative ? `-${absAmount}` : `+${absAmount}`}{' '}
+                          {STAT_META[rule.stat]?.short}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleUpdateDraftRule(idx, {
-                              delta: rule.delta + 1 === 0 ? 1 : rule.delta + 1
-                            })
-                          }
-                          className="w-5 h-5 rounded bg-[#231d16] hover:bg-[#352b20] text-[#f3ece0] text-xs font-bold cursor-pointer"
-                        >
-                          +
-                        </button>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-1.5">
                 <button
                   type="button"
                   onClick={handleAddDraftRule}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#1b1720] hover:bg-[#26202d] border border-[#c8a252]/30 text-[#d9ccb6] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  className="w-full py-1.5 px-2.5 rounded-lg bg-[#1b1720] hover:bg-[#26202d] border border-[#c8a252]/35 text-[#f0dca0] text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Plus size={12} /> Regra
+                  <Plus size={12} /> Adicionar outro efeito nesta carta
                 </button>
-                <button
-                  type="button"
-                  onClick={handleSaveCustomEffect}
-                  className="flex-1 py-1.5 px-3 rounded-lg bg-gradient-to-r from-[#b8892b] to-[#d9b252] hover:from-[#c99834] hover:to-[#e5c166] text-[#16110a] font-black text-xs shadow cursor-pointer"
-                >
-                  Ativar em Campo
-                </button>
+                <div className="flex items-center gap-2">
+                  {editingEffectId && (
+                    <button
+                      type="button"
+                      onClick={handleCancelBuilder}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#191520] hover:bg-[#25202e] border border-white/15 text-[#c7b9a2] text-xs font-bold cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSaveCustomEffect}
+                    className="flex-1 py-1.5 px-3 rounded-lg bg-gradient-to-r from-[#b8892b] to-[#d9b252] hover:from-[#c99834] hover:to-[#e5c166] text-[#16110a] font-black text-xs shadow cursor-pointer"
+                  >
+                    {editingEffectId ? 'Salvar Efeitos da Carta' : 'Ativar em Campo'}
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -695,7 +844,7 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
             return (
               <div
                 key={eff.id}
-                className={`p-2 rounded-lg border flex items-center gap-2 transition ${
+                className={`p-2 rounded-lg border flex items-start gap-2 transition ${
                   eff.enabled
                     ? 'bg-[#1a171f] border-[#d4af37]/45'
                     : 'bg-[#110f14] border-white/10 opacity-60'
@@ -706,14 +855,14 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
                     src={eff.cardImageUrl}
                     alt={eff.cardName}
                     referrerPolicy="no-referrer"
-                    className="w-7 h-10 rounded object-cover border border-[#c8a252]/50 shrink-0"
+                    className="w-7 h-10 rounded object-cover border border-[#c8a252]/50 shrink-0 mt-0.5"
                   />
                 ) : (
-                  <div className="w-7 h-10 rounded bg-[#231d16] border border-[#c8a252]/40 flex items-center justify-center shrink-0">
+                  <div className="w-7 h-10 rounded bg-[#231d16] border border-[#c8a252]/40 flex items-center justify-center shrink-0 mt-0.5">
                     <Sparkles size={11} className="text-[#d4af37]" />
                   </div>
                 )}
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-bold text-[#f3ece0] truncate">
                       {eff.cardName}
@@ -722,11 +871,26 @@ export const DuelFieldAutomationPanel: React.FC<DuelFieldAutomationPanelProps> =
                       · {ownerLabel}
                     </span>
                   </div>
-                  <div className="text-[10px] text-[#a69a86] truncate">
-                    {eff.triggers.map(formatTriggerRuleShort).join(' · ')}
+                  <div className="flex flex-col gap-0.5">
+                    {eff.triggers.map((rule, rIdx) => (
+                      <div
+                        key={rIdx}
+                        className="text-[10px] font-mono text-[#d4c7b0] leading-tight"
+                      >
+                        • {formatTriggerRuleShort(rule)}
+                      </div>
+                    ))}
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleStartEditEffect(eff)}
+                    className="p-1.5 rounded bg-[#0e0c11] hover:bg-[#241f29] border border-[#c8a252]/25 text-[#f0dca0] cursor-pointer"
+                    title="Editar ou adicionar mais efeitos nesta carta"
+                  >
+                    <Pencil size={11} />
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleToggleEffect(eff.id)}

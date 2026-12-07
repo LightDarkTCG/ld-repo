@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Settings, Lock, Plus, Trash2, X, Image as ImageIcon, Edit2, Check, Layout, Clock, Grid, Palette, ChevronRight, Layers, BookOpen, Database, Box, Upload, Film, Sparkles, Calendar, Loader2, LogIn, ShieldAlert, Copy, Search, Crown, ShoppingCart, Truck, Users } from 'lucide-react';
+import { Settings, Lock, Plus, Trash2, X, Image as ImageIcon, Edit2, Check, Layout, Clock, Grid, Palette, ChevronRight, Layers, BookOpen, Database, Box, Upload, Film, Sparkles, Calendar, Loader2, LogIn, ShieldAlert, Copy, Search, Crown, ShoppingCart, Truck, Users, Ticket } from 'lucide-react';
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, getDocs, addDoc, deleteDoc, updateDoc, doc, setDoc, getDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -10,10 +10,12 @@ import { encodeDeckCode, parseDeckFromCode } from '../deckUtils';
 import { BatchImageMatcher } from './BatchImageMatcher';
 import { AdminStoreManager } from './AdminStoreManager';
 import { StoreProductManagerView } from './StoreProductManagerView';
+import { HomeVideoManagerView, HomeBackgroundVideoItem } from './HomeVideoManagerView';
 import { CollaboratorsManager } from './CollaboratorsManager';
+import { AdminRaffleManager } from './AdminRaffleManager';
 import { isUserAdmin, isUserCollaborator, canUserEditLore, canUserEditCardLore, logout } from '../authService';
 
-export type AdminType = 'home' | 'catalog' | 'master' | 'store';
+export type AdminType = 'home' | 'catalog' | 'master' | 'store' | 'raffle';
 
 export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => void, adminType?: AdminType }) => {
   const { archetypes, saveArchetype, collections, saveCollection, deleteCollection, cards, saveCard, deleteCard, setCardCatalogCover, setCardRarePrintSettings, isCodeMigrated, migrateCodeDataToFirebase } = useCards();
@@ -25,7 +27,8 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
   const [uploadingProductMedia, setUploadingProductMedia] = useState<string | null>(null);
   const [migrationStatusMsg, setMigrationStatusMsg] = useState<string | null>(null);
 
-  const [activeAdminTab, setActiveAdminTab] = useState<'settings' | 'products' | 'store_orders' | 'collaborators' | 'tabs' | 'items' | 'timeline' | 'archetypes' | 'collections' | 'cards' | 'batch_cards' | 'batch_images' | 'apendices' | 'add_card'>(() => {
+  const [activeAdminTab, setActiveAdminTab] = useState<'settings' | 'home_videos' | 'products' | 'store_orders' | 'raffle' | 'collaborators' | 'tabs' | 'items' | 'timeline' | 'archetypes' | 'collections' | 'cards' | 'batch_cards' | 'batch_images' | 'apendices' | 'add_card'>(() => {
+    if (adminType === 'raffle') return 'raffle';
     if (adminType === 'store') return 'products';
     if (adminType === 'home') return 'settings';
     if (adminType === 'catalog') return 'add_card';
@@ -491,6 +494,24 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
     setLoading(false);
   };
 
+  const saveVideosToFirestore = async (overrideVideos?: HomeBackgroundVideoItem[]) => {
+    setLoading(true);
+    try {
+      const nextHome = overrideVideos
+        ? { ...homeSettings, videos: overrideVideos }
+        : homeSettings;
+      if (overrideVideos) {
+        setHomeSettings(nextHome);
+      }
+      const cleanHome = sanitizeForFirestore(nextHome);
+      await setDoc(doc(db, 'homeSettings', 'global'), cleanHome);
+      writeBrowserCache('ld_cache_homeSettings_v2', cleanHome);
+    } catch (e: any) {
+      setError(e.message);
+    }
+    setLoading(false);
+  };
+
   const saveSettings = async () => {
     setLoading(true);
     try {
@@ -820,16 +841,29 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
             <div className="flex flex-col md:flex-row gap-6">
               {/* Sidebar */}
               <div className="w-full md:w-56 shrink-0 flex flex-col gap-2">
-                {isUserAdmin(user) && (adminType === 'home' || adminType === 'store' || adminType === 'master') && (
+                {isUserAdmin(user) && (adminType === 'home' || adminType === 'store' || adminType === 'master' || adminType === 'raffle') && (
                   <>
                     <button onClick={() => { setActiveAdminTab('settings'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center gap-2 ${activeAdminTab === 'settings' ? 'bg-purple-600 text-white shadow-md shadow-purple-950/40' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>
                       <Palette size={18}/> Aparência
+                    </button>
+                    <button onClick={() => { setActiveAdminTab('home_videos'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center justify-between gap-2 ${activeAdminTab === 'home_videos' ? 'bg-purple-600 text-white shadow-md shadow-purple-950/40' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>
+                      <span className="flex items-center gap-2">
+                        <Film size={18}/> Vídeos de Fundo
+                      </span>
+                      {(homeSettings.videos?.length || 0) > 0 && (
+                        <span className={`text-[11px] font-mono px-1.5 py-0.5 rounded ${activeAdminTab === 'home_videos' ? 'bg-purple-800/80 text-purple-100' : 'bg-slate-900 text-slate-400'}`}>
+                          {homeSettings.videos.length}
+                        </span>
+                      )}
                     </button>
                     <button onClick={() => { setActiveAdminTab('products'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center gap-2 ${activeAdminTab === 'products' ? 'bg-purple-600 text-white shadow-md shadow-purple-950/40' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>
                       <Box size={18}/> Produtos
                     </button>
                     <button onClick={() => { setActiveAdminTab('store_orders'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center gap-2 ${activeAdminTab === 'store_orders' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/40' : 'bg-slate-800 text-emerald-300 hover:bg-slate-700'}`}>
                       <ShoppingCart size={18}/> Pedidos e Frete
+                    </button>
+                    <button onClick={() => { setActiveAdminTab('raffle'); resetForm(); }} className={`text-left p-3 rounded font-bold transition flex items-center gap-2 ${activeAdminTab === 'raffle' ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-950/40' : 'bg-slate-800 text-amber-300 hover:bg-slate-700 border border-amber-500/35'}`}>
+                      <Ticket size={18}/> Sorteio (09/01/2027)
                     </button>
                   </>
                 )}
@@ -910,6 +944,11 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
                 {/* STORE, ORDERS & SHIPPING TAB */}
                 {activeAdminTab === 'store_orders' && isUserAdmin(user) && (
                   <AdminStoreManager initialSubTab={storeOrdersInitialSubTab} />
+                )}
+
+                {/* OFFICIAL RAFFLE MANAGER TAB */}
+                {activeAdminTab === 'raffle' && isUserAdmin(user) && (
+                  <AdminRaffleManager products={homeSettings.exclusiveProducts || []} />
                 )}
 
                 {/* SETTINGS (APARÊNCIA) TAB */}
@@ -1001,89 +1040,25 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
                           <textarea value={homeSettings.synopsis || ''} onChange={e => setHomeSettings({...homeSettings, synopsis: e.target.value})} className="w-full bg-slate-950 border border-slate-700 rounded p-3 text-white h-24 resize-none" />
                         </div>
 
-                        <div className="mt-8 border-t border-slate-700 pt-6">
-                          <h4 className="font-bold text-white mb-4">Gerenciar Vídeos de Fundo (Hero Section)</h4>
-                          {homeSettings.videos?.map((vid: any, i: number) => (
-                            <div key={i} className="flex flex-wrap gap-4 mb-4 p-4 bg-slate-900 rounded border border-slate-700">
-                              <div className="w-full flex items-center justify-between">
-                                <span className="text-purple-400 font-bold text-sm">Vídeo {i + 1}</span>
-                                <button onClick={() => {
-                                  const nv = homeSettings.videos.filter((_:any, idx:number) => idx !== i);
-                                  setHomeSettings({...homeSettings, videos: nv});
-                                }} className="text-red-400 hover:text-red-300">
-                                  <Trash2 size={16} />
-                                </button>
-                              </div>
-                              <div className="w-full">
-                                <label className="text-xs text-slate-400 block mb-1">URL do Vídeo</label>
-                                <input type="text" value={vid.url} onChange={e => {
-                                  const nv = [...(homeSettings.videos || [])]; nv[i].url = e.target.value; setHomeSettings({...homeSettings, videos: nv});
-                                }} className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-sm" placeholder="https://..." />
-                              </div>
-                              <div className="grid grid-cols-3 gap-4 w-full">
-                                <div>
-                                  <label className="text-xs text-slate-400 block mb-1">Duração (segundos, 0 = loop)</label>
-                                  <input type="number" min="0" value={vid.duration} onChange={e => {
-                                    const nv = [...(homeSettings.videos || [])]; nv[i].duration = Number(e.target.value); setHomeSettings({...homeSettings, videos: nv});
-                                  }} className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-sm" />
-                                </div>
-                                <div>
-                                  <label className="text-xs text-slate-400 block mb-1">Posicionamento</label>
-                                  <select value={vid.position} onChange={e => {
-                                    const nv = [...(homeSettings.videos || [])]; nv[i].position = e.target.value; setHomeSettings({...homeSettings, videos: nv});
-                                  }} className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-sm">
-                                    <option value="center">Centralizado</option>
-                                    <option value="top">Superior</option>
-                                    <option value="bottom">Inferior</option>
-                                    <option value="left">Esquerda</option>
-                                    <option value="right">Direita</option>
-                                  </select>
-                                </div>
-                                <div>
-                                  <label className="text-xs text-slate-400 block mb-1">Transição (Entrada)</label>
-                                  <select value={vid.transition} onChange={e => {
-                                    const nv = [...(homeSettings.videos || [])]; nv[i].transition = e.target.value; setHomeSettings({...homeSettings, videos: nv});
-                                  }} className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-sm">
-                                    <option value="fade">Fade</option>
-                                    <option value="none">Seca</option>
-                                  </select>
-                                </div>
-                              </div>
+                        <div className="mt-6 border-t border-slate-700 pt-5">
+                          <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div className="space-y-1">
+                              <h4 className="font-bold text-white flex items-center gap-2">
+                                <Film size={17} className="text-purple-400" />
+                                <span>Vídeos de Fundo da Página Inicial (Hero Section)</span>
+                              </h4>
+                              <p className="text-xs text-slate-400">
+                                {(homeSettings.videos || []).filter((v: any) => !v?.hidden && v?.url?.trim()).length} visível(is) · {(homeSettings.videos || []).filter((v: any) => v?.hidden).length} oculto(s) · Gerencie com miniaturas, prévia e filtros na aba dedicada.
+                              </p>
                             </div>
-                          ))}
-                          <div className="flex flex-wrap gap-4 mt-4">
-                            <button onClick={() => {
-                              const nv = [...(homeSettings.videos || []), { url: '', duration: 0, position: 'center', transition: 'fade' }];
-                              setHomeSettings({...homeSettings, videos: nv});
-                            }} className="bg-slate-700 hover:bg-slate-600 text-white text-sm px-4 py-2 rounded flex items-center gap-2 transition font-bold">
-                              <Plus size={16} /> Adicionar Vídeo
-                            </button>
-                            
-                            <button onClick={async () => {
-                              try {
-                                const { ref: storageRef, listAll, getDownloadURL } = await import('firebase/storage');
-                                const listRef = storageRef(storage, 'home_videos');
-                                const res = await listAll(listRef);
-                                if (res.items.length > 0) {
-                                  const urls = await Promise.all(res.items.map(item => getDownloadURL(item)));
-                                  const existingUrls = (homeSettings.videos || []).map((v:any) => v.url);
-                                  const newVideos = urls.filter(u => !existingUrls.includes(u)).map(url => ({
-                                    url, duration: 0, position: 'center', transition: 'fade'
-                                  }));
-                                  if (newVideos.length > 0) {
-                                    setHomeSettings({...homeSettings, videos: [...(homeSettings.videos || []), ...newVideos]});
-                                    alert(`Foram adicionados ${newVideos.length} novos vídeos do Storage!`);
-                                  } else {
-                                    alert("Nenhum vídeo novo encontrado no Storage.");
-                                  }
-                                } else {
-                                  alert("Nenhum vídeo encontrado no Storage em /home_videos.");
-                                }
-                              } catch (e: any) {
-                                alert("Erro ao buscar vídeos: " + e.message);
-                              }
-                            }} className="bg-blue-600 hover:bg-blue-500 text-white text-sm px-4 py-2 rounded flex items-center gap-2 transition font-bold">
-                              <Database size={16} /> Sincronizar Storage
+                            <button
+                              type="button"
+                              onClick={() => setActiveAdminTab('home_videos')}
+                              className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black transition flex items-center justify-center gap-2 shrink-0 shadow-md shadow-purple-950/50 cursor-pointer"
+                            >
+                              <Film size={15} />
+                              <span>Abrir Central de Vídeos</span>
+                              <ChevronRight size={15} />
                             </button>
                           </div>
                         </div>
@@ -1125,6 +1100,18 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
                       </div>
                     )}
                   </div>
+                )}
+
+                {/* HOME BACKGROUND VIDEOS TAB (STORE-STYLE DEDICATED MANAGER WITH THUMBNAILS) */}
+                {activeAdminTab === 'home_videos' && isUserAdmin(user) && (
+                  <HomeVideoManagerView
+                    videos={homeSettings.videos || []}
+                    onChangeVideos={(nextVideos) =>
+                      setHomeSettings({ ...homeSettings, videos: nextVideos })
+                    }
+                    onSaveVideos={saveVideosToFirestore}
+                    saving={loading}
+                  />
                 )}
 
                 {/* PRODUCTS TAB (FULL-PAGE WORKSPACE FOR PRODUCTS, STOCK, VISIBILITY & SUPPLIERS) */}

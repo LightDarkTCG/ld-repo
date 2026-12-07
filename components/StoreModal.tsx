@@ -33,18 +33,25 @@ import {
   ChevronRight,
   ChevronDown,
   ChevronUp,
-  Share2
+  Share2,
+  Ticket
 } from 'lucide-react';
 import {
   CardData,
   CartItem,
   ExclusiveProduct,
   MarketplaceListing,
+  RafflePublicConfig,
   ShippingOption,
   StoreOrder,
   StoreProductCategory,
   StoreSettings
 } from '../types';
+import {
+  computeTicketsForCartItems,
+  formatRaffleDateBR,
+  isProductEligibleForRaffle
+} from '../raffleService';
 import {
   addToCart,
   calculateShippingOptions,
@@ -207,6 +214,7 @@ interface StoreModalProps {
   onOpenAdminStore?: () => void;
   onOpenAuth?: () => void;
   onOpenUserOrders?: () => void;
+  raffleConfig?: RafflePublicConfig;
 }
 
 export const StoreModal: React.FC<StoreModalProps> = ({
@@ -223,7 +231,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   onOpenProductDetail,
   onOpenAdminStore,
   onOpenAuth,
-  onOpenUserOrders
+  onOpenUserOrders,
+  raffleConfig
 }) => {
   // Store Mode: Official Products vs Community Player Listings vs Customer Area
   const [marketSection, setMarketSection] = useState<'official' | 'community' | 'customer_area'>(() =>
@@ -645,7 +654,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
         orderStatus: 'awaiting_payment',
         customerNotes: customerNotes.trim() || undefined,
         createdAt: nowIso,
-        updatedAt: nowIso
+        updatedAt: nowIso,
+        raffleTicketsEarned: computeTicketsForCartItems(normalizedCartItems, raffleConfig, products)
       };
 
       await createStoreOrder(newOrder);
@@ -1568,6 +1578,15 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
                         {/* Price & Actions Footer */}
                         <div className="p-4 sm:p-5 pt-3 border-t border-slate-800/80 space-y-3 bg-slate-950/40">
+                          {raffleConfig?.isEnabled !== false &&
+                            isProductEligibleForRaffle(prod, raffleConfig, products) && (
+                              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
+                                <Ticket size={13} className="text-amber-400 shrink-0" />
+                                <span>
+                                  Sorteio {formatRaffleDateBR(raffleConfig?.drawDate)} · +1 ticket por unidade
+                                </span>
+                              </div>
+                            )}
                           <div className="flex items-baseline justify-between">
                             <div>
                               {hasDiscount && (
@@ -2476,6 +2495,19 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                       {formatBRL(totalAmount)}
                     </span>
                   </div>
+                  {raffleConfig?.isEnabled !== false &&
+                    computeTicketsForCartItems(cart, raffleConfig, products) > 0 && (
+                      <div className="flex items-center justify-between pt-1.5 text-xs text-amber-300 font-bold">
+                        <span className="flex items-center gap-1.5">
+                          <Ticket size={13} className="text-amber-400" />
+                          <span>Sorteio {formatRaffleDateBR(raffleConfig?.drawDate)}:</span>
+                        </span>
+                        <span className="font-mono tabular-nums">
+                          +{computeTicketsForCartItems(cart, raffleConfig, products)} ticket
+                          {computeTicketsForCartItems(cart, raffleConfig, products) > 1 ? 's' : ''}
+                        </span>
+                      </div>
+                    )}
                 </div>
 
                 {cartStep === 'cart' ? (

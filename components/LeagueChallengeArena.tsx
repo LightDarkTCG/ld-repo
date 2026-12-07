@@ -38,6 +38,7 @@ interface LeagueChallengeArenaProps {
   leagueInitialPoints: number;
   leagueKFactor: number;
   leagueWinBonusPoints: number;
+  allowNoJudgeMatches?: boolean;
   onJoinAsCurrentUser: () => void;
   onOpenAuth?: () => void;
   onOpenMatchBroadcast?: (match: Match) => void;
@@ -60,6 +61,7 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
   leagueInitialPoints,
   leagueKFactor,
   leagueWinBonusPoints,
+  allowNoJudgeMatches = true,
   onJoinAsCurrentUser,
   onOpenAuth,
   onOpenMatchBroadcast,
@@ -69,6 +71,7 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
     myLinkedParticipant?.availabilityNote || ''
   );
   const [challengeMessage, setChallengeMessage] = useState('');
+  const [proposeNoJudge, setProposeNoJudge] = useState(false);
   const [challengingTargetId, setChallengingTargetId] = useState<string | null>(null);
   const [showAllPlayers, setShowAllPlayers] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -176,12 +179,19 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
         tournamentId,
         myLinkedParticipant,
         target,
-        challengeMessage
+        challengeMessage,
+        { proposeNoJudge: Boolean(allowNoJudgeMatches && proposeNoJudge) }
       );
       onSyncLocalState({ leagueDuelRequests: updatedRequests });
       setChallengeMessage('');
+      setProposeNoJudge(false);
       setChallengingTargetId(null);
-      showToast('ok', `Solicitação de duelo enviada para ${target.name}! Aguarde ele aceitar.`);
+      showToast(
+        'ok',
+        allowNoJudgeMatches && proposeNoJudge
+          ? `Desafio Sem Juiz enviado para ${target.name}! Se ambos aceitarem, a partida fica salva para aprovação.`
+          : `Solicitação de duelo enviada para ${target.name}! Aguarde ele aceitar.`
+      );
     } catch (err: any) {
       showToast('err', err.message || 'Não foi possível enviar a solicitação de duelo.');
     } finally {
@@ -191,12 +201,14 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
 
   const handleRespondRequest = async (
     req: LeagueDuelRequest,
-    action: 'accept' | 'decline' | 'cancel'
+    action: 'accept' | 'decline' | 'cancel',
+    acceptNoJudge?: boolean
   ) => {
     setBusyAction(`${action}_${req.id}`);
     try {
       const res = await respondLeagueDuelRequest(tournamentId, req.id, action, {
-        refereeName: canConfigure && currentUser?.displayName ? currentUser.displayName : undefined
+        refereeName: canConfigure && currentUser?.displayName ? currentUser.displayName : undefined,
+        acceptNoJudge: Boolean(allowNoJudgeMatches && acceptNoJudge)
       });
       onSyncLocalState({
         participants: res.participants,
@@ -206,7 +218,9 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
       if (action === 'accept' && res.createdMatch) {
         showToast(
           'ok',
-          `Duelo aceito! ${req.challengerName} vs ${req.targetName} iniciado na Liga!`
+          res.createdMatch.noJudgeMode
+            ? `Duelo Sem Juiz aceito! ${req.challengerName} vs ${req.targetName} iniciado (prints e horários serão salvos p/ aprovação).`
+            : `Duelo aceito! ${req.challengerName} vs ${req.targetName} iniciado na Liga!`
         );
       } else if (action === 'decline') {
         showToast('ok', `Solicitação de ${req.challengerName} recusada.`);
@@ -384,6 +398,12 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
                         </span>
                       )}
                     </div>
+                    {req.proposeNoJudge && allowNoJudgeMatches && (
+                      <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/45 text-[10px] font-bold text-emerald-300">
+                        <ShieldCheck size={11} />
+                        <span>Propôs jogar Sem Juiz (salva p/ aprovação)</span>
+                      </div>
+                    )}
                     {req.message && (
                       <p className="text-xs text-slate-200 italic mt-1 bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800">
                         “{req.message}”
@@ -402,16 +422,39 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busyAction !== null}
-                      onClick={() => handleRespondRequest(req, 'accept')}
-                      className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow cursor-pointer"
-                    >
-                      <Check size={14} />
-                      <span>Aceitar Duelo Agora</span>
-                    </button>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {req.proposeNoJudge && allowNoJudgeMatches ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => handleRespondRequest(req, 'accept', true)}
+                          className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow cursor-pointer"
+                        >
+                          <ShieldCheck size={14} />
+                          <span>Aceitar Sem Juiz</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => handleRespondRequest(req, 'accept', false)}
+                          className="py-2 px-2.5 rounded-xl bg-amber-600/80 hover:bg-amber-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                          title="Aceitar normalmente com juiz"
+                        >
+                          <Check size={13} /> Com Juiz
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => handleRespondRequest(req, 'accept', false)}
+                        className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow cursor-pointer"
+                      >
+                        <Check size={14} />
+                        <span>Aceitar Duelo Agora</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={busyAction !== null}
@@ -442,6 +485,11 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
               >
                 <span className="text-slate-200">
                   Aguardando <b className="text-white">{req.targetName}</b>
+                  {req.proposeNoJudge && (
+                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/40 text-[10px] text-emerald-300 font-bold">
+                      Sem Juiz
+                    </span>
+                  )}
                   {req.message ? <span className="text-slate-400"> — “{req.message}”</span> : null}
                 </span>
                 <button
@@ -569,6 +617,17 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
                           className="w-full bg-black/70 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-amber-400"
                           autoFocus
                         />
+                        {allowNoJudgeMatches && (
+                          <label className="flex items-center gap-2 text-[11px] text-emerald-200 cursor-pointer select-none bg-emerald-950/35 border border-emerald-500/30 rounded-lg px-2 py-1.5">
+                            <input
+                              type="checkbox"
+                              checked={proposeNoJudge}
+                              onChange={(e) => setProposeNoJudge(e.target.checked)}
+                              className="accent-emerald-500"
+                            />
+                            <span>Propor jogar <b>Sem Juiz</b> (salva p/ aprovação)</span>
+                          </label>
+                        )}
                         <div className="flex gap-1.5">
                           <button
                             type="button"
@@ -583,6 +642,7 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
                             onClick={() => {
                               setChallengingTargetId(null);
                               setChallengeMessage('');
+                              setProposeNoJudge(false);
                             }}
                             className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
                           >
@@ -653,6 +713,17 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white outline-none"
                             autoFocus
                           />
+                          {allowNoJudgeMatches && (
+                            <label className="flex items-center gap-1.5 text-[10px] text-emerald-200 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={proposeNoJudge}
+                                onChange={(e) => setProposeNoJudge(e.target.checked)}
+                                className="accent-emerald-500"
+                              />
+                              <span>Propor Sem Juiz</span>
+                            </label>
+                          )}
                           <div className="flex gap-1.5">
                             <button
                               type="button"
@@ -664,7 +735,10 @@ export const LeagueChallengeArena: React.FC<LeagueChallengeArenaProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setChallengingTargetId(null)}
+                              onClick={() => {
+                                setChallengingTargetId(null);
+                                setProposeNoJudge(false);
+                              }}
                               className="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px] cursor-pointer"
                             >
                               ✕

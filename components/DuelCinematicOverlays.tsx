@@ -29,7 +29,13 @@ export interface BroadcastCinematicEvent {
   statLabel?: string;
   label: string;
   subLabel?: string;
-  auraBursts?: { targetPlayer: 1 | 2; text: string; subText: string }[];
+  auraBursts?: {
+    targetPlayer: 1 | 2;
+    text: string;
+    subText: string;
+    fullLabel?: string;
+    cardImageUrl?: string;
+  }[];
 }
 
 export interface StageBurstItem {
@@ -37,6 +43,7 @@ export interface StageBurstItem {
   kind: 'damage' | 'heal' | 'resource' | 'aura';
   text: string;
   subText?: string;
+  cardImageUrl?: string;
 }
 
 /**
@@ -68,6 +75,14 @@ const FloatingBurstChip: React.FC<{ burst: StageBurstItem; index: number }> = ({
       )
         .to(el, { scale: 1.0, rotation: 0, y: -14, duration: 0.14, ease: 'power2.out' })
         .to(el, { y: -56, opacity: 0, scale: 0.9, duration: 1.05, delay: 0.2, ease: 'power2.in' });
+    } else if (burst.kind === 'aura') {
+      tl.fromTo(
+        el,
+        { opacity: 0, scale: 0.72, y: 18 },
+        { opacity: 1, scale: 1.04, y: -4, duration: 0.28, ease: 'back.out(1.7)' }
+      )
+        .to(el, { scale: 1.0, y: -10, duration: 0.22, ease: 'power1.out' })
+        .to(el, { y: -44, opacity: 0, scale: 0.96, duration: 0.75, delay: 1.55, ease: 'power2.in' });
     } else {
       tl.fromTo(
         el,
@@ -83,15 +98,59 @@ const FloatingBurstChip: React.FC<{ burst: StageBurstItem; index: number }> = ({
     };
   }, [burst.id, burst.kind]);
 
-  const topClass = index % 2 === 0 ? 'top-[40%]' : 'top-[28%]';
+  const topClass =
+    burst.kind === 'aura'
+      ? index % 3 === 0
+        ? 'top-[24%]'
+        : index % 3 === 1
+          ? 'top-[36%]'
+          : 'top-[48%]'
+      : index % 2 === 0
+        ? 'top-[40%]'
+        : 'top-[28%]';
   const badgeStyle =
     burst.kind === 'damage'
       ? 'bg-gradient-to-b from-[#991b1b] to-[#450a0a] border-[#f87171] text-white shadow-[0_10px_34px_rgba(185,28,28,0.9)]'
       : burst.kind === 'heal'
         ? 'bg-gradient-to-b from-[#c8962e] to-[#6b4910] border-[#fef08a] text-[#fffdf5] shadow-[0_10px_34px_rgba(212,175,55,0.82)]'
         : burst.kind === 'aura'
-          ? 'bg-gradient-to-b from-[#2b2217] to-[#120e0a] border-[#e4be63] text-[#f7e2a4] shadow-[0_10px_32px_rgba(212,175,55,0.7)]'
+          ? 'bg-gradient-to-r from-[#1a130b]/96 via-[#2b2012]/96 to-[#1a130b]/96 border-[#e8c367] text-[#fcf0cc] shadow-[0_12px_36px_rgba(0,0,0,0.92),0_0_24px_rgba(212,175,55,0.45)]'
           : 'bg-gradient-to-b from-[#3b1f54] to-[#1b0d29] border-[#d8b4fe] text-white shadow-[0_10px_28px_rgba(126,34,206,0.75)]';
+
+  if (burst.kind === 'aura') {
+    const isNegative = burst.text.trim().startsWith('-');
+    return (
+      <div
+        ref={chipRef}
+        className={`absolute left-1/2 -translate-x-1/2 ${topClass} max-w-[92%] flex flex-col items-center will-change-transform`}
+      >
+        <div
+          className={`px-3.5 py-2 border-2 rounded-lg flex items-center gap-2 backdrop-blur-md ${badgeStyle}`}
+        >
+          {burst.cardImageUrl ? (
+            <img
+              src={burst.cardImageUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="w-6 h-8 object-cover rounded border border-[#e8c367]/70 shrink-0 shadow"
+            />
+          ) : (
+            <Sparkles size={16} className="text-[#f5d57a] shrink-0" />
+          )}
+          <div className="text-xs sm:text-sm font-bold leading-snug tracking-wide whitespace-nowrap">
+            {burst.subText && <span className="text-[#f7eedc]">{burst.subText}: </span>}
+            <span
+              className={`font-cinzel font-black ${
+                isNegative ? 'text-rose-300' : 'text-[#fde047]'
+              }`}
+            >
+              {burst.text}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -101,7 +160,6 @@ const FloatingBurstChip: React.FC<{ burst: StageBurstItem; index: number }> = ({
       <div
         className={`lor-banner-ribbon px-6 py-1.5 border font-cinzel font-black text-2xl sm:text-3xl tracking-wide tabular-nums whitespace-nowrap flex items-center gap-1.5 ${badgeStyle}`}
       >
-        {burst.kind === 'aura' && <Sparkles size={16} className="text-[#f5d57a]" />}
         <span>{burst.text}</span>
       </div>
       {burst.subText && (
@@ -278,6 +336,7 @@ export const TurnTransitionBanner: React.FC<TurnTransitionBannerProps> = ({ even
     const sheen = sheenRef.current;
     if (!el) return;
 
+    const hasAuraTriggers = Boolean(event.auraBursts && event.auraBursts.length > 0);
     const tl = gsap.timeline();
     tl.fromTo(
       el,
@@ -288,7 +347,7 @@ export const TurnTransitionBanner: React.FC<TurnTransitionBannerProps> = ({ even
       y: -8,
       scaleX: 0.94,
       duration: 0.34,
-      delay: 1.48,
+      delay: hasAuraTriggers ? 3.1 : 1.48,
       ease: 'power2.in'
     });
 
@@ -310,11 +369,13 @@ export const TurnTransitionBanner: React.FC<TurnTransitionBannerProps> = ({ even
     return null;
   }
 
+  const auraBursts = Array.isArray(event.auraBursts) ? event.auraBursts : [];
+
   return (
     <div
       key={event.id}
       ref={bannerRef}
-      className="absolute top-16 left-1/2 -translate-x-1/2 z-[165] pointer-events-none max-w-[92%] will-change-transform"
+      className="absolute top-16 left-1/2 -translate-x-1/2 z-[165] pointer-events-none max-w-[94%] flex flex-col items-center gap-2 will-change-transform"
     >
       <div className="lor-banner-ribbon relative px-12 py-3 border-y-2 border-[#e6c062] text-[#f7eedc] shadow-[0_20px_60px_rgba(0,0,0,0.92)] overflow-hidden flex flex-col items-center text-center">
         <img
@@ -340,12 +401,48 @@ export const TurnTransitionBanner: React.FC<TurnTransitionBannerProps> = ({ even
           <Flame size={15} className="text-[#e8c367]" />
         </div>
 
-        {event.subLabel && (
+        {event.subLabel && auraBursts.length === 0 && (
           <div className="relative mt-0.5 text-[11px] font-mono font-bold tracking-wide text-[#e0c682]">
             {event.subLabel}
           </div>
         )}
       </div>
+
+      {/* DEDICATED ON-SCREEN PASSIVE EFFECT NOTIFICATIONS (EX: Busca pela Eternidade: +1 Runa) */}
+      {auraBursts.length > 0 && (
+        <div className="flex flex-col items-center gap-1.5 max-w-full">
+          {auraBursts.map((ab, idx) => {
+            const isNegative = ab.text.trim().startsWith('-');
+            return (
+              <div
+                key={`${ab.subText}_${ab.text}_${ab.targetPlayer}_${idx}`}
+                className="flex items-center gap-2 px-4 py-1.5 bg-[#120d0a]/96 backdrop-blur-md border border-[#e6c062] rounded-lg shadow-[0_12px_34px_rgba(0,0,0,0.92),0_0_20px_rgba(212,175,55,0.35)]"
+              >
+                {ab.cardImageUrl ? (
+                  <img
+                    src={ab.cardImageUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="w-5 h-7 object-cover rounded border border-[#e6c062]/70 shrink-0"
+                  />
+                ) : (
+                  <Sparkles size={14} className="text-[#f5d57a] shrink-0" />
+                )}
+                <span className="text-xs sm:text-sm font-bold text-[#f7eedc] tracking-wide">
+                  {ab.subText}:{' '}
+                  <span
+                    className={`font-cinzel font-black ${
+                      isNegative ? 'text-rose-300' : 'text-[#fde047]'
+                    }`}
+                  >
+                    {ab.text}
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

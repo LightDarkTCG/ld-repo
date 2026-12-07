@@ -160,6 +160,9 @@
         "rounds": { "type": "number", "description": "Current round number" },
         "turns": { "type": "number", "description": "Current turn index in round" },
         "activePlayer": { "type": "number", "description": "Active player slot (1 to 4)" },
+        "noJudgeMode": { "type": "boolean", "description": "Whether both players agreed to play without a live judge" },
+        "approvalStatus": { "type": "string", "description": "none, pending_approval, approved, or rejected" },
+        "auditRecord": { "type": "object", "description": "Automatic platform spectator screenshots and match/game/round timestamps" },
         "updatedAt": { "type": "number", "description": "Timestamp in ms" }
       },
       "required": ["roomCode", "duelMode", "rounds", "turns", "activePlayer"]
@@ -176,8 +179,9 @@
         "creatorId": { "type": "string", "description": "Firebase UID of the tournament creator" },
         "creatorName": { "type": "string", "description": "Creator display name" },
         "status": { "type": "string", "description": "draft, in_progress, or completed" },
+        "allowNoJudgeMatches": { "type": "boolean", "description": "Whether players may mutually agree to play without a live judge and save results + audit screenshots for approval" },
         "participants": { "type": "array", "description": "Enrolled participants, standings stats, and open-league duel availability" },
-        "matches": { "type": "array", "description": "Scheduled, live, and completed matches" },
+        "matches": { "type": "array", "description": "Scheduled, live, pending approval, and completed matches with optional auditRecord" },
         "leagueDuelRequests": { "type": "array", "description": "Player-initiated open-league duel requests (pending, accepted, declined, cancelled)" },
         "updatedAt": { "type": "string", "description": "ISO timestamp of last update" }
       },
@@ -195,6 +199,36 @@
         "createdAt": { "type": "string", "description": "ISO timestamp when judge was added" }
       },
       "required": ["email", "displayName"]
+    },
+    "RafflePublicConfig": {
+      "title": "Raffle Public Config",
+      "description": "Public non-PII configuration for the official raffle campaign shown in the homepage carousel and store.",
+      "type": "object",
+      "properties": {
+        "isEnabled": { "type": "boolean", "description": "Whether the raffle campaign is active" },
+        "showInHomeCarousel": { "type": "boolean", "description": "Whether the raffle slide appears in the homepage carousel" },
+        "title": { "type": "string", "description": "Campaign title" },
+        "prizeName": { "type": "string", "description": "Prize display name" },
+        "prizeDescription": { "type": "string", "description": "Prize description" },
+        "prizeImageUrl": { "type": "string", "description": "Prize showcase image URL" },
+        "drawDate": { "type": "string", "description": "ISO draw date YYYY-MM-DD (e.g. 2027-01-09)" },
+        "eligibleProductIds": { "type": "array", "description": "Canonical IDs of participating store products" },
+        "totalTicketsActive": { "type": "number", "description": "Aggregate count of active tickets" },
+        "totalParticipantsActive": { "type": "number", "description": "Aggregate count of active participants" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of last update" }
+      },
+      "required": ["isEnabled", "title", "prizeName", "drawDate"]
+    },
+    "RaffleAdminData": {
+      "title": "Raffle Admin Data",
+      "description": "Admin-only raffle operational records including retroactive order ticket overrides, external manual participants, and draw audit history.",
+      "type": "object",
+      "properties": {
+        "orderTicketOverrides": { "type": "object", "description": "Map of orderId to raffle activation status and optional custom ticket override" },
+        "manualParticipants": { "type": "array", "description": "External off-site participants with assigned ticket counts" },
+        "officialDraws": { "type": "array", "description": "Official saved draw results" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of last update" }
+      }
     }
   },
   "firestore": {
@@ -284,6 +318,10 @@
     "judges": {
       "schema": { "$ref": "#/entities/OfficialJudge" },
       "description": "Authorized official tournament judges indexed by UID."
+    },
+    "raffleAdmin": {
+      "schema": { "$ref": "#/entities/RaffleAdminData" },
+      "description": "Admin-only raffle operational records with PII isolation."
     }
   }
 }

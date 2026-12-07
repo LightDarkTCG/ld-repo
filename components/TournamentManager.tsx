@@ -38,7 +38,9 @@ import {
   Radio,
   Eye,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Camera,
+  Clock
 } from 'lucide-react';
 import { useAuth } from '../authService';
 import { CardData } from '../types';
@@ -69,12 +71,15 @@ import {
   autoEnrollRegisteredUserInOpenLeagues,
   syncAllRegisteredUsersIntoOpenLeagues,
   cancelScheduledMatchInTournament,
+  agreeNoJudgeModeForMatch,
   OFFICIAL_ADMIN_EMAIL 
 } from '../tournamentService';
 import { ChampionshipHistoryModal } from './ChampionshipHistoryModal';
 import { OnlineDuelBroadcastModal } from './OnlineDuelBroadcastModal';
 import { TournamentHubView } from './TournamentHubView';
 import { LeagueChallengeArena } from './LeagueChallengeArena';
+import { MatchAuditViewerModal } from './MatchAuditViewerModal';
+import { formatAuditDateTime } from '../utils/duelScreenshotCompositor';
 
 interface TournamentManagerProps {
   onClose: () => void;
@@ -192,6 +197,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
   const [leagueInactivityPenaltyEnabled, setLeagueInactivityPenaltyEnabled] = useState<boolean>(true);
   const [leagueInactivityPenaltyPointsPerWeek, setLeagueInactivityPenaltyPointsPerWeek] = useState<number>(30);
   const [allowLateJoin, setAllowLateJoin] = useState<boolean>(true);
+  const [allowNoJudgeMatches, setAllowNoJudgeMatches] = useState<boolean>(true);
   const [newDuelP1Id, setNewDuelP1Id] = useState<string>('');
   const [newDuelP2Id, setNewDuelP2Id] = useState<string>('');
   const [newDuelRefereeName, setNewDuelRefereeName] = useState<string>('');
@@ -228,6 +234,8 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
   const [linkSuccessMessage, setLinkSuccessMessage] = useState<string | null>(null);
+  const [auditViewerMatch, setAuditViewerMatch] = useState<Match | null>(null);
+  const [noJudgeBusyMatchId, setNoJudgeBusyMatchId] = useState<string | null>(null);
 
   // Copa por Pontos Corridos & Liga: Juízes Registrados & Agenda de Duelos & Estúdio Online
   const [referees, setReferees] = useState<Referee[]>([]);
@@ -325,6 +333,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     if (typeof t.leagueInactivityPenaltyEnabled === 'boolean') setLeagueInactivityPenaltyEnabled(t.leagueInactivityPenaltyEnabled);
     if (typeof t.leagueInactivityPenaltyPointsPerWeek === 'number') setLeagueInactivityPenaltyPointsPerWeek(t.leagueInactivityPenaltyPointsPerWeek);
     if (typeof t.allowLateJoin === 'boolean') setAllowLateJoin(t.allowLateJoin);
+    setAllowNoJudgeMatches(t.allowNoJudgeMatches !== false);
     setFinalStandings(t.finalStandings || []);
     setTournamentStarted(t.status === 'in_progress' || t.status === 'completed');
     setIsCloudLoaded(true);
@@ -378,6 +387,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     setCurrentRound(1);
     setTotalRounds(1);
     setTournamentStarted(false);
+    setAllowNoJudgeMatches(true);
     setIsCloudLoaded(false);
     setIsInviteLinkMode(false);
     setActiveTab('config');
@@ -529,6 +539,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
       if (typeof data.leagueInactivityPenaltyEnabled === 'boolean') setLeagueInactivityPenaltyEnabled(data.leagueInactivityPenaltyEnabled);
       if (typeof data.leagueInactivityPenaltyPointsPerWeek === 'number') setLeagueInactivityPenaltyPointsPerWeek(data.leagueInactivityPenaltyPointsPerWeek);
       if (typeof data.allowLateJoin === 'boolean') setAllowLateJoin(data.allowLateJoin);
+      setAllowNoJudgeMatches(data.allowNoJudgeMatches !== false);
       if (data.finalStandings) setFinalStandings(data.finalStandings);
       if (data.swissPtsWin) setSwissPtsWin(data.swissPtsWin);
       if (data.swissPtsTie) setSwissPtsTie(data.swissPtsTie);
@@ -687,6 +698,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
         leagueInactivityPenaltyEnabled,
         leagueInactivityPenaltyPointsPerWeek,
         allowLateJoin,
+        allowNoJudgeMatches,
         participants,
         matches,
         leagueDuelRequests,
@@ -1741,7 +1753,9 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
             isWO: false,
             woWinnerId: null,
             p1LeagueDelta: undefined,
-            p2LeagueDelta: undefined
+            p2LeagueDelta: undefined,
+            approvalStatus: 'none' as const,
+            rejectionReason: undefined
           }
         : m
     );
@@ -1753,6 +1767,145 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     } else {
       setMatches(updatedMatches);
       persistTournament({ matches: updatedMatches });
+    }
+  };
+
+  // Aprovar partida jogada Sem Juiz (homologa o placar, propaga chaveamento/PDL e registra quem aprovou)
+  const handleApproveNoJudgeMatch = async (matchId: string, score1: number, score2: number) => {
+    if (!canConfigure) return;
+    const match = matches.find((m) => m.id === matchId);
+    if (!match || !match.player1 || !match.player2) return;
+
+    let winnerId: string | null = null;
+    let isTie = false;
+    if (score1 > score2) winnerId = match.player1.id;
+    else if (score2 > score1) winnerId = match.player2.id;
+    else isTie = true;
+
+    const now = Date.now();
+    const approverName = user?.displayName || user?.email || 'Admin / Juiz';
+
+    const updatedMatches = matches.map((m) => {
+      if (m.id !== matchId) return m;
+      return {
+        ...m,
+        score1,
+        score2,
+        winnerId,
+        isWO: false,
+        woWinnerId: null,
+        status: 'completed' as const,
+        completedAtMs: m.completedAtMs || now,
+        approvalStatus: 'approved' as const,
+        approvedBy: approverName,
+        approvedAtMs: now,
+        rejectionReason: undefined
+      };
+    });
+
+    if (
+      (format === 'single_elimination' || (format === 'swiss' && swissPhase !== 'swiss')) &&
+      match.nextMatchId &&
+      winnerId
+    ) {
+      const winner = winnerId === match.player1.id ? match.player1 : match.player2;
+      const nextMatchIndex = updatedMatches.findIndex((m) => m.id === match.nextMatchId);
+      if (nextMatchIndex !== -1) {
+        if (!updatedMatches[nextMatchIndex].player1) {
+          updatedMatches[nextMatchIndex].player1 = winner;
+        } else {
+          updatedMatches[nextMatchIndex].player2 = winner;
+        }
+      }
+    }
+
+    if (format === 'copa_pontos_corridos' || format === 'round_robin' || format === 'liga_pontos') {
+      const { participants: updatedParticipants, matches: syncedMatches } = recalculateLeagueStandings(
+        participants,
+        updatedMatches
+      );
+      setMatches(syncedMatches);
+      setParticipants(updatedParticipants);
+      await persistTournament({ matches: syncedMatches, participants: updatedParticipants });
+    } else if (format === 'swiss') {
+      setMatches(updatedMatches);
+      await persistTournament({ matches: updatedMatches });
+      const winPts = parseFloat(swissPtsWin);
+      const tiePts = parseFloat(swissPtsTie);
+      if (isTie) {
+        updateParticipantStats(match.player1.id, tiePts, 0, 0, 1);
+        updateParticipantStats(match.player2.id, tiePts, 0, 0, 1);
+      } else if (winnerId === match.player1.id) {
+        updateParticipantStats(match.player1.id, winPts, 1, 0, 0);
+        updateParticipantStats(match.player2.id, 0, 0, 1, 0);
+      } else {
+        updateParticipantStats(match.player2.id, winPts, 1, 0, 0);
+        updateParticipantStats(match.player1.id, 0, 0, 1, 0);
+      }
+    } else {
+      setMatches(updatedMatches);
+      await persistTournament({ matches: updatedMatches });
+    }
+
+    setAuditViewerMatch(null);
+    setLinkSuccessMessage(`Partida aprovada e oficializada (${score1} x ${score2})!`);
+    setTimeout(() => setLinkSuccessMessage(null), 4000);
+  };
+
+  // Reprovar partida jogada Sem Juiz (mantém ativa e limpa submissões para nova conferência)
+  const handleRejectNoJudgeMatch = async (matchId: string, reason: string) => {
+    if (!canConfigure) return;
+    const updatedMatches = matches.map((m) =>
+      m.id === matchId
+        ? {
+            ...m,
+            status: 'active' as const,
+            approvalStatus: 'rejected' as const,
+            rejectionReason: reason || 'Reprovada pelo Admin/Juiz para conferência',
+            p1SubmittedScore: null,
+            p2SubmittedScore: null,
+            submittedScore1: null,
+            submittedScore2: null
+          }
+        : m
+    );
+    setMatches(updatedMatches);
+    await persistTournament({ matches: updatedMatches });
+    setAuditViewerMatch(null);
+    setLinkSuccessMessage('Partida marcada como reprovada e devolvida para conferência.');
+    setTimeout(() => setLinkSuccessMessage(null), 4000);
+  };
+
+  // Jogador concorda em jogar Sem Juiz diretamente no card da partida (Torneio ou Liga)
+  const handleAgreeNoJudgeOnMatchCard = async (m: Match) => {
+    if (!user || !allowNoJudgeMatches) return;
+    const emailLower = (user.email || '').trim().toLowerCase();
+    const isP1 = Boolean(
+      (m.player1?.userId && m.player1.userId === user.uid) ||
+        (emailLower && m.player1?.userEmail && m.player1.userEmail.trim().toLowerCase() === emailLower)
+    );
+    const isP2 = Boolean(
+      (m.player2?.userId && m.player2.userId === user.uid) ||
+        (emailLower && m.player2?.userEmail && m.player2.userEmail.trim().toLowerCase() === emailLower)
+    );
+    if (!isP1 && !isP2) return;
+
+    setNoJudgeBusyMatchId(m.id);
+    try {
+      const updatedMatch = await agreeNoJudgeModeForMatch(tournamentId, m.id, isP1 ? 1 : 2, true);
+      if (updatedMatch) {
+        setMatches((prev) => prev.map((x) => (x.id === updatedMatch.id ? updatedMatch : x)));
+        setLinkSuccessMessage(
+          updatedMatch.noJudgeMode
+            ? 'Acordo confirmado por ambos! Vocês já podem entrar na sala e jogar Sem Juiz.'
+            : 'Seu acordo Sem Juiz foi salvo! Aguardando o adversário concordar.'
+        );
+        setTimeout(() => setLinkSuccessMessage(null), 4500);
+      }
+    } catch (err: any) {
+      console.error('Erro ao concordar Sem Juiz:', err);
+    } finally {
+      setNoJudgeBusyMatchId(null);
     }
   };
 
@@ -1933,20 +2086,39 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
     const isWO = Boolean(match.isWO);
     const isLiveNow = isMatchCurrentlyLive(match);
     const liveInfo = liveRoomsByMatchId[match.id];
+    const emailLower = (user?.email || '').trim().toLowerCase();
+    const mySlotInMatch: 1 | 2 | null =
+      user &&
+      ((match.player1?.userId && match.player1.userId === user.uid) ||
+        (emailLower && match.player1?.userEmail?.trim().toLowerCase() === emailLower))
+        ? 1
+        : user &&
+            ((match.player2?.userId && match.player2.userId === user.uid) ||
+              (emailLower && match.player2?.userEmail?.trim().toLowerCase() === emailLower))
+          ? 2
+          : null;
+    const auditShotsCount = match.auditRecord?.screenshots?.length || 0;
+    const hasAuditData = Boolean(
+      auditShotsCount > 0 ||
+        match.auditRecord?.matchStartedAtMs ||
+        match.approvalStatus === 'pending_approval'
+    );
     
     return (
       <div
         key={match.id}
         className={`bg-[#242424] rounded-xl border overflow-hidden shadow-lg flex flex-col transition ${
-          isLiveNow
-            ? 'border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.3)]'
-            : 'border-[#333]'
+          match.approvalStatus === 'pending_approval' && !isCompleted
+            ? 'border-amber-400 shadow-[0_0_18px_rgba(245,158,11,0.28)]'
+            : isLiveNow
+              ? 'border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.3)]'
+              : 'border-[#333]'
         }`}
       >
         {/* Top bar: MD3 & Referee & Live Assistir / Online Duel Button */}
         {!match.isBye && match.player1 && match.player2 && (
           <div className="px-2.5 py-1.5 bg-[#191919] border-b border-[#333] flex items-center justify-between gap-2 text-[10px]">
-            <div className="flex items-center gap-1.5 text-slate-400 min-w-0">
+            <div className="flex items-center gap-1.5 text-slate-400 min-w-0 flex-wrap">
               {isLiveNow ? (
                 <span className="px-1.5 py-0.5 rounded bg-red-600 text-white font-mono font-black flex items-center gap-1 animate-pulse">
                   <Radio size={10} /> AO VIVO
@@ -1956,7 +2128,17 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                   MD3
                 </span>
               )}
-              {match.refereeName && (
+              {match.noJudgeMode && (
+                <span className="px-1.5 py-0.5 rounded bg-emerald-950/90 text-emerald-300 border border-emerald-500/40 font-bold flex items-center gap-0.5">
+                  <ShieldCheck size={9} /> Sem Juiz
+                </span>
+              )}
+              {match.approvalStatus === 'pending_approval' && !isCompleted && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/60 font-black animate-pulse">
+                  ⏳ Aprovar ({match.submittedScore1 ?? 0}x{match.submittedScore2 ?? 0})
+                </span>
+              )}
+              {match.refereeName && !match.noJudgeMode && (
                 <span className="truncate text-amber-300 flex items-center gap-1">
                   <Gavel size={10} /> {match.refereeName}
                 </span>
@@ -1967,32 +2149,47 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                 </span>
               )}
             </div>
-            <button
-              onClick={() =>
-                handleOpenMatchBroadcast(match, !canConfigure ? 'spectator' : undefined)
-              }
-              className={`px-2.5 py-1 rounded font-black flex items-center gap-1 shrink-0 shadow transition ${
-                isLiveNow
-                  ? 'bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white animate-pulse'
-                  : 'bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 text-white'
-              }`}
-              title={
-                isLiveNow
-                  ? 'Assistir Partida Ao Vivo Agora'
-                  : !canConfigure
-                  ? 'Assistir Partida / Entrar como Espectador'
-                  : 'Abrir Sala de Duelo Online & Transmissão'
-              }
-            >
-              {isLiveNow ? <Radio size={11} /> : !canConfigure ? <Eye size={11} /> : <Video size={11} />}
-              <span>
-                {isLiveNow
-                  ? 'Assistir Ao Vivo'
-                  : !canConfigure
-                  ? 'Assistir Partida'
-                  : 'Duelo Online'}
-              </span>
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              {hasAuditData && (canConfigure || mySlotInMatch) && (
+                <button
+                  type="button"
+                  onClick={() => setAuditViewerMatch(match)}
+                  className="px-2 py-1 rounded bg-amber-950/80 hover:bg-amber-900 border border-amber-500/40 text-amber-200 font-bold flex items-center gap-1 cursor-pointer"
+                  title="Conferir prints automáticos e horários desta partida"
+                >
+                  <Camera size={10} />
+                  <span>{auditShotsCount}</span>
+                </button>
+              )}
+              <button
+                onClick={() => handleOpenMatchBroadcast(match)}
+                className={`px-2.5 py-1 rounded font-black flex items-center gap-1 shrink-0 shadow transition cursor-pointer ${
+                  isLiveNow
+                    ? 'bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white animate-pulse'
+                    : 'bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 text-white'
+                }`}
+                title={
+                  mySlotInMatch
+                    ? 'Entrar na Sala de Duelo Online como Jogador'
+                    : isLiveNow
+                      ? 'Assistir Partida Ao Vivo Agora'
+                      : !canConfigure
+                        ? 'Assistir Partida / Entrar como Espectador'
+                        : 'Abrir Sala de Duelo Online & Transmissão'
+                }
+              >
+                {isLiveNow ? <Radio size={11} /> : mySlotInMatch ? <Video size={11} /> : !canConfigure ? <Eye size={11} /> : <Video size={11} />}
+                <span>
+                  {mySlotInMatch
+                    ? `Jogar (P${mySlotInMatch})`
+                    : isLiveNow
+                      ? 'Assistir Ao Vivo'
+                      : !canConfigure
+                        ? 'Assistir Partida'
+                        : 'Duelo Online'}
+                </span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -2116,10 +2313,31 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
             </button>
           </div>
         )}
+        {/* Acordo Sem Juiz no card (para P1/P2 em Torneios Mata-mata / Suíço) */}
+        {!isCompleted && !match.isBye && match.player1 && match.player2 && allowNoJudgeMatches && mySlotInMatch && !match.noJudgeMode && (
+          <div className="bg-[#14171f] px-2.5 py-1.5 border-t border-emerald-500/25 flex items-center justify-between gap-2 text-[10px]">
+            <span className="text-emerald-200">
+              {(mySlotInMatch === 1 && match.p1NoJudgeAgreed) || (mySlotInMatch === 2 && match.p2NoJudgeAgreed)
+                ? '✓ Você concordou em jogar Sem Juiz (aguardando adversário)'
+                : 'Querem jogar Sem Juiz (salva p/ aprovação)?'}
+            </span>
+            {!((mySlotInMatch === 1 && match.p1NoJudgeAgreed) || (mySlotInMatch === 2 && match.p2NoJudgeAgreed)) && (
+              <button
+                type="button"
+                disabled={noJudgeBusyMatchId === match.id}
+                onClick={() => void handleAgreeNoJudgeOnMatchCard(match)}
+                className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                Concordar Sem Juiz
+              </button>
+            )}
+          </div>
+        )}
+
         {isCompleted && !match.isBye && (
           <div className="bg-[#1a1a1a] px-2.5 py-1.5 flex items-center justify-between border-t border-[#333] text-[10px]">
             <span className="text-emerald-400 font-bold">
-              {isWO ? 'Encerrado por W.O. (+3 pts)' : 'Resultado Confirmado'}
+              {isWO ? 'Encerrado por W.O. (+3 pts)' : match.approvalStatus === 'approved' ? 'Aprovado pelo Admin/Juiz' : 'Resultado Confirmado'}
             </span>
             {canConfigure && (
               <button
@@ -2211,6 +2429,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
             leagueInitialPoints={leagueInitialPoints}
             leagueKFactor={leagueKFactor}
             leagueWinBonusPoints={leagueWinBonusPoints}
+            allowNoJudgeMatches={allowNoJudgeMatches}
             onJoinAsCurrentUser={handleAddMyselfAndLink}
             onOpenAuth={onOpenAuth}
             onOpenMatchBroadcast={(m) => handleOpenMatchBroadcast(m)}
@@ -2621,16 +2840,35 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
             const isLiveNow = isMatchCurrentlyLive(m);
             const liveInfo = liveRoomsByMatchId[m.id];
+            const emailLower = (user?.email || '').trim().toLowerCase();
+            const mySlotInCopaMatch: 1 | 2 | null =
+              user &&
+              ((p1.userId && p1.userId === user.uid) ||
+                (emailLower && p1.userEmail?.trim().toLowerCase() === emailLower))
+                ? 1
+                : user &&
+                    ((p2.userId && p2.userId === user.uid) ||
+                      (emailLower && p2.userEmail?.trim().toLowerCase() === emailLower))
+                  ? 2
+                  : null;
+            const copaAuditShots = m.auditRecord?.screenshots?.length || 0;
+            const copaHasAudit = Boolean(
+              copaAuditShots > 0 ||
+                m.auditRecord?.matchStartedAtMs ||
+                m.approvalStatus === 'pending_approval'
+            );
 
             return (
               <div
                 key={m.id}
                 className={`rounded-2xl border p-4 transition shadow-lg ${
-                  isLiveNow
-                    ? 'bg-gradient-to-r from-[#241320] via-[#1c132b] to-[#241320] border-2 border-red-500 shadow-[0_0_25px_rgba(239,68,68,0.28)]'
-                    : isCompleted
-                    ? 'bg-[#181622] border-emerald-500/35'
-                    : 'bg-[#221e2e] border-purple-500/35 hover:border-amber-400/50'
+                  m.approvalStatus === 'pending_approval' && !isCompleted
+                    ? 'bg-gradient-to-r from-amber-950/45 via-[#1c1626] to-amber-950/35 border-2 border-amber-400 shadow-[0_0_22px_rgba(245,158,11,0.22)]'
+                    : isLiveNow
+                      ? 'bg-gradient-to-r from-[#241320] via-[#1c132b] to-[#241320] border-2 border-red-500 shadow-[0_0_25px_rgba(239,68,68,0.28)]'
+                      : isCompleted
+                        ? 'bg-[#181622] border-emerald-500/35'
+                        : 'bg-[#221e2e] border-purple-500/35 hover:border-amber-400/50'
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -2639,6 +2877,21 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                     <span className="px-2.5 py-1 rounded-lg bg-purple-950 border border-purple-500/40 text-amber-300 font-mono font-black text-xs">
                       RODADA {m.round} • MD3
                     </span>
+                    {m.noJudgeMode && (
+                      <span className="px-2.5 py-1 rounded-lg bg-emerald-950/90 border border-emerald-500/50 text-emerald-300 font-bold text-[10px] flex items-center gap-1">
+                        <ShieldCheck size={12} /> SEM JUIZ (ACORDO)
+                      </span>
+                    )}
+                    {m.approvalStatus === 'pending_approval' && !isCompleted && (
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-200 font-black text-[10px] flex items-center gap-1 animate-pulse">
+                        <Clock size={12} /> AGUARDANDO APROVAÇÃO ({m.submittedScore1 ?? 0} x {m.submittedScore2 ?? 0})
+                      </span>
+                    )}
+                    {m.approvalStatus === 'rejected' && !isCompleted && (
+                      <span className="px-2.5 py-1 rounded-lg bg-red-950/80 border border-red-500/50 text-red-200 font-bold text-[10px]">
+                        ⚠ Reprovada: {m.rejectionReason || 'Conferência necessária'}
+                      </span>
+                    )}
                     {m.isManualEntry && (
                       <span className="px-2 py-1 rounded-lg bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 font-mono font-bold text-[10px]">
                         PARTIDA PRESENCIAL / MANUAL
@@ -2792,26 +3045,79 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                       </button>
                     )}
 
+                    {/* Acordo Sem Juiz no card (Torneio ou Liga) */}
+                    {!isCompleted && allowNoJudgeMatches && mySlotInCopaMatch && !m.noJudgeMode && (
+                      ((mySlotInCopaMatch === 1 && m.p1NoJudgeAgreed) ||
+                        (mySlotInCopaMatch === 2 && m.p2NoJudgeAgreed)) ? (
+                        <span className="px-3 py-2 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5">
+                          <ShieldCheck size={13} />
+                          <span>Sem Juiz: Aguardando Adversário</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={noJudgeBusyMatchId === m.id}
+                          onClick={() => void handleAgreeNoJudgeOnMatchCard(m)}
+                          className="px-3 py-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-800 border border-emerald-500/50 text-emerald-200 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                          title="Ambos concordando, vocês jogam sem juiz e a partida fica salva para aprovação posterior"
+                        >
+                          <ShieldCheck size={13} />
+                          <span>Concordar: Sem Juiz</span>
+                        </button>
+                      )
+                    )}
+
+                    {/* Botão de Auditoria (Prints Automáticos & Horários) */}
+                    {copaHasAudit && (canConfigure || mySlotInCopaMatch) && (
+                      <button
+                        type="button"
+                        onClick={() => setAuditViewerMatch(m)}
+                        className={`px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 border transition cursor-pointer ${
+                          m.approvalStatus === 'pending_approval' && canConfigure
+                            ? 'bg-amber-500 hover:bg-amber-400 border-amber-300 text-slate-950 font-black shadow-lg'
+                            : 'bg-amber-950/70 hover:bg-amber-900 border-amber-500/45 text-amber-200'
+                        }`}
+                        title="Conferir prints automáticos da partida e horários de início/rodadas/fim"
+                      >
+                        <Camera size={13} />
+                        <span>
+                          {m.approvalStatus === 'pending_approval' && canConfigure
+                            ? `Conferir & Aprovar (${copaAuditShots})`
+                            : `Prints & Horários (${copaAuditShots})`}
+                        </span>
+                      </button>
+                    )}
+
                     {!canConfigure ? (
                       <button
-                        onClick={() => handleOpenMatchBroadcast(m, 'spectator')}
-                        className={`px-4 py-2 rounded-xl font-black text-xs flex items-center gap-2 shadow-lg transition active:scale-95 ${
-                          isLiveNow
-                            ? 'bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white border border-red-300 shadow-[0_0_20px_rgba(239,68,68,0.5)]'
-                            : 'bg-gradient-to-r from-emerald-600 via-cyan-600 to-purple-600 hover:from-emerald-500 hover:to-purple-500 text-white'
+                        onClick={() => handleOpenMatchBroadcast(m)}
+                        className={`px-4 py-2 rounded-xl font-black text-xs flex items-center gap-2 shadow-lg transition active:scale-95 cursor-pointer ${
+                          mySlotInCopaMatch
+                            ? 'bg-gradient-to-r from-cyan-600 via-purple-600 to-amber-500 hover:from-cyan-500 hover:to-amber-400 text-white'
+                            : isLiveNow
+                              ? 'bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white border border-red-300 shadow-[0_0_20px_rgba(239,68,68,0.5)]'
+                              : 'bg-gradient-to-r from-emerald-600 via-cyan-600 to-purple-600 hover:from-emerald-500 hover:to-purple-500 text-white'
                         }`}
                       >
-                        {isLiveNow ? <Radio size={14} className="animate-pulse" /> : <Eye size={14} />}
+                        {mySlotInCopaMatch ? (
+                          <Tv size={14} />
+                        ) : isLiveNow ? (
+                          <Radio size={14} className="animate-pulse" />
+                        ) : (
+                          <Eye size={14} />
+                        )}
                         <span>
-                          {isLiveNow
-                            ? '🔴 Assistir Partida Ao Vivo'
-                            : 'Assistir Partida / Sala Online'}
+                          {mySlotInCopaMatch
+                            ? `Entrar no Duelo (Jogador P${mySlotInCopaMatch})`
+                            : isLiveNow
+                              ? '🔴 Assistir Partida Ao Vivo'
+                              : 'Assistir Partida / Sala Online'}
                         </span>
                       </button>
                     ) : (
                       <button
                         onClick={() => handleOpenMatchBroadcast(m)}
-                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 via-purple-600 to-amber-500 hover:from-cyan-500 hover:to-amber-400 text-white font-black text-xs flex items-center gap-2 shadow-lg transition active:scale-95"
+                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 via-purple-600 to-amber-500 hover:from-cyan-500 hover:to-amber-400 text-white font-black text-xs flex items-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
                       >
                         <Tv size={14} />
                         <span>Sala de Duelo Online & Transmissão (2 Câmeras)</span>
@@ -4606,6 +4912,36 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                         </div>
                       </div>
                     )}
+
+                    {/* Permissão de Partidas Sem Juiz (Torneio & Liga) */}
+                    <div className="mt-4 p-4 rounded-xl bg-emerald-950/25 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <ShieldCheck size={16} className="text-emerald-400 shrink-0" />
+                          <span className="text-sm font-bold text-white">
+                            Permitir Partidas Sem Juiz (Acordo + Aprovação Posterior)
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-300 leading-relaxed">
+                          Quando ativo, ambos os jogadores podem entrar em acordo para jogar sem juiz ao vivo. A plataforma tira <b>prints automáticos</b> (início, -10 de vida, ≤5 de vida, 0 de vida e Jogo 2/3) e registra todos os <b>horários</b> para você aprovar antes de oficializar os pontos.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextVal = !allowNoJudgeMatches;
+                          setAllowNoJudgeMatches(nextVal);
+                          persistTournament({ allowNoJudgeMatches: nextVal });
+                        }}
+                        className={`px-4 py-2 rounded-xl font-black text-xs transition shrink-0 cursor-pointer ${
+                          allowNoJudgeMatches
+                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow'
+                            : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                        }`}
+                      >
+                        {allowNoJudgeMatches ? '✓ Permitido' : 'Desativado'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -5045,6 +5381,101 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                       </button>
                     </div>
                   ) : null}
+
+                  {/* FILA DE APROVAÇÃO: PARTIDAS JOGADAS SEM JUIZ (TORNEIO & LIGA) */}
+                  {(() => {
+                    const pendingApprovalMatches = matches.filter(
+                      (m) => m.approvalStatus === 'pending_approval' && m.status !== 'completed'
+                    );
+                    if (pendingApprovalMatches.length === 0) return null;
+                    return (
+                      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-950/75 via-[#1d1424] to-amber-950/60 border-2 border-amber-400/80 shadow-2xl space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-500/30 pb-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow">
+                              <ShieldCheck size={20} />
+                            </div>
+                            <div>
+                              <h4 className="text-sm sm:text-base font-black text-amber-300 uppercase tracking-wide">
+                                Partidas Sem Juiz Aguardando Aprovação ({pendingApprovalMatches.length})
+                              </h4>
+                              <p className="text-xs text-amber-100/85">
+                                {canConfigure
+                                  ? 'Confira os prints automáticos da plataforma e os horários registrados antes de aprovar o placar oficial.'
+                                  : 'Estas partidas foram finalizadas por acordo entre os jogadores e aguardam aprovação do Admin/Juiz.'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                          {pendingApprovalMatches.map((pm) => {
+                            const s1 = pm.submittedScore1 ?? pm.score1 ?? 0;
+                            const s2 = pm.submittedScore2 ?? pm.score2 ?? 0;
+                            const shotsCount = pm.auditRecord?.screenshots?.length || 0;
+                            return (
+                              <div
+                                key={pm.id}
+                                className="p-3.5 rounded-xl bg-black/55 border border-amber-500/45 flex flex-col justify-between gap-3"
+                              >
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-sm font-black text-white truncate">
+                                      {pm.player1?.name || 'P1'}{' '}
+                                      <span className="text-amber-300 font-mono px-1.5">
+                                        {s1} x {s2}
+                                      </span>{' '}
+                                      {pm.player2?.name || 'P2'}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded bg-purple-950 border border-purple-500/40 text-[10px] font-mono text-purple-200 shrink-0">
+                                      R{pm.round}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-300">
+                                    <span className="flex items-center gap-1 text-emerald-300">
+                                      <Camera size={12} /> {shotsCount} print(s)
+                                    </span>
+                                    {pm.auditRecord?.matchStartedAtMs && (
+                                      <span className="flex items-center gap-1">
+                                        <Clock size={11} className="text-amber-400" />
+                                        Início: {formatAuditDateTime(pm.auditRecord.matchStartedAtMs)}
+                                      </span>
+                                    )}
+                                    {pm.auditRecord?.matchEndedAtMs && (
+                                      <span>
+                                        Fim: {formatAuditDateTime(pm.auditRecord.matchEndedAtMs)}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {canConfigure && (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setAuditViewerMatch(pm)}
+                                      className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                    >
+                                      <Camera size={13} />
+                                      <span>Conferir Prints & Horários</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleApproveNoJudgeMatch(pm.id, s1, s2)}
+                                      className="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-1 cursor-pointer"
+                                    >
+                                      <CheckCircle2 size={13} />
+                                      <span>Aprovar ({s1}x{s2})</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Leaderboard View */}
                   {(format === 'swiss' || format === 'round_robin' || format === 'copa_pontos_corridos' || format === 'liga_pontos' || format === 'leaderboard') && (
@@ -5501,7 +5932,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
           }}
           tournamentId={tournamentId}
           tournamentName={name || 'Copa Light Dark TCG'}
-          match={activeOnlineDuelMatch}
+          match={matches.find((m) => m.id === activeOnlineDuelMatch.id) || activeOnlineDuelMatch}
           allCards={allCards}
           isAdminOrCreator={
             canManageTournaments ||
@@ -5513,12 +5944,30 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
           currentUserName={user?.displayName || undefined}
           referees={referees}
           initialRole={initialBroadcastRole}
+          allowNoJudgeMatches={allowNoJudgeMatches}
+          onNoJudgeMatchUpdated={(updatedMatch) => {
+            setMatches((prev) =>
+              prev.map((m) => (m.id === updatedMatch.id ? updatedMatch : m))
+            );
+          }}
           onLiveStatusChange={(matchId, nextLive) => {
             handleUpdateMatchLiveFlag(matchId, nextLive);
           }}
           onSaveMatchScore={(matchId, s1, s2, opts) => {
             handleSetMatchResult(matchId, s1, s2, opts);
           }}
+        />
+      )}
+
+      {/* MODAL DE AUDITORIA: PRINTS AUTOMÁTICOS, HORÁRIOS & APROVAÇÃO DE PARTIDA SEM JUIZ */}
+      {auditViewerMatch && (
+        <MatchAuditViewerModal
+          isOpen={Boolean(auditViewerMatch)}
+          onClose={() => setAuditViewerMatch(null)}
+          match={matches.find((m) => m.id === auditViewerMatch.id) || auditViewerMatch}
+          canApprove={canConfigure}
+          onApprove={handleApproveNoJudgeMatch}
+          onReject={handleRejectNoJudgeMatch}
         />
       )}
 

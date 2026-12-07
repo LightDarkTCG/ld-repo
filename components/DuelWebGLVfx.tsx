@@ -1922,6 +1922,7 @@ export const StageWebGLVfx: React.FC<StageWebGLVfxProps> = ({
     domEl.style.width = '100%';
     domEl.style.height = '100%';
     domEl.style.display = 'block';
+    domEl.style.opacity = '0';
     mount.innerHTML = '';
     mount.appendChild(domEl);
 
@@ -2286,6 +2287,7 @@ export const StageWebGLVfx: React.FC<StageWebGLVfxProps> = ({
         }
       } else {
         renderer.clear();
+        domEl.style.opacity = '0';
         running = false;
       }
     };
@@ -2293,11 +2295,17 @@ export const StageWebGLVfx: React.FC<StageWebGLVfxProps> = ({
     const wake = () => {
       if (disposed || running) return;
       running = true;
+      domEl.style.opacity = '1';
       lastMs = performance.now();
       tick();
     };
     wakeLoopRef.current = wake;
-    if (hasActiveEffect()) wake();
+    if (hasActiveEffect()) {
+      wake();
+    } else {
+      renderer.clear();
+      domEl.style.opacity = '0';
+    }
 
     return () => {
       disposed = true;

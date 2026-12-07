@@ -18,17 +18,28 @@ import {
   ArrowUp,
   ArrowDown,
   Crown,
-  Package
+  Package,
+  Ticket,
+  Trophy,
+  Gift
 } from 'lucide-react';
 import {
   ExclusiveProduct,
   CardData,
   ProductMediaItem,
   FeaturedRareCardsConfig,
-  FeaturedRareCardItem
+  FeaturedRareCardItem,
+  RafflePublicConfig
 } from '../types';
 import { parseDeckFromCode } from '../deckUtils';
 import { uploadMarketplaceImage } from '../storeService';
+import {
+  DEFAULT_RAFFLE_PRIZE_IMAGE,
+  DEFAULT_RAFFLE_PUBLIC_CONFIG,
+  formatRaffleDateBR,
+  getDaysUntilRaffle,
+  isProductEligibleForRaffle
+} from '../raffleService';
 import { ArcaneCyberTextureLayer, CyberArcaneCornerFrame, ThemeTextureSlot } from './ArcaneCyberTheme';
 
 interface NovidadesSectionProps {
@@ -40,14 +51,18 @@ interface NovidadesSectionProps {
   showPlaceholderBadge?: boolean;
   onConfigureTexture?: (slotId: string) => void;
   rareCardsConfig?: FeaturedRareCardsConfig;
+  raffleConfig?: RafflePublicConfig;
   isAdmin?: boolean;
   onSaveRareCardsConfig?: (config: FeaturedRareCardsConfig) => Promise<void>;
   onSaveProducts?: (nextProducts: ExclusiveProduct[]) => Promise<void>;
   onOpenCatalog?: () => void;
+  onOpenStore?: () => void;
+  onOpenRaffleAdmin?: () => void;
   externalOpenManagerSignal?: number;
 }
 
 type CarouselSlide =
+  | { kind: 'raffle'; config: RafflePublicConfig }
   | { kind: 'product'; product: ExclusiveProduct; productIndex: number }
   | { kind: 'rare_showcase'; cards: FeaturedRareCardItem[]; focusStartIndex: number; occurrenceIndex: number };
 
@@ -91,11 +106,34 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
   showPlaceholderBadge,
   onConfigureTexture,
   rareCardsConfig,
+  raffleConfig,
   isAdmin = false,
   onSaveRareCardsConfig,
   onSaveProducts,
+  onOpenStore,
+  onOpenRaffleAdmin,
   externalOpenManagerSignal
 }) => {
+  const effectiveRaffleConfig = useMemo<RafflePublicConfig>(() => {
+    return {
+      ...DEFAULT_RAFFLE_PUBLIC_CONFIG,
+      ...(raffleConfig || {})
+    };
+  }, [raffleConfig]);
+
+  const showRaffleSlide =
+    effectiveRaffleConfig.isEnabled !== false && effectiveRaffleConfig.showInHomeCarousel !== false;
+
+  const raffleEligibleProducts = useMemo(() => {
+    return products.filter(
+      (p) =>
+        p &&
+        p.isActive !== false &&
+        !p.isHiddenFromStore &&
+        isProductEligibleForRaffle(p, effectiveRaffleConfig, products)
+    );
+  }, [products, effectiveRaffleConfig]);
+
   // Only products that are active, visible in store, AND have showInHomeCarousel !== false
   const activeCarouselProducts = useMemo(() => {
     return products.filter(
@@ -154,6 +192,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
   // Build carousel slides (bounded and clean — never creates hundreds of slides)
   const carouselSlides = useMemo<CarouselSlide[]>(() => {
     const slides: CarouselSlide[] = [];
+    if (showRaffleSlide) {
+      slides.push({ kind: 'raffle', config: effectiveRaffleConfig });
+    }
     const hasRareSlide = isRareShowcaseEnabled && effectiveRareCards.length > 0;
 
     if (!hasRareSlide) {
@@ -214,10 +255,18 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     });
 
     return slides;
-  }, [activeCarouselProducts, effectiveRareCards, isRareShowcaseEnabled, frequencyMode]);
+  }, [
+    showRaffleSlide,
+    effectiveRaffleConfig,
+    activeCarouselProducts,
+    effectiveRareCards,
+    isRareShowcaseEnabled,
+    frequencyMode
+  ]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isRareListModalOpen, setIsRareListModalOpen] = useState(false);
+  const [isRaffleModalOpen, setIsRaffleModalOpen] = useState(false);
   const [inspectingRareCard, setInspectingRareCard] = useState<FeaturedRareCardItem | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [noticeProduct, setNoticeProduct] = useState<ExclusiveProduct | null>(null);
@@ -294,6 +343,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
       isPaused ||
       isManagerOpen ||
       isRareListModalOpen ||
+      isRaffleModalOpen ||
       Boolean(inspectingRareCard)
     ) {
       return;
@@ -306,7 +356,15 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [carouselSlides.length, isPaused, currentIndex, isManagerOpen, isRareListModalOpen, inspectingRareCard]);
+  }, [
+    carouselSlides.length,
+    isPaused,
+    currentIndex,
+    isManagerOpen,
+    isRareListModalOpen,
+    isRaffleModalOpen,
+    inspectingRareCard
+  ]);
 
   const handlePrev = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -905,6 +963,154 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     );
   };
 
+  // Renders the official Raffle / Sorteio Slide — strict fixed height (h-[460px] md:h-[390px])
+  const renderRaffleSlide = (cfg: RafflePublicConfig, slideIdx: number, totalSlides: number) => {
+    const prizeImage = cfg.prizeImageUrl?.trim() || DEFAULT_RAFFLE_PRIZE_IMAGE;
+    const formattedDate = formatRaffleDateBR(cfg.drawDate);
+    const daysLeft = getDaysUntilRaffle(cfg.drawDate);
+    const countdownLabel =
+      daysLeft > 1
+        ? `Faltam ${daysLeft} dias`
+        : daysLeft === 1
+        ? 'Falta 1 dia'
+        : daysLeft === 0
+        ? 'É hoje!'
+        : 'Sorteio encerrado';
+
+    return (
+      <div
+        onClick={() => setIsRaffleModalOpen(true)}
+        className="cyber-arcane-box h-[460px] md:h-[390px] w-full flex flex-col md:flex-row overflow-hidden cursor-pointer group/raffle relative bg-[#07060d] border border-amber-500/50 shadow-[0_0_45px_rgba(245,158,11,0.16)] transition-all duration-300 hover:border-amber-400/80"
+      >
+        <CyberArcaneCornerFrame />
+
+        {/* Left: Full-bleed Prize Showcase Image with crisp Date Stamp */}
+        <div className="relative w-full md:w-[48%] h-[188px] md:h-full shrink-0 overflow-hidden bg-slate-950 border-b md:border-b-0 md:border-r border-amber-500/25">
+          <img
+            src={prizeImage}
+            alt={cfg.prizeName || cfg.title}
+            className="w-full h-full object-cover object-center transition-transform duration-700 group-hover/raffle:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#07060d] via-[#07060d]/25 to-transparent md:bg-gradient-to-r md:from-transparent md:via-[#07060d]/15 md:to-[#07060d]/85 pointer-events-none" />
+
+          {/* Crisp Draw Date Stamp */}
+          <div className="absolute top-3 left-3 sm:top-4 sm:left-4 bg-[#090712]/90 backdrop-blur-md border border-amber-400/60 px-3 py-1.5 shadow-lg">
+            <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-amber-300/90">
+              <Calendar size={11} className="text-amber-400" />
+              <span>Data do Sorteio</span>
+            </div>
+            <div className="text-base sm:text-lg font-black text-white tracking-wider tabular-nums leading-tight">
+              {formattedDate}
+              {cfg.drawTime ? (
+                <span className="ml-1.5 text-xs font-mono font-bold text-amber-300">
+                  · {cfg.drawTime}
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Slide counter on mobile */}
+          <div className="md:hidden absolute top-3 right-3 px-2 py-0.5 bg-black/80 border border-slate-700 text-[10px] font-mono text-slate-300">
+            {slideIdx + 1}/{totalSlides}
+          </div>
+        </div>
+
+        {/* Right: Editorial Details, Rule Summary & Actions */}
+        <div className="flex-1 min-w-0 flex flex-col justify-between p-4 sm:p-6 md:p-7 relative z-10">
+          <div className="space-y-2.5 sm:space-y-3">
+            {/* Eyebrow & Countdown */}
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.18em]">
+              <span className="inline-flex items-center gap-1.5 text-amber-400 font-bold">
+                <Trophy size={13} />
+                <span>Sorteio Oficial</span>
+              </span>
+              <div className="flex items-center gap-2.5">
+                <span className="text-emerald-300 font-bold">{countdownLabel}</span>
+                <span className="hidden md:inline text-slate-500">
+                  {slideIdx + 1}/{totalSlides}
+                </span>
+              </div>
+            </div>
+
+            {/* Title & Prize Name */}
+            <div>
+              <h3 className="text-lg sm:text-2xl md:text-[26px] font-black text-white leading-tight tracking-tight line-clamp-2 group-hover/raffle:text-amber-100 transition-colors">
+                {cfg.title || 'Grande Sorteio Oficial Light Dark TCG'}
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1.5 line-clamp-1">
+                <Gift size={14} className="shrink-0 text-amber-400" />
+                <span>Prêmio: {cfg.prizeName || 'Kit Especial de Colecionador Light Dark TCG'}</span>
+              </p>
+            </div>
+
+            {/* Rule Explanation */}
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed line-clamp-2 md:line-clamp-3">
+              {cfg.subtitle ||
+                'Cada produto participante comprado na loja gera 1 ticket! Comprou 5 itens participantes, garante 5 tickets no sorteio.'}
+            </p>
+
+            {/* Key Stats Strip / Winner Banner */}
+            {cfg.lastOfficialWinner ? (
+              <div className="px-3 py-2 bg-emerald-950/70 border border-emerald-500/40 text-xs flex items-center justify-between gap-2">
+                <span className="text-emerald-300 font-mono uppercase tracking-wider text-[10px]">
+                  Vencedor Oficial
+                </span>
+                <span className="font-black text-white truncate">
+                  {cfg.lastOfficialWinner.winnerName} · Ticket #{String(cfg.lastOfficialWinner.winningTicketNumber).padStart(4, '0')}
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] font-mono text-slate-300 border-t border-slate-800/80">
+                <span className="inline-flex items-center gap-1.5 text-amber-200">
+                  <Ticket size={13} className="text-amber-400" />
+                  <strong>1 unidade = 1 ticket</strong>
+                </span>
+                <span className="text-slate-400">
+                  {raffleEligibleProducts.length}{' '}
+                  {raffleEligibleProducts.length === 1 ? 'produto participante' : 'produtos participantes'}
+                </span>
+                {typeof cfg.totalTicketsActive === 'number' && cfg.totalTicketsActive > 0 && (
+                  <span className="text-emerald-300 font-bold">
+                    {cfg.totalTicketsActive} tickets ativos
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Actions Row */}
+          <div className="flex flex-wrap items-center gap-2.5 pt-3">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsRaffleModalOpen(true);
+              }}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm uppercase tracking-wider transition shadow-[0_0_20px_rgba(245,158,11,0.3)] cursor-pointer"
+            >
+              <Ticket size={15} />
+              <span>Ver Produtos & Regras</span>
+            </button>
+
+            {onOpenStore && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenStore();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-slate-900/90 hover:bg-purple-900/60 border border-slate-700 hover:border-purple-400/60 text-slate-100 font-bold text-xs sm:text-sm transition cursor-pointer"
+              >
+                <ShoppingCart size={14} className="text-amber-400" />
+                <span>Ir para a Loja</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <section
       id="novidades"
@@ -950,6 +1156,16 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                   <Plus size={14} />
                   <span>+ Adicionar Cartas Raras</span>
                 </button>
+                {onOpenRaffleAdmin && (
+                  <button
+                    type="button"
+                    onClick={onOpenRaffleAdmin}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition cursor-pointer"
+                  >
+                    <Ticket size={13} />
+                    <span>Gerenciar Sorteio</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -990,7 +1206,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
 
           {/* Active Slide Content (Strict Fixed Height!) */}
           {currentSlide ? (
-            currentSlide.kind === 'rare_showcase'
+            currentSlide.kind === 'raffle'
+              ? renderRaffleSlide(currentSlide.config, currentIndex, carouselSlides.length)
+              : currentSlide.kind === 'rare_showcase'
               ? renderRareShowcaseSlide(currentSlide.cards, currentIndex, carouselSlides.length)
               : renderProductSlide(currentSlide.product, currentIndex, carouselSlides.length)
           ) : (
@@ -1014,6 +1232,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
           <div className="h-8 flex items-center justify-center gap-2 mt-3 overflow-hidden">
             {carouselSlides.length > 1 && carouselSlides.length <= 16 ? (
               carouselSlides.map((slide, idx) => {
+                const isRaffle = slide.kind === 'raffle';
                 const isRare = slide.kind === 'rare_showcase';
                 const isActive = currentIndex === idx;
                 return (
@@ -1022,15 +1241,21 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                     onClick={() => setCurrentIndex(idx)}
                     className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer shrink-0 ${
                       isActive
-                        ? isRare
+                        ? isRaffle
+                          ? 'w-10 bg-gradient-to-r from-emerald-400 via-amber-400 to-yellow-400 shadow-[0_0_12px_rgba(245,158,11,0.85)]'
+                          : isRare
                           ? 'w-9 bg-gradient-to-r from-amber-400 to-yellow-500 shadow-[0_0_10px_rgba(245,158,11,0.8)]'
                           : 'w-7 bg-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.5)]'
+                        : isRaffle
+                        ? 'w-3 bg-emerald-400/60 hover:bg-amber-400'
                         : isRare
                         ? 'w-2.5 bg-amber-500/50 hover:bg-amber-400'
                         : 'w-2.5 bg-slate-700 hover:bg-slate-500'
                     }`}
                     title={
-                      isRare
+                      isRaffle
+                        ? `${slide.config.title || 'Sorteio Oficial'} (${formatRaffleDateBR(slide.config.drawDate)})`
+                        : isRare
                         ? `${rareShowcaseTitle} (${idx + 1})`
                         : `${slide.product.title || 'Produto'} (${idx + 1})`
                     }
@@ -1894,6 +2119,190 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
             >
               Entendido
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Raffle Details & Participating Products Modal */}
+      {isRaffleModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/90 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => setIsRaffleModalOpen(false)}
+        >
+          <div
+            className="bg-[#08070f] border border-amber-500/60 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-[0_0_60px_rgba(245,158,11,0.25)] relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-amber-500/30 bg-[#0d0a18] shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Trophy size={20} className="text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-300">
+                    Sorteio Oficial · {formatRaffleDateBR(effectiveRaffleConfig.drawDate)}
+                    {effectiveRaffleConfig.drawTime ? ` às ${effectiveRaffleConfig.drawTime}` : ''}
+                  </div>
+                  <h3 className="text-base sm:text-xl font-black text-white truncate">
+                    {effectiveRaffleConfig.title || 'Grande Sorteio Oficial Light Dark TCG'}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRaffleModalOpen(false)}
+                className="p-2 text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700 transition cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="overflow-y-auto p-5 sm:p-6 space-y-6">
+              {/* Prize Showcase + Rules */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
+                <div className="md:col-span-6 aspect-video md:aspect-auto md:min-h-[220px] bg-slate-950 border border-amber-500/30 overflow-hidden relative">
+                  <img
+                    src={effectiveRaffleConfig.prizeImageUrl?.trim() || DEFAULT_RAFFLE_PRIZE_IMAGE}
+                    alt={effectiveRaffleConfig.prizeName || effectiveRaffleConfig.title}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute bottom-3 left-3 bg-black/85 border border-amber-400/50 px-3 py-1.5">
+                    <div className="text-[10px] font-mono uppercase tracking-widest text-amber-300">
+                      Data do Sorteio
+                    </div>
+                    <div className="text-sm font-black text-white tabular-nums">
+                      {formatRaffleDateBR(effectiveRaffleConfig.drawDate)}
+                      {effectiveRaffleConfig.drawTime ? ` · ${effectiveRaffleConfig.drawTime}` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="md:col-span-6 flex flex-col justify-between gap-4 bg-slate-950/70 border border-slate-800 p-4 sm:p-5">
+                  <div className="space-y-3">
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400">
+                        Prêmio em Destaque
+                      </div>
+                      <h4 className="text-lg font-black text-white mt-0.5">
+                        {effectiveRaffleConfig.prizeName || 'Kit Especial de Colecionador Light Dark TCG'}
+                      </h4>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      {effectiveRaffleConfig.prizeDescription ||
+                        'Cada produto participante comprado na loja gera automaticamente 1 ticket numerado para o sorteio. Se você comprar 5 unidades participantes na mesma compra, ganha 5 tickets.'}
+                    </p>
+                    <div className="p-3 bg-amber-500/10 border border-amber-500/30 text-xs text-amber-100 space-y-1">
+                      <div className="font-bold text-amber-300 flex items-center gap-1.5">
+                        <Ticket size={14} />
+                        <span>Como funcionam os tickets:</span>
+                      </div>
+                      <p className="text-slate-300">
+                        1 unidade de produto participante = 1 ticket. Comprou 5 itens participantes, concorre com 5 tickets!
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
+                    {onOpenStore && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsRaffleModalOpen(false);
+                          onOpenStore();
+                        }}
+                        className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs uppercase tracking-wider transition cursor-pointer"
+                      >
+                        <ShoppingCart size={15} />
+                        <span>Comprar na Loja</span>
+                      </button>
+                    )}
+                    {isAdmin && onOpenRaffleAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsRaffleModalOpen(false);
+                          onOpenRaffleAdmin();
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer"
+                      >
+                        <Settings size={14} />
+                        <span>Painel do Sorteio</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Participating Products Grid */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h4 className="text-sm sm:text-base font-black text-white uppercase tracking-wide flex items-center gap-2">
+                      <Package size={16} className="text-amber-400" />
+                      <span>Produtos Participantes ({raffleEligibleProducts.length})</span>
+                    </h4>
+                    <p className="text-xs text-slate-400">
+                      Clique em qualquer item abaixo para ver detalhes e garantir seus tickets.
+                    </p>
+                  </div>
+                </div>
+
+                {raffleEligibleProducts.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    {raffleEligibleProducts.map((prod, idx) => {
+                      const thumb =
+                        prod.imageUrl ||
+                        prod.media?.[0]?.url ||
+                        prod.variations?.[0]?.imageUrl ||
+                        '';
+                      return (
+                        <button
+                          key={prod.id || `${prod.title}_${idx}`}
+                          type="button"
+                          onClick={() => {
+                            setIsRaffleModalOpen(false);
+                            onOpenProductModal(prod);
+                          }}
+                          className="group text-left bg-slate-950 border border-slate-800 hover:border-amber-400/70 transition overflow-hidden flex flex-col cursor-pointer"
+                        >
+                          <div className="aspect-square bg-slate-900 overflow-hidden relative">
+                            {thumb ? (
+                              <img
+                                src={thumb}
+                                alt={prod.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-slate-600">
+                                <Package size={28} />
+                              </div>
+                            )}
+                            <div className="absolute bottom-1.5 left-1.5 right-1.5 bg-black/85 border border-amber-500/40 px-2 py-0.5 text-[10px] font-mono text-amber-300 font-bold text-center">
+                              +1 ticket / un.
+                            </div>
+                          </div>
+                          <div className="p-2.5 flex-1 flex flex-col justify-between gap-1">
+                            <div className="text-xs font-bold text-slate-100 line-clamp-2 group-hover:text-amber-300 transition-colors">
+                              {prod.title}
+                            </div>
+                            {typeof prod.price === 'number' && prod.price > 0 && (
+                              <div className="text-xs font-mono font-bold text-emerald-400">
+                                R$ {prod.price.toFixed(2).replace('.', ',')}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="p-6 text-center bg-slate-950 border border-slate-800 text-xs text-slate-400">
+                    Os produtos participantes estão sendo configurados pela administração.
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

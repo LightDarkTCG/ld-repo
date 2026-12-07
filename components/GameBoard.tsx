@@ -402,7 +402,10 @@ export default function GameBoard({ onClose, tourForceShowSetup }: GameBoardProp
     }
   };
 
+  const canPassTurnInOnlineMode = connectionType !== 'online' || activePlayer === myPlayerSlot;
+
   const passTurn = () => {
+    if (!canPassTurnInOnlineMode) return;
     const diffs: string[] = [];
     
     if (p1Life !== turnStartState.p1Life) diffs.push(`P1 Vida: ${turnStartState.p1Life} -> ${p1Life}`);
@@ -1973,9 +1976,19 @@ export default function GameBoard({ onClose, tourForceShowSetup }: GameBoardProp
               
               <button
                 onClick={passTurn}
-                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 border border-blue-400/60 text-white px-2 sm:px-3.5 py-1 rounded-lg font-black uppercase tracking-wider shadow-[0_0_12px_rgba(37,99,235,0.4)] transition active:scale-95 text-[10px] sm:text-xs whitespace-nowrap"
+                disabled={!canPassTurnInOnlineMode}
+                title={
+                  canPassTurnInOnlineMode
+                    ? 'Passar o seu turno'
+                    : `Somente ${getPlayerName(activePlayer)} (jogador do turno) pode passar o turno`
+                }
+                className={`border px-2 sm:px-3.5 py-1 rounded-lg font-black uppercase tracking-wider transition text-[10px] sm:text-xs whitespace-nowrap ${
+                  canPassTurnInOnlineMode
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 border-blue-400/60 text-white shadow-[0_0_12px_rgba(37,99,235,0.4)] active:scale-95 cursor-pointer'
+                    : 'bg-slate-900/90 border-slate-700 text-slate-500 cursor-not-allowed opacity-70'
+                }`}
               >
-                Passar Turno
+                {canPassTurnInOnlineMode ? 'Passar Turno' : `Vez: P${activePlayer}`}
               </button>
             </div>
           </div>
