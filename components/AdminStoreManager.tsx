@@ -16,7 +16,8 @@ import {
   Save,
   ExternalLink,
   Clock,
-  ShoppingBag
+  ShoppingBag,
+  Gift
 } from 'lucide-react';
 import { OrderStatus, StoreCoupon, StoreOrder, StoreSettings, SupplierOriginAddress } from '../types';
 import {
@@ -814,6 +815,19 @@ export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping'
                                   <span className="block text-[10px] text-cyan-300 font-mono mt-0.5 bg-cyan-950/50 border border-cyan-500/30 px-1.5 py-0.5 rounded">
                                     📍 Sai do Fornecedor: {item.originAddressFormatted}
                                   </span>
+                                )}
+                                {Array.isArray(item.unlockedBonuses) && item.unlockedBonuses.length > 0 && (
+                                  <div className="mt-1 space-y-0.5">
+                                    {item.unlockedBonuses.map((bonusTxt, bIdx) => (
+                                      <span
+                                        key={bIdx}
+                                        className="flex items-center gap-1 text-[10px] text-emerald-300 font-semibold bg-emerald-950/50 border border-emerald-500/35 px-1.5 py-0.5 rounded"
+                                      >
+                                        <Gift size={10} className="shrink-0 text-amber-300" />
+                                        <span>Bônus: {bonusTxt}</span>
+                                      </span>
+                                    ))}
+                                  </div>
                                 )}
                               </div>
                               <span className="font-mono font-bold text-emerald-400 tabular-nums shrink-0">

@@ -13,7 +13,8 @@ import {
   VolumeX,
   Edit3,
   RotateCcw,
-  Music
+  Music,
+  GraduationCap
 } from 'lucide-react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -822,9 +823,9 @@ export const ConhecaOSiteNavbarButton: React.FC<{
       data-tour-id="tour-btn-conheca"
       onClick={onClick}
       title="Iniciar tour guiado com a Blair apresentando cada parte do site"
-      className={`cyber-arcane-btn bg-gradient-to-r from-amber-500/20 via-purple-900/80 to-cyan-500/20 hover:from-amber-500/35 hover:to-cyan-500/35 text-amber-200 border border-[#d4af37]/65 hover:border-cyan-400 px-2.5 py-1.5 text-[11px] font-cinzel font-black uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 shadow-[0_0_14px_rgba(212,175,55,0.22)] active:scale-95 whitespace-nowrap ${className}`}
+      className={`arena-btn bg-[#18131d]/92 hover:bg-[#241b16] text-[#f0d592] hover:text-[#fdf4df] border border-[#c8a252]/55 hover:border-[#e8c367] rounded-[3px] px-2.5 py-1.5 text-[11px] font-cinzel font-bold uppercase tracking-[0.1em] transition-all duration-150 flex items-center gap-1.5 shadow-[0_3px_12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(232,195,103,0.2)] whitespace-nowrap cursor-pointer ${className}`}
     >
-      <Compass size={13} className="text-cyan-300 shrink-0" />
+      <Compass size={13} className="text-[#e8c367] shrink-0" />
       <span>Conheça o Site</span>
     </button>
   );
@@ -839,6 +840,7 @@ export const BlairFirstVisitPromptModal: React.FC<{
   isOpen: boolean;
   onAccept: () => void;
   onDecline: () => void;
+  onPlayTutorial?: () => void;
   blairPngUrl?: string;
   isAdmin?: boolean;
   tourSettings?: BlairTourSettingsDoc;
@@ -852,6 +854,7 @@ export const BlairFirstVisitPromptModal: React.FC<{
   isOpen,
   onAccept,
   onDecline,
+  onPlayTutorial,
   blairPngUrl,
   isAdmin = false,
   tourSettings,
@@ -1088,20 +1091,31 @@ export const BlairFirstVisitPromptModal: React.FC<{
                 {activeText}
               </p>
 
-              <div className="pt-0.5 sm:pt-1 flex items-center justify-start gap-2 sm:gap-3">
+              <div className="pt-1 sm:pt-2 flex flex-wrap items-center justify-start gap-2 sm:gap-2.5">
+                {onPlayTutorial && (
+                  <button
+                    type="button"
+                    onClick={onPlayTutorial}
+                    className="arena-btn ld-forged-cta px-4 sm:px-5 py-2 text-[11px] sm:text-xs font-cinzel font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-[0_6px_18px_rgba(200,162,82,0.35)]"
+                  >
+                    <GraduationCap size={14} className="shrink-0" />
+                    <span>Jogar Tutorial</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={onAccept}
-                  className="cyber-arcane-btn px-4 sm:px-6 py-1.5 sm:py-2 bg-gradient-to-r from-amber-500 to-cyan-400 hover:from-amber-400 hover:to-cyan-300 text-slate-950 font-cinzel font-black text-[11px] sm:text-xs uppercase tracking-wider shadow-[0_0_18px_rgba(212,175,55,0.4)] transition flex items-center gap-1"
+                  className="arena-btn px-4 sm:px-5 py-2 bg-[#1c1524] hover:bg-[#2a1f36] text-[#f5dc93] hover:text-[#fff1c2] border border-[#c8a252]/65 hover:border-[#e8c367] rounded-[3px] font-cinzel font-bold text-[11px] sm:text-xs uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Check size={13} className="stroke-[2.5]" />
+                  <Check size={13} className="stroke-[2.5] text-[#e8c367]" />
                   <span>Sim</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onDecline}
-                  className="cyber-arcane-btn px-4 sm:px-6 py-1.5 sm:py-2 bg-[#120e22] hover:bg-slate-800 text-slate-300 hover:text-white border border-white/15 font-cyber font-bold text-[11px] sm:text-xs uppercase tracking-wider transition"
+                  className="arena-btn px-4 sm:px-5 py-2 bg-[#120e18] hover:bg-[#1d1726] text-[#a89b85] hover:text-[#f5ecda] border border-[#c8a252]/25 hover:border-[#c8a252]/55 rounded-[3px] font-cinzel font-bold text-[11px] sm:text-xs uppercase tracking-wider transition cursor-pointer"
                 >
                   Não
                 </button>

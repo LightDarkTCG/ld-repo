@@ -1,13 +1,30 @@
-/* Global styles — Light Dark TCG: Dark Magic × High Magic × Futuristic Cyberpunk */
+/* Global styles — Light Dark TCG: Medieval Carved Stone × Dark Marble × Forged Brass */
 
 :root {
-  --ld-obsidian: #05040a;
-  --ld-void: #090714;
-  --ld-grimoire: #100c20;
-  --ld-arcane-gold: #d4af37;
-  --ld-cyber-cyan: #06b6d4;
-  --ld-dark-magic: #9333ea;
-  --ld-crimson-ritual: #e11d48;
+  --ld-obsidian: #0b090e;
+  --ld-void: #120f17;
+  --ld-grimoire: #17131d;
+  --ld-arcane-gold: #c8a252;
+  --ld-brass-bright: #e8c367;
+  --ld-parchment: #f0e5d1;
+  --ld-parchment-muted: #b4a792;
+  --ld-cyber-cyan: #c8a252;
+  --ld-dark-magic: #7a1921;
+  --ld-crimson-ritual: #6b1419;
+  --ld-emerald-wax: #1e5c42;
+}
+
+/* Global Carved Stone Canvas across the entire site (matches Online Duel Arena) */
+html:not(.ld-theme-christmas) body {
+  background-color: #0b090e;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 50% 0%, rgba(200, 162, 82, 0.08) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(11, 9, 14, 0.86) 0%, rgba(13, 10, 17, 0.91) 50%, rgba(9, 7, 12, 0.94) 100%),
+    var(--ld-tex-stone);
+  background-size: 100% 100%, 100% 100%, 920px auto;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-attachment: scroll, scroll, fixed;
+  color: #e6decb;
 }
 
 /* ==================== TEMA NATALINO ANIMADO (COR PRINCIPAL = VERMELHA) ==================== */
@@ -63,8 +80,8 @@ html.ld-theme-christmas div.fixed.inset-0 > div.bg-slate-900 {
     radial-gradient(circle at 15% 15%, rgba(220, 38, 38, 0.18) 0%, transparent 45%),
     radial-gradient(circle at 85% 80%, rgba(239, 68, 68, 0.14) 0%, transparent 45%),
     radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.1) 0%, transparent 40%),
-    linear-gradient(rgba(239, 68, 68, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(220, 38, 38, 0.04) 1px, transparent 1px) !important;
+    var(--ld-tex-stone) !important;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 920px auto !important;
 }
 
 html.ld-theme-christmas div.fixed.inset-0 .bg-slate-900,
@@ -88,91 +105,231 @@ html.ld-theme-christmas .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(239, 68, 68, 0.8);
 }
 
-/* Chamfered Cyberpunk + Runic High Magic Containers */
+/* ==================== MEDIEVAL CARVED STONE & FORGED BRASS SURFACES ==================== */
+.ld-medieval-section {
+  background-color: #0b090e;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% 0%, rgba(200, 162, 82, 0.08) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(11, 9, 14, 0.84) 0%, rgba(13, 10, 17, 0.89) 50%, rgba(10, 8, 13, 0.92) 100%),
+    var(--ld-tex-stone);
+  background-size: 100% 100%, 100% 100%, 880px auto;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+
+.ld-marble-surface {
+  background-color: #131018;
+  background-image:
+    linear-gradient(155deg, rgba(24, 19, 28, 0.9) 0%, rgba(13, 10, 16, 0.95) 60%, rgba(19, 15, 22, 0.92) 100%),
+    var(--ld-tex-marble-dark);
+  background-size: 100% 100%, 640px auto;
+  background-repeat: no-repeat, repeat;
+}
+
+/* Architectural Dark Marble + Forged Brass Panels (replaces sci-fi chamfered boxes) */
 .cyber-arcane-box {
-  background: linear-gradient(145deg, rgba(11, 8, 22, 0.94) 0%, rgba(6, 5, 13, 0.97) 60%, rgba(16, 11, 32, 0.94) 100%);
-  border: 1px solid rgba(212, 175, 55, 0.32);
+  background-color: #120f17;
+  background-image:
+    linear-gradient(155deg, rgba(24, 19, 28, 0.9) 0%, rgba(13, 10, 16, 0.95) 55%, rgba(20, 16, 24, 0.92) 100%),
+    var(--ld-tex-marble-dark);
+  background-size: 100% 100%, 640px auto;
+  background-repeat: no-repeat, repeat;
+  border: 1px solid rgba(200, 162, 82, 0.34);
+  border-radius: 3px;
   box-shadow:
-    0 16px 45px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(212, 175, 55, 0.18),
-    inset 0 0 28px rgba(147, 51, 234, 0.08);
-  clip-path: polygon(
-    14px 0,
-    100% 0,
-    100% calc(100% - 14px),
-    calc(100% - 14px) 100%,
-    0 100%,
-    0 14px
-  );
+    0 18px 46px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(232, 195, 103, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.85);
 }
 
 .cyber-arcane-box-sm {
-  background: linear-gradient(145deg, rgba(12, 9, 24, 0.93) 0%, rgba(6, 5, 13, 0.96) 100%);
-  border: 1px solid rgba(168, 85, 247, 0.28);
-  box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.75),
-    inset 0 1px 0 rgba(6, 182, 212, 0.14);
-  clip-path: polygon(
-    8px 0,
-    100% 0,
-    100% calc(100% - 8px),
-    calc(100% - 8px) 100%,
-    0 100%,
-    0 8px
-  );
-}
-
-.cyber-arcane-btn {
-  clip-path: polygon(
-    7px 0,
-    100% 0,
-    100% calc(100% - 7px),
-    calc(100% - 7px) 100%,
-    0 100%,
-    0 7px
-  );
-}
-
-/* Global Cyber-Arcane Modal & Tab Skinning — transforms all secondary tabs/modals */
-.cyber-arcane-modal-bg,
-div.fixed.inset-0.bg-slate-950,
-div.fixed.inset-0 > div.bg-slate-950,
-div.fixed.inset-0 > div.bg-slate-900 {
-  background-color: #05040a !important;
+  background-color: #131018;
   background-image:
-    radial-gradient(circle at 15% 15%, rgba(147, 51, 234, 0.13) 0%, transparent 45%),
-    radial-gradient(circle at 85% 80%, rgba(6, 182, 212, 0.1) 0%, transparent 45%),
-    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.09) 0%, transparent 40%),
-    linear-gradient(rgba(212, 175, 55, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(6, 182, 212, 0.03) 1px, transparent 1px) !important;
-  background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px !important;
+    linear-gradient(160deg, rgba(22, 18, 26, 0.88) 0%, rgba(12, 10, 15, 0.94) 100%),
+    var(--ld-tex-marble-dark);
+  background-size: 100% 100%, 560px auto;
+  background-repeat: no-repeat, repeat;
+  border: 1px solid rgba(200, 162, 82, 0.26);
+  border-radius: 3px;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(232, 195, 103, 0.16);
 }
 
-/* Modal & Tab Headers across all views */
+/* Forged Brass Interactive Button — tactile press & metallic gold sheen sweep (matches .arena-btn) */
+.cyber-arcane-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 180ms ease,
+              border-color 180ms ease,
+              background-color 180ms ease,
+              color 180ms ease,
+              filter 180ms ease;
+}
+
+.cyber-arcane-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 240, 198, 0.22) 48%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 240, 198, 0.16) 54%,
+    transparent 80%
+  );
+  transform: translateX(-130%);
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cyber-arcane-btn:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+.cyber-arcane-btn:hover:not(:disabled) {
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.6),
+    0 0 14px rgba(200, 162, 82, 0.22),
+    inset 0 1px 0 rgba(255, 240, 198, 0.26);
+}
+
+.cyber-arcane-btn:active:not(:disabled) {
+  transform: scale(0.96) translateY(1px);
+}
+
+/* Primary Forged-Gold CTA (used across Hero, Store, Carousel, Modals) */
+.ld-forged-cta {
+  background: linear-gradient(180deg, #e0bc66 0%, #c4983a 52%, #9a7222 100%);
+  color: #161006;
+  border: 1px solid #f2da92;
+  border-radius: 3px;
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.65),
+    0 0 18px rgba(200, 162, 82, 0.25),
+    inset 0 1px 0 rgba(255, 248, 224, 0.6);
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ld-forged-cta:hover:not(:disabled) {
+  filter: brightness(1.09);
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.7),
+    0 0 24px rgba(232, 195, 103, 0.38),
+    inset 0 1px 0 rgba(255, 250, 232, 0.75);
+}
+
+/* Global Medieval Stone Modal & Tab Skinning — unifies Store, Catalog, DeckBuilder, Tournaments, Album, Lore, Profile, Admin */
+html:not(.ld-theme-christmas) .cyber-arcane-modal-bg,
+html:not(.ld-theme-christmas) div.fixed.inset-0.bg-slate-950,
+html:not(.ld-theme-christmas) div.fixed.inset-0.bg-\[\#0a0a0c\],
+html:not(.ld-theme-christmas) div.fixed.inset-0.bg-\[\#05040a\],
+html:not(.ld-theme-christmas) div.fixed.inset-0.bg-\[\#07060d\],
+html:not(.ld-theme-christmas) div.fixed.inset-0 > div.bg-slate-950,
+html:not(.ld-theme-christmas) div.fixed.inset-0 > div.bg-slate-900,
+html:not(.ld-theme-christmas) div.fixed.inset-0 > div.bg-\[\#0a0a0c\],
+html:not(.ld-theme-christmas) div.fixed.inset-0 > div.bg-\[\#070510\] {
+  background-color: #0b090e !important;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(200, 162, 82, 0.11) 0%, transparent 62%),
+    radial-gradient(ellipse 65% 45% at 12% 85%, rgba(107, 20, 25, 0.12) 0%, transparent 58%),
+    linear-gradient(180deg, rgba(11, 9, 14, 0.86) 0%, rgba(13, 10, 17, 0.92) 55%, rgba(9, 7, 12, 0.95) 100%),
+    var(--ld-tex-stone) !important;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 880px auto !important;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat !important;
+}
+
+/* Modal & Tab Headings across all views */
 div.fixed.inset-0 h1,
 div.fixed.inset-0 h2,
+div.fixed.inset-0 h3,
 #manual-regras h2,
-#manual-regras h3 {
-  font-family: 'Cinzel', serif;
+#manual-regras h3,
+#manual-regras h4 {
+  font-family: 'Cinzel', Georgia, serif;
   letter-spacing: 0.04em;
 }
 
-/* Upgrade generic slate-900 / slate-950 panels inside modals and tabs into Dark Magic Obsidian + Gold/Cyan Hairlines */
-div.fixed.inset-0 .bg-slate-900,
-div.fixed.inset-0 .bg-slate-900\/95,
-div.fixed.inset-0 .bg-slate-900\/90,
-div.fixed.inset-0 .bg-slate-900\/80,
-div.fixed.inset-0 .bg-slate-900\/60,
-div.fixed.inset-0 .bg-slate-900\/50,
-#manual-regras .bg-slate-950,
-#manual-regras .bg-slate-900\/60,
-#manual-regras .bg-slate-900\/50 {
-  background-color: rgba(10, 8, 20, 0.92) !important;
-  border-color: rgba(212, 175, 55, 0.24) !important;
-  box-shadow: inset 0 1px 0 rgba(212, 175, 55, 0.1), 0 8px 24px rgba(0, 0, 0, 0.65);
+/* Warm Carved Dark Marble Panels inside Modals & Manual (replaces generic slate-900/purple-950 AI blocks) */
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-slate-900,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-slate-900\/95,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-slate-900\/90,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-slate-900\/80,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-slate-900\/70,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-slate-900\/60,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-slate-900\/50,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-\[\#0e0e14\],
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-\[\#0c0a18\],
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-\[\#0d0b18\],
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-\[\#070510\]\/95,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-\[\#080612\]\/90,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .bg-\[\#090714\],
+html:not(.ld-theme-christmas) #manual-regras .bg-slate-950,
+html:not(.ld-theme-christmas) #manual-regras .bg-slate-950\/90,
+html:not(.ld-theme-christmas) #manual-regras .bg-slate-900,
+html:not(.ld-theme-christmas) #manual-regras .bg-slate-900\/95,
+html:not(.ld-theme-christmas) #manual-regras .bg-slate-900\/75,
+html:not(.ld-theme-christmas) #manual-regras .bg-slate-900\/60,
+html:not(.ld-theme-christmas) #manual-regras .bg-slate-900\/50 {
+  background-color: rgba(18, 14, 22, 0.88) !important;
+  border-color: rgba(200, 162, 82, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(232, 195, 103, 0.1), 0 8px 24px rgba(0, 0, 0, 0.52);
 }
 
-/* Inputs & Selects across all Tabs (Catálogo, DeckBuilder, Mercado, Torneios, Booster, Lore) */
+/* Soften overly rounded AI-card radii inside modals and manual into crisp medieval stone corners */
+html:not(.ld-theme-christmas) div.fixed.inset-0 .rounded-2xl,
+html:not(.ld-theme-christmas) #manual-regras .rounded-2xl {
+  border-radius: 4px !important;
+}
+html:not(.ld-theme-christmas) div.fixed.inset-0 .rounded-xl,
+html:not(.ld-theme-christmas) #manual-regras .rounded-xl {
+  border-radius: 3px !important;
+}
+
+/* Harmonize legacy neon purple/cyan primary buttons across secondary modals into forged medieval brass & velvet crimson */
+html:not(.ld-theme-christmas) div.fixed.inset-0 button.bg-purple-600,
+html:not(.ld-theme-christmas) div.fixed.inset-0 button.bg-purple-700,
+html:not(.ld-theme-christmas) div.fixed.inset-0 button.bg-indigo-600,
+html:not(.ld-theme-christmas) #manual-regras button.bg-purple-600,
+html:not(.ld-theme-christmas) #manual-regras button.bg-purple-700 {
+  background: linear-gradient(180deg, #4b1d28 0%, #31121a 100%) !important;
+  border: 1px solid rgba(200, 162, 82, 0.55) !important;
+  color: #f5ecda !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(232, 195, 103, 0.25) !important;
+}
+
+html:not(.ld-theme-christmas) div.fixed.inset-0 button.bg-purple-600:hover:not(:disabled),
+html:not(.ld-theme-christmas) div.fixed.inset-0 button.bg-purple-700:hover:not(:disabled),
+html:not(.ld-theme-christmas) div.fixed.inset-0 button.bg-indigo-600:hover:not(:disabled),
+html:not(.ld-theme-christmas) #manual-regras button.bg-purple-600:hover:not(:disabled),
+html:not(.ld-theme-christmas) #manual-regras button.bg-purple-700:hover:not(:disabled) {
+  background: linear-gradient(180deg, #622534 0%, #431823 100%) !important;
+  border-color: rgba(232, 195, 103, 0.85) !important;
+}
+
+/* Harmonize legacy amber-500 primary buttons into metallic forged gold */
+html:not(.ld-theme-christmas) div.fixed.inset-0 button.bg-amber-500,
+html:not(.ld-theme-christmas) #manual-regras button.bg-amber-500 {
+  background: linear-gradient(180deg, #e0bc66 0%, #c4983a 55%, #9a7222 100%) !important;
+  color: #161006 !important;
+  border: 1px solid #f2da92 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 248, 224, 0.55) !important;
+}
+
+/* Harmonize cyan accents inside modals into antiqued brass gold */
+html:not(.ld-theme-christmas) div.fixed.inset-0 .text-cyan-400,
+html:not(.ld-theme-christmas) div.fixed.inset-0 .text-cyan-300,
+html:not(.ld-theme-christmas) #manual-regras .text-cyan-400,
+html:not(.ld-theme-christmas) #manual-regras .text-cyan-300 {
+  color: #e2be68 !important;
+}
+
+/* Inputs & Selects across all Tabs (Carved Stone Inset + Forged Brass Focus) */
 div.fixed.inset-0 input[type="text"],
 div.fixed.inset-0 input[type="number"],
 div.fixed.inset-0 input[type="email"],
@@ -183,30 +340,55 @@ div.fixed.inset-0 textarea,
 #manual-regras input[type="text"],
 #manual-regras select,
 #manual-regras textarea {
-  background-color: #070510 !important;
-  border-color: rgba(168, 85, 247, 0.35) !important;
-  font-family: 'Rajdhani', sans-serif;
-  letter-spacing: 0.02em;
+  background-color: rgba(11, 9, 14, 0.94) !important;
+  border-color: rgba(200, 162, 82, 0.3) !important;
+  color: #f0e5d1;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+div.fixed.inset-0 option,
+#manual-regras option {
+  background-color: #110e16 !important;
+  color: #f0e5d1 !important;
 }
 
 div.fixed.inset-0 input:focus,
 div.fixed.inset-0 select:focus,
-div.fixed.inset-0 textarea:focus {
-  border-color: rgba(6, 182, 212, 0.75) !important;
-  box-shadow: 0 0 14px rgba(6, 182, 212, 0.2) !important;
+div.fixed.inset-0 textarea:focus,
+#manual-regras input:focus,
+#manual-regras select:focus,
+#manual-regras textarea:focus {
+  border-color: rgba(232, 195, 103, 0.78) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65), 0 0 12px rgba(200, 162, 82, 0.24) !important;
 }
 
-/* High Magic Alchemical Gold Divider */
+/* Engraved Medieval Brass Hairline Divider */
 .arcane-divider {
   height: 1px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(6, 182, 212, 0.35) 20%,
-    rgba(212, 175, 55, 0.85) 50%,
-    rgba(168, 85, 247, 0.45) 80%,
+    rgba(200, 162, 82, 0.25) 18%,
+    rgba(232, 195, 103, 0.78) 50%,
+    rgba(200, 162, 82, 0.25) 82%,
     transparent 100%
   );
+}
+
+/* Refined medieval gold custom scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(11, 9, 14, 0.85);
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(200, 162, 82, 0.48), rgba(138, 102, 34, 0.55));
+  border-radius: 2px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(232, 195, 103, 0.8);
 }
 
 /* FOIL HOLOGRAPHIC SHIMMER EFFECTS */
@@ -924,5 +1106,64 @@ a,
     0 0 6px rgba(0, 0, 0, 0.98),
     0 0 12px rgba(0, 0, 0, 0.92);
 }
+
+/* ==================== SUBTLE GOLDEN GLOW FOR NEW SECTION CONTENT ==================== */
+@keyframes ld-nav-soft-glow-kf {
+  0%, 100% {
+    opacity: 0.32;
+  }
+  50% {
+    opacity: 0.78;
+  }
+}
+
+@keyframes ld-nav-cta-glow-kf {
+  0%, 100% {
+    box-shadow:
+      0 6px 22px rgba(0, 0, 0, 0.65),
+      0 0 12px rgba(232, 195, 103, 0.34),
+      inset 0 1px 0 rgba(255, 248, 224, 0.62);
+  }
+  50% {
+    box-shadow:
+      0 6px 24px rgba(0, 0, 0, 0.7),
+      0 0 22px rgba(248, 224, 148, 0.68),
+      0 0 36px rgba(200, 162, 82, 0.28),
+      inset 0 1px 0 rgba(255, 252, 236, 0.85);
+  }
+}
+
+.ld-nav-new-glow {
+  position: relative;
+  text-shadow: 0 0 12px rgba(232, 195, 103, 0.45);
+}
+
+.ld-nav-new-glow::before {
+  content: '';
+  position: absolute;
+  inset: -1px -3px;
+  border-radius: 3px;
+  background: radial-gradient(
+    ellipse 85% 75% at 50% 55%,
+    rgba(232, 195, 103, 0.22) 0%,
+    rgba(200, 162, 82, 0.08) 55%,
+    transparent 100%
+  );
+  box-shadow: inset 0 -1px 0 rgba(240, 210, 122, 0.55);
+  pointer-events: none;
+  animation: ld-nav-soft-glow-kf 3.2s ease-in-out infinite;
+}
+
+.ld-nav-new-glow-cta {
+  animation: ld-nav-cta-glow-kf 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-nav-new-glow::before,
+  .ld-nav-new-glow-cta {
+    animation: none !important;
+  }
+}
+
 
 

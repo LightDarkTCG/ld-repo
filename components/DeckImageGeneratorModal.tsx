@@ -548,42 +548,42 @@ export const DeckImageGeneratorModal: React.FC<DeckImageGeneratorModalProps> = (
       onClick={onClose}
     >
       <div
-        className="bg-[#0d0f18] border border-emerald-500/40 rounded-2xl max-w-6xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl"
+        className="bg-[#09070c] border border-[#c8a252]/45 rounded-[3px] max-w-6xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.9)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-4 shrink-0">
+        <div className="p-4 sm:p-5 bg-[#120e17] border-b border-[#c8a252]/30 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400">
-              <FileText size={22} />
+            <div className="p-2.5 rounded-[3px] bg-[#142d22] border border-[#34d399]/45 text-[#6ee7b7] shrink-0">
+              <FileText size={20} />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-black text-white uppercase tracking-wider flex items-center gap-2 flex-wrap">
+              <span className="block text-[9px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#c8a252]">
+                Documento Oficial · Check-in de Torneio
+              </span>
+              <h3 className="text-sm sm:text-lg font-cinzel font-black text-[#f5ecda] uppercase tracking-wider flex items-center gap-2 flex-wrap">
                 <span>Lista de Torneio & Imagem do Deck (PDF + PNG)</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold">
-                  Pág. 1: Lista Escrita • Última Pág.: Imagem do Deck
-                </span>
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs font-lore text-[#b8aa93]">
                 Gera o PDF oficial de torneio com a lista de check-in na Página 1, o código do deck e a imagem completa com todas as cartas na última página.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
+            className="p-2 rounded-[2px] bg-[#17121e] hover:bg-[#3b151e] border border-[#c8a252]/30 text-[#dfd4be] hover:text-[#f5ecda] transition cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-0">
           {/* Painel Esquerdo: Dados do Jogador + Código + Botões de Exportação */}
-          <div className="lg:col-span-4 space-y-4 bg-slate-900/70 border border-slate-800 rounded-2xl p-4 h-fit">
+          <div className="lg:col-span-4 space-y-4 bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-4 h-fit">
             <div>
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5 mb-1">
-                <User size={13} className="text-emerald-400" />
+              <label className="text-[11px] font-cinzel font-bold text-[#dfd4be] uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                <User size={13} className="text-[#c8a252]" />
                 <span>Nome do Jogador (Duelista)</span>
               </label>
               <input
@@ -591,13 +591,13 @@ export const DeckImageGeneratorModal: React.FC<DeckImageGeneratorModalProps> = (
                 value={playerName}
                 onChange={(e) => setPlayerName(e.target.value)}
                 placeholder="Digite seu nome ou nick..."
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold focus:border-emerald-500 outline-none"
+                className="w-full bg-[#09070c] border border-[#c8a252]/32 rounded-[2px] px-3 py-2 text-xs font-lore text-[#f5ecda] placeholder:text-[#7c7060] font-bold focus:border-[#e8c367] outline-none"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5 mb-1">
-                <Layers size={13} className="text-emerald-400" />
+              <label className="text-[11px] font-cinzel font-bold text-[#dfd4be] uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                <Layers size={13} className="text-[#c8a252]" />
                 <span>Nome do Deck</span>
               </label>
               <input
@@ -605,13 +605,13 @@ export const DeckImageGeneratorModal: React.FC<DeckImageGeneratorModalProps> = (
                 value={deckTitle}
                 onChange={(e) => setDeckTitle(e.target.value)}
                 placeholder="Ex: Deck Jim Controle"
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-500 outline-none"
+                className="w-full bg-[#09070c] border border-[#c8a252]/32 rounded-[2px] px-3 py-2 text-xs font-lore text-[#f5ecda] placeholder:text-[#7c7060] focus:border-[#e8c367] outline-none"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5 mb-1">
-                <Trophy size={13} className="text-emerald-400" />
+              <label className="text-[11px] font-cinzel font-bold text-[#dfd4be] uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                <Trophy size={13} className="text-[#c8a252]" />
                 <span>Nome do Evento / Torneio</span>
               </label>
               <input
@@ -619,15 +619,15 @@ export const DeckImageGeneratorModal: React.FC<DeckImageGeneratorModalProps> = (
                 value={tournamentName}
                 onChange={(e) => setTournamentName(e.target.value)}
                 placeholder="Torneio Oficial Light Dark TCG"
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-500 outline-none"
+                className="w-full bg-[#09070c] border border-[#c8a252]/32 rounded-[2px] px-3 py-2 text-xs font-lore text-[#f5ecda] placeholder:text-[#7c7060] focus:border-[#e8c367] outline-none"
               />
             </div>
 
             {/* Código do Deck sempre visível */}
-            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
-                  Código Oficial do Deck (Incluído no PDF/Imagem)
+            <div className="p-3 rounded-[2px] bg-[#0c0910] border border-[#c8a252]/28 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-cinzel font-bold uppercase tracking-wider text-[#e8c367]">
+                  Código Oficial do Deck
                 </span>
                 {deckCode && (
                   <button
@@ -637,9 +637,9 @@ export const DeckImageGeneratorModal: React.FC<DeckImageGeneratorModalProps> = (
                       setCopiedCode(true);
                       setTimeout(() => setCopiedCode(false), 2000);
                     }}
-                    className="text-[10px] font-bold text-slate-300 hover:text-white flex items-center gap-1 bg-slate-800 px-2 py-0.5 rounded"
+                    className="text-[10px] font-cinzel font-bold uppercase text-[#dfd4be] hover:text-[#e8c367] flex items-center gap-1 bg-[#17121e] border border-[#c8a252]/30 px-2 py-0.5 rounded-[2px] cursor-pointer"
                   >
-                    {copiedCode ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
+                    {copiedCode ? <Check size={11} className="text-[#6ee7b7]" /> : <Copy size={11} />}
                     <span>{copiedCode ? 'Copiado!' : 'Copiar'}</span>
                   </button>
                 )}
@@ -647,80 +647,80 @@ export const DeckImageGeneratorModal: React.FC<DeckImageGeneratorModalProps> = (
               <input
                 readOnly
                 value={deckCode || 'Adicione cartas ao deck...'}
-                className="w-full bg-black border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-green-400 select-all outline-none"
+                className="w-full bg-[#09070c] border border-[#c8a252]/25 rounded-[2px] px-2.5 py-1.5 text-[11px] font-mono text-[#6ee7b7] select-all outline-none"
               />
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 flex items-center justify-between">
+            <div className="p-3 rounded-[2px] bg-[#0c0910] border border-[#c8a252]/28 text-xs font-lore text-[#dfd4be] flex items-center justify-between">
               <span>
-                Total: <strong className="text-white">{deck.length} Principal</strong> +{' '}
-                <strong className="text-white">{sideDeck.length} Side</strong>
+                Total: <strong className="text-[#f5ecda]">{deck.length} Principal</strong> +{' '}
+                <strong className="text-[#f5ecda]">{sideDeck.length} Side</strong>
               </span>
-              <span className={`font-bold ${isValidDeck ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {isValidDeck ? '✓ Válido p/ Torneio' : '⚠ Em montagem'}
+              <span className={`font-cinzel font-bold text-[11px] ${isValidDeck ? 'text-[#6ee7b7]' : 'text-[#e8c367]'}`}>
+                {isValidDeck ? '✓ Válido' : '⚠ Em montagem'}
               </span>
             </div>
 
             {/* Botões de Download */}
-            <div className="pt-2 space-y-2.5">
+            <div className="pt-1 space-y-2">
               <button
                 type="button"
                 onClick={handleDownloadUnifiedPdf}
                 disabled={isRendering || (deck.length === 0 && sideDeck.length === 0)}
-                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/60 transition cursor-pointer"
+                className="w-full py-2.5 px-3 rounded-[2px] bg-[#142d22] hover:bg-[#1b3d2e] border border-[#34d399]/50 disabled:opacity-40 text-[#d1fae5] font-cinzel font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <Download size={16} />
-                <span>Baixar PDF (Pág 1 Lista + Última Pág Imagem)</span>
+                <Download size={15} className="text-[#6ee7b7]" />
+                <span>Baixar PDF (Lista + Imagem)</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleDownloadOnlyPng}
                 disabled={isRendering || (deck.length === 0 && sideDeck.length === 0)}
-                className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
+                className="w-full py-2.5 px-3 rounded-[2px] ld-forged-cta disabled:opacity-40 font-cinzel font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <ImageIcon size={15} />
-                <span>Baixar Somente Imagem do Deck (PNG)</span>
+                <span>Baixar Imagem PNG</span>
               </button>
 
               <button
                 type="button"
                 onClick={renderDeckCanvas}
                 disabled={isRendering}
-                className="w-full py-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 border border-slate-800 transition cursor-pointer"
+                className="w-full py-2 rounded-[2px] bg-[#0c0910] hover:bg-[#1e170f] text-[#b8aa93] hover:text-[#e8c367] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-[#c8a252]/30 transition cursor-pointer"
               >
-                <RefreshCw size={13} className={isRendering ? 'animate-spin text-emerald-400' : ''} />
-                <span>{isRendering ? 'Carregando Imagens das Cartas...' : 'Atualizar Imagem'}</span>
+                <RefreshCw size={13} className={isRendering ? 'animate-spin text-[#e8c367]' : ''} />
+                <span>{isRendering ? 'Carregando Cartas...' : 'Atualizar Prévia'}</span>
               </button>
             </div>
           </div>
 
           {/* Painel Direito: Prévia da Imagem do Deck com as Cartas Reais */}
-          <div className="lg:col-span-8 flex flex-col bg-slate-950/90 border border-slate-800 rounded-2xl p-3 sm:p-4 overflow-auto relative min-h-[420px]">
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                <ImageIcon size={15} className="text-purple-400" />
-                <span>Prévia da Última Página do PDF / Imagem do Deck</span>
+          <div className="lg:col-span-8 flex flex-col bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-3 sm:p-4 overflow-auto relative min-h-[420px]">
+            <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#c8a252]/20">
+              <span className="text-xs font-cinzel font-black uppercase tracking-[0.14em] text-[#e8c367] flex items-center gap-2">
+                <ImageIcon size={15} className="text-[#c8a252]" />
+                <span>Prévia da Última Página do PDF / Imagem</span>
               </span>
               {isRendering && (
-                <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                <span className="text-xs font-lore text-[#6ee7b7] flex items-center gap-1.5">
                   <RefreshCw size={13} className="animate-spin" />
-                  Renderizando cartas em alta resolução...
+                  Renderizando cartas...
                 </span>
               )}
             </div>
 
             {deck.length === 0 && sideDeck.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-slate-500 py-16">
-                <FileText size={40} className=" mb-2 opacity-40" />
-                <p className="text-sm font-bold">Adicione cartas ao seu deck para gerar o PDF e a Imagem.</p>
+              <div className="flex-1 flex flex-col items-center justify-center text-[#8e8270] py-16">
+                <FileText size={40} className="mb-2 opacity-40 text-[#c8a252]" />
+                <p className="text-sm font-cinzel font-bold text-[#dfd4be]">Adicione cartas ao seu deck para gerar o PDF e a Imagem.</p>
               </div>
             ) : (
               <div className="space-y-4">
                 {/* Canvas oficial de exportação */}
                 <canvas
                   ref={canvasRef}
-                  className="w-full h-auto rounded-xl shadow-2xl border border-slate-800"
+                  className="w-full h-auto rounded-[2px] shadow-2xl border border-[#c8a252]/30"
                 />
               </div>
             )}

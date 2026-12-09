@@ -290,34 +290,34 @@ export const InteractionsFaqSection: React.FC = () => {
   };
 
   return (
-    <div className="rounded-2xl border border-indigo-500/40 bg-slate-950 overflow-hidden shadow-lg shadow-black/40 p-4 sm:p-6 space-y-5">
+    <div className="rounded-[3px] border border-[#c8a252]/28 bg-[#120e17]/90 overflow-hidden shadow-lg p-4 sm:p-6 space-y-5">
       {inspectedCard && (
         <CardDetailModal card={inspectedCard} onClose={() => setInspectedCard(null)} />
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#c8a252]/22 pb-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400 shrink-0">
-            <Scale size={22} />
+          <div className="w-11 h-11 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 flex items-center justify-center text-[#e8c367] shrink-0">
+            <Scale size={20} />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-mono font-bold text-indigo-400 uppercase tracking-wider">
-                Juiz Digital & Rulings
+              <span className="text-[11px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.2em]">
+                Juiz Digital &amp; Rulings
               </span>
               {canAnswerQuestions && (
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40 flex items-center gap-1">
+                <span className="text-[10px] font-cinzel font-bold uppercase tracking-wider px-2 py-0.5 rounded-[2px] bg-[#143325] text-[#86efac] border border-[#34d399]/40 flex items-center gap-1">
                   <Shield size={11} />
                   <span>{isAdmin ? 'Mestre / Admin' : `Embaixador: ${currentAmbassador?.roleTitle}`}</span>
                 </span>
               )}
             </div>
-            <h3 className="text-lg sm:text-xl font-black text-white uppercase tracking-wide">
+            <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] uppercase tracking-wide">
               FAQ Rápido de Interações entre Cartas
             </h3>
-            <p className="text-xs text-slate-400">
-              Pesquise decisões oficiais sobre combos e interações ou envie sua dúvida para o Mestre e os Embaixadores Oficiais responderem!
+            <p className="text-xs font-lore text-[#b8aa93]">
+              Pesquise decisões oficiais sobre combos e interações ou envie sua dúvida para o Mestre e os Embaixadores Oficiais responderem.
             </p>
           </div>
         </div>
@@ -327,24 +327,24 @@ export const InteractionsFaqSection: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowAmbassadorManager((prev) => !prev)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
+              className={`arena-btn px-3.5 py-2 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1.5 border transition cursor-pointer ${
                 showAmbassadorManager
-                  ? 'bg-amber-500 text-slate-950 border-amber-400'
-                  : 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-amber-500/40'
+                  ? 'ld-forged-cta'
+                  : 'bg-[#17121e] hover:bg-[#231b2c] text-[#e8c367] border-[#c8a252]/40'
               }`}
             >
               <UserCheck size={14} />
-              <span>Autorizar Embaixadores ({ambassadors.length})</span>
+              <span>Embaixadores ({ambassadors.length})</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setShowAskForm((prev) => !prev)}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow"
+            className="arena-btn ld-forged-cta px-4 py-2 text-[11px] flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={14} />
-            <span>{canAnswerQuestions ? 'Nova Interação / Pergunta' : 'Perguntar Interação'}</span>
+            <span>{canAnswerQuestions ? 'Nova Interação' : 'Perguntar Interação'}</span>
           </button>
         </div>
       </div>
@@ -545,24 +545,24 @@ export const InteractionsFaqSection: React.FC = () => {
       {/* Search & Filter Tabs */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#c8a252]/70" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar carta, efeito ou dúvida no FAQ de Interações..."
-            className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            className="w-full bg-[#0c0910] border border-[#c8a252]/30 rounded-[3px] pl-10 pr-4 py-2.5 text-xs text-[#f5ecda] placeholder-[#8c7f6b] focus:outline-none focus:border-[#e8c367]"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
+        <div className="flex items-center gap-1.5 bg-[#0c0910] p-1 rounded-[3px] border border-[#c8a252]/28 shrink-0">
           <button
             type="button"
             onClick={() => setFilterTab('answered')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+            className={`arena-btn px-3 py-1.5 rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition cursor-pointer ${
               filterTab === 'answered'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-white'
+                ? 'ld-forged-cta'
+                : 'text-[#b8aa93] hover:text-[#f5ecda]'
             }`}
           >
             Respondidas ({faqItems.filter((i) => i.status === 'answered').length})
@@ -570,15 +570,15 @@ export const InteractionsFaqSection: React.FC = () => {
           <button
             type="button"
             onClick={() => setFilterTab('pending')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+            className={`arena-btn px-3 py-1.5 rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
               filterTab === 'pending'
-                ? 'bg-amber-500 text-slate-950 shadow'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#3b151e] text-[#f5ecda] border border-[#c8a252]/55'
+                : 'text-[#b8aa93] hover:text-[#f5ecda]'
             }`}
           >
-            <span>Dúvidas Pendentes</span>
+            <span>Pendentes</span>
             {pendingCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
+              <span className="px-1.5 py-0.2 rounded-[2px] bg-[#e8c367] text-[#1a1207] text-[10px] font-black font-mono">
                 {pendingCount}
               </span>
             )}
@@ -589,7 +589,7 @@ export const InteractionsFaqSection: React.FC = () => {
       {/* FAQ Items List */}
       <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
         {filteredItems.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
+          <div className="p-8 text-center text-xs font-lore text-[#9c8e78] border border-dashed border-[#c8a252]/25 rounded-[3px]">
             Nenhuma interação encontrada para este filtro.
           </div>
         ) : (
@@ -601,7 +601,7 @@ export const InteractionsFaqSection: React.FC = () => {
             return (
               <div
                 key={item.id}
-                className="bg-slate-900/70 border border-slate-800 hover:border-indigo-500/40 rounded-xl p-4 space-y-3 transition"
+                className="bg-[#16111d]/88 border border-[#c8a252]/22 hover:border-[#c8a252]/55 rounded-[3px] p-4 space-y-3 transition"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1.5 flex-1">
@@ -611,28 +611,28 @@ export const InteractionsFaqSection: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setInspectedCard(cardA)}
-                            className="px-2.5 py-0.5 rounded-lg bg-indigo-950/80 hover:bg-indigo-900 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold flex items-center gap-1"
+                            className="px-2.5 py-0.5 rounded-[2px] bg-[#1e170f] hover:bg-[#2a2013] text-[#e8c367] border border-[#c8a252]/40 text-[11px] font-cinzel font-bold flex items-center gap-1 cursor-pointer"
                           >
                             <Eye size={11} />
                             <span>{cardA.name}</span>
                           </button>
                         )}
-                        {cardA && cardB && <span className="text-xs text-slate-500 font-black">×</span>}
+                        {cardA && cardB && <span className="text-xs text-[#9c8e78] font-black">×</span>}
                         {cardB && (
                           <button
                             type="button"
                             onClick={() => setInspectedCard(cardB)}
-                            className="px-2.5 py-0.5 rounded-lg bg-purple-950/80 hover:bg-purple-900 text-purple-300 border border-purple-500/30 text-[11px] font-bold flex items-center gap-1"
+                            className="px-2.5 py-0.5 rounded-[2px] bg-[#24131a] hover:bg-[#331a23] text-[#f5ecda] border border-[#c8a252]/35 text-[11px] font-cinzel font-bold flex items-center gap-1 cursor-pointer"
                           >
-                            <Eye size={11} />
+                            <Eye size={11} className="text-[#c8a252]" />
                             <span>{cardB.name}</span>
                           </button>
                         )}
                       </div>
                     )}
 
-                    <h4 className="text-sm sm:text-base font-bold text-white flex items-start gap-2">
-                      <HelpCircle size={16} className="text-indigo-400 shrink-0 mt-0.5" />
+                    <h4 className="text-sm sm:text-base font-cinzel font-bold text-[#f5ecda] flex items-start gap-2 tracking-wide">
+                      <HelpCircle size={16} className="text-[#c8a252] shrink-0 mt-0.5" />
                       <span>{item.question}</span>
                     </h4>
                   </div>

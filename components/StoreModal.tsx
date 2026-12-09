@@ -34,7 +34,8 @@ import {
   ChevronDown,
   ChevronUp,
   Share2,
-  Ticket
+  Ticket,
+  Gift
 } from 'lucide-react';
 import {
   CardData,
@@ -49,7 +50,12 @@ import {
 } from '../types';
 import {
   computeTicketsForCartItems,
+  findCatalogProductForCartItem,
   formatRaffleDateBR,
+  getCartItemRaffleUnitsPerTicket,
+  getProductRaffleUnitsPerTicket,
+  getRaffleTicketRuleLabel,
+  isCartItemEligibleForRaffle,
   isProductEligibleForRaffle
 } from '../raffleService';
 import {
@@ -59,6 +65,7 @@ import {
   convertMarketplaceListingToOfficialProduct,
   createStoreOrder,
   DEFAULT_STORE_SETTINGS,
+  evaluateProductQuantityBonuses,
   fetchStoreSettings,
   formatBRL,
   formatCep,
@@ -266,6 +273,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   const [cart, setCart] = useState<CartItem[]>(() => getCartItems());
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [selectedVariations, setSelectedVariations] = useState<Record<number, number>>({});
+  const [selectedQuantities, setSelectedQuantities] = useState<Record<number, number>>({});
   const [addedFeedbackIdx, setAddedFeedbackIdx] = useState<number | null>(null);
   const [copiedLinkIdx, setCopiedLinkIdx] = useState<number | null>(null);
 
@@ -620,14 +628,36 @@ export const StoreModal: React.FC<StoreModalProps> = ({
     try {
       const orderId = generateOrderId();
       const nowIso = new Date().toISOString();
-      const normalizedCartItems: CartItem[] = cart.map((item) => ({
-        ...item,
-        isPreOrder: isCartItemCurrentlyPreOrder(item)
-      }));
+      const productTotalQtyMap = new Map<string, number>();
+      cart.forEach((ci) => {
+        const matched = findCatalogProductForCartItem(ci, products);
+        const key = matched?.id || ci.productId || ci.title;
+        productTotalQtyMap.set(key, (productTotalQtyMap.get(key) || 0) + (ci.quantity || 1));
+      });
+
+      const unlockedBonusesSet = new Set<string>();
+      const normalizedCartItems: CartItem[] = cart.map((item) => {
+        const matchedProd = findCatalogProductForCartItem(item, products);
+        const unitsPerTicket = getCartItemRaffleUnitsPerTicket(item, products);
+        const groupKey = matchedProd?.id || item.productId || item.title;
+        const totalGroupQty = productTotalQtyMap.get(groupKey) || item.quantity;
+        const bonusEval = evaluateProductQuantityBonuses(matchedProd, totalGroupQty);
+        const unlockedTitles = bonusEval.unlockedTiers.map(
+          (t) => `${t.bonusTitle} (meta ${t.minQuantity}+ un.)`
+        );
+        unlockedTitles.forEach((txt) => unlockedBonusesSet.add(`${item.title}: ${txt}`));
+        return {
+          ...item,
+          isPreOrder: isCartItemCurrentlyPreOrder(item),
+          raffleUnitsPerTicket: unitsPerTicket > 1 ? unitsPerTicket : item.raffleUnitsPerTicket,
+          unlockedBonuses: unlockedTitles.length > 0 ? unlockedTitles : undefined
+        };
+      });
       const preOrderNotes = normalizedCartItems
         .filter((i) => i.isPreOrder && i.preOrderReleaseDate)
         .map((i) => `${i.title}: ${i.preOrderReleaseDate}`)
         .join(' | ');
+      const unlockedBonusesSummary = Array.from(unlockedBonusesSet);
 
       const newOrder: StoreOrder = {
         id: orderId,
@@ -662,7 +692,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
         customerNotes: customerNotes.trim() || undefined,
         createdAt: nowIso,
         updatedAt: nowIso,
-        raffleTicketsEarned: computeTicketsForCartItems(normalizedCartItems, raffleConfig, products)
+        raffleTicketsEarned: computeTicketsForCartItems(normalizedCartItems, raffleConfig, products),
+        unlockedBonusesSummary: unlockedBonusesSummary.length > 0 ? unlockedBonusesSummary : undefined
       };
 
       await createStoreOrder(newOrder);
@@ -783,25 +814,25 @@ export const StoreModal: React.FC<StoreModalProps> = ({
     STORE_CATEGORIES.find((c) => c.id === selectedCategory) || STORE_CATEGORIES[0];
 
   return (
-    <div data-tour-id="tour-store-main" className="fixed inset-0 z-[70] bg-[#0a0a0c] text-slate-200 flex flex-col overflow-hidden animate-in fade-in duration-200">
+    <div data-tour-id="tour-store-main" className="fixed inset-0 z-[70] bg-[#0a0a0c] text-[#e6decb] flex flex-col overflow-hidden animate-in fade-in duration-200">
       {isTopBarMinimized ? (
-        <div className="bg-[#070510]/95 border-b border-amber-500/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-30 shadow-md">
+        <div className="bg-[#0d0a12]/95 border-b border-[#c8a252]/30 px-3 py-1 flex items-center justify-center shrink-0 relative z-30 shadow-md">
           <button
             type="button"
             onClick={() => setIsTopBarMinimized(false)}
-            className="px-4 py-0.5 rounded-full bg-purple-950/80 hover:bg-purple-900 border border-amber-500/45 text-amber-300 hover:text-white transition flex items-center gap-1.5 text-[10px] font-cyber font-bold uppercase tracking-wider shadow cursor-pointer"
+            className="arena-btn px-4 py-0.5 bg-[#15111b] hover:bg-[#1e1826] border border-[#c8a252]/45 text-[#e8c367] hover:text-[#fdf4df] transition flex items-center gap-1.5 text-[10px] font-cinzel font-bold uppercase tracking-wider shadow cursor-pointer rounded-[2px]"
             title="Expandir barra superior do Mercado"
           >
-            <ChevronDown size={15} className="text-amber-400 animate-bounce" />
+            <ChevronDown size={15} className="text-[#e8c367]" />
           </button>
         </div>
       ) : (
         <>
           {/* ================= TOP ANNOUNCEMENT BAR ================= */}
           {storeSettings.freeShippingThreshold > 0 && (
-            <div className="bg-slate-950 border-b border-slate-800/80 px-4 sm:px-8 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs shrink-0">
-              <div className="flex items-center gap-2 text-slate-300">
-                <ShieldCheck size={14} className="text-emerald-400 shrink-0" />
+            <div className="bg-[#09070d]/95 border-b border-[#c8a252]/18 px-4 sm:px-8 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs shrink-0">
+              <div className="flex items-center gap-2 text-[#cfc3ab]">
+                <ShieldCheck size={14} className="text-[#69c293] shrink-0" />
                 <span className="truncate">
                   {storeSettings.storeNotice ||
                     'Mercado Light Dark TCG · Produtos Oficiais & Cartas/Coleções de Jogadores · Pagamento seguro via Mercado Pago'}
@@ -809,17 +840,17 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               </div>
               <div className="font-mono text-xs shrink-0">
                 {subtotal === 0 ? (
-                  <span className="text-amber-300">
+                  <span className="text-[#e8c367]">
                     Frete Grátis em compras acima de{' '}
                     <strong>{formatBRL(storeSettings.freeShippingThreshold)}</strong>
                   </span>
                 ) : freeShippingRemaining > 0 ? (
-                  <span className="text-amber-300">
+                  <span className="text-[#e8c367]">
                     Faltam <strong className="tabular-nums">{formatBRL(freeShippingRemaining)}</strong> para{' '}
                     <strong>Frete Grátis</strong>!
                   </span>
                 ) : (
-                  <span className="text-emerald-400 font-bold">
+                  <span className="text-[#78d9a6] font-bold">
                     ✓ Você desbloqueou Frete Grátis neste pedido!
                   </span>
                 )}
@@ -828,14 +859,14 @@ export const StoreModal: React.FC<StoreModalProps> = ({
           )}
 
           {/* ================= MAIN STORE HEADER ================= */}
-          <header className="bg-[#070510]/95 border-b border-amber-500/35 px-4 sm:px-8 py-3.5 shrink-0 shadow-[0_10px_30px_rgba(0,0,0,0.85)]">
+          <header className="bg-[#0d0a12]/96 border-b border-[#c8a252]/30 px-4 sm:px-8 py-3.5 shrink-0 shadow-[0_12px_32px_rgba(0,0,0,0.8)]">
             <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 sm:gap-6">
               {/* Left: Back to Site + Store Brand */}
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="cyber-arcane-btn px-3 py-2 bg-[#0d0a1a] hover:bg-purple-950/60 text-amber-200 hover:text-white border border-amber-500/35 transition flex items-center gap-2 text-xs font-cyber font-bold uppercase tracking-wider cursor-pointer"
+                  className="arena-btn px-3 py-2 bg-[#16121d] hover:bg-[#201929] text-[#e8d5a8] hover:text-[#fdf4df] border border-[#c8a252]/35 transition flex items-center gap-2 text-xs font-cinzel font-bold uppercase tracking-wider cursor-pointer rounded-[3px]"
                   title="Voltar para a página inicial"
                 >
                   <ArrowLeft size={16} />
@@ -846,13 +877,13 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                   <img
                     src="https://i.imgur.com/cDLxOtO.png"
                     alt="Light Dark TCG"
-                    className="h-9 w-auto object-contain hidden sm:block"
+                    className="h-9 w-auto object-contain hidden sm:block drop-shadow-[0_2px_8px_rgba(200,162,82,0.28)]"
                   />
                   <div>
-                    <span className="block text-[9px] font-mono uppercase tracking-[0.22em] text-cyan-400">
-                       EMPÓRIO MACROVERSAL // INTERCÂMBIO
+                    <span className="block text-[9px] font-cinzel uppercase tracking-[0.22em] text-[#c8a252]">
+                      Acervo Oficial &amp; Intercâmbio
                     </span>
-                    <h1 className="text-base sm:text-xl font-cinzel font-black text-white tracking-wider leading-none mt-0.5">
+                    <h1 className="text-base sm:text-xl font-cinzel font-black text-[#f5ecda] tracking-wider leading-none mt-0.5">
                       MERCADO
                     </h1>
                   </div>
@@ -860,14 +891,14 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               </div>
 
               {/* Center: Mode Switcher (Produtos Oficiais vs Cartas & Coleções de Usuários vs Área do Cliente) */}
-              <div className="order-3 md:order-2 w-full md:w-auto flex flex-wrap items-center gap-1.5 bg-[#0c0918] p-1.5 border border-purple-500/35">
+              <div className="order-3 md:order-2 w-full md:w-auto flex flex-wrap items-center gap-1 bg-[#120e18] p-1 border border-[#c8a252]/28 rounded-[3px]">
                 <button
                   type="button"
                   onClick={() => setMarketSection('official')}
-                  className={`cyber-arcane-btn px-3.5 py-2 text-xs font-cyber font-bold uppercase tracking-wider transition flex items-center gap-2 cursor-pointer ${
+                  className={`arena-btn px-3.5 py-2 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2 cursor-pointer rounded-[2px] ${
                     marketSection === 'official'
-                      ? 'bg-purple-700 text-white border border-amber-400/50 shadow-md shadow-purple-950/50'
-                      : 'text-slate-300 hover:text-white hover:bg-purple-950/40'
+                      ? 'ld-forged-cta'
+                      : 'text-[#d5c8b0] hover:text-[#fdf4df] hover:bg-[#1e1726]'
                   }`}
                 >
                   <Package size={15} />
@@ -877,15 +908,15 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setMarketSection('community')}
-                  className={`cyber-arcane-btn px-3.5 py-2 text-xs font-cyber font-bold uppercase tracking-wider transition flex items-center gap-2 cursor-pointer ${
+                  className={`arena-btn px-3.5 py-2 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2 cursor-pointer rounded-[2px] ${
                     marketSection === 'community'
-                      ? 'bg-emerald-600 text-white border border-emerald-300/50 shadow-md shadow-emerald-950/50'
-                      : 'text-emerald-300 hover:text-white hover:bg-emerald-950/40'
+                      ? 'bg-[#1e5c42] text-[#f5ecda] border border-[#69c293]/55 shadow-md'
+                      : 'text-[#9bd5b6] hover:text-[#fdf4df] hover:bg-[#173629]/50'
                   }`}
                 >
                   <Sparkles size={15} />
                   <span>
-                    Cartas & Coleções de Jogadores (
+                    Cartas &amp; Coleções (
                     {communityListings.filter((l) => l.status === 'active' && l.stockQuantity > 0).length}
                     )
                   </span>
@@ -894,15 +925,15 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setMarketSection('customer_area')}
-                  className={`cyber-arcane-btn px-3.5 py-2 text-xs font-cyber font-bold uppercase tracking-wider transition flex items-center gap-2 cursor-pointer ${
+                  className={`arena-btn px-3.5 py-2 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2 cursor-pointer rounded-[2px] ${
                     marketSection === 'customer_area'
-                      ? 'bg-cyan-600 text-white border border-cyan-300/50 shadow-md shadow-cyan-950/50'
-                      : 'text-cyan-300 hover:text-white hover:bg-cyan-950/40'
+                      ? 'bg-[#2a2117] text-[#f5e3b8] border border-[#e8c367]/60 shadow-md'
+                      : 'text-[#cfc3ab] hover:text-[#fdf4df] hover:bg-[#1e1726]'
                   }`}
                   title="Acompanhar minhas compras, etapas de separação e códigos de rastreio"
                 >
                   <Truck size={15} />
-                  <span>Área do Cliente (Minhas Compras)</span>
+                  <span>Minhas Compras</span>
                 </button>
               </div>
 
@@ -915,7 +946,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                       setMarketSection('community');
                       setOpenSellTrigger((prev) => prev + 1);
                     }}
-                    className="cyber-arcane-btn px-3 py-2.5 text-xs font-cyber font-bold uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40"
+                    className="arena-btn px-3 py-2.5 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer bg-[#143024]/80 hover:bg-[#1b4030] text-[#9be0bc] border border-[#4fa379]/45 rounded-[3px]"
                     title="Vender suas cartas avulsas, deck por código ou coleções no Mercado"
                   >
                     <Plus size={14} />
@@ -927,10 +958,10 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                   <button
                     type="button"
                     onClick={onOpenAdminRaffle}
-                    className="cyber-arcane-btn px-3 py-2.5 text-xs font-cyber font-bold uppercase tracking-wider bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-200 border border-emerald-400/60 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="arena-btn px-3 py-2.5 text-xs font-cinzel font-bold uppercase tracking-wider bg-[#1d1712] hover:bg-[#2a2118] text-[#e8c367] border border-[#c8a252]/55 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer rounded-[3px]"
                     title="Abrir Painel do Sorteio Oficial (09/01/2027)"
                   >
-                    <Ticket size={14} className="text-amber-300" />
+                    <Ticket size={14} className="text-[#e8c367]" />
                     <span className="hidden md:inline">Sorteio {formatRaffleDateBR(raffleConfig?.drawDate)}</span>
                   </button>
                 )}
@@ -939,13 +970,13 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                   <button
                     type="button"
                     onClick={onOpenAdminStore}
-                    className="cyber-arcane-btn px-3.5 py-2.5 text-xs font-cyber font-bold uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 border border-amber-300 shadow-md shadow-amber-950/50 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="arena-btn ld-forged-cta px-3.5 py-2.5 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer rounded-[3px]"
                     title="Abrir Gerenciar Produtos, Controle de Estoque, Pedidos e Frete (Fornecedores Terceiros)"
                   >
                     <Settings size={15} />
-                    <span className="hidden sm:inline">Gerenciar Produtos, Estoque & Frete</span>
+                    <span className="hidden sm:inline">Gerenciar Loja &amp; Frete</span>
                     {hiddenProductsCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-slate-950 text-amber-300 text-[10px] font-black font-mono">
+                      <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0b090e] text-[#e8c367] text-[10px] font-black font-mono">
                         {hiddenProductsCount} oculto(s)
                       </span>
                     )}
@@ -959,15 +990,15 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                     setCartStep(activeOrder && cart.length === 0 ? 'payment' : 'cart');
                     setIsCartDrawerOpen(true);
                   }}
-                  className="cyber-arcane-btn relative p-2.5 bg-[#0d0a1a] hover:bg-emerald-950/50 border border-emerald-500/40 hover:border-emerald-400 transition flex items-center justify-center group cursor-pointer"
+                  className="arena-btn relative p-2.5 bg-[#16121d] hover:bg-[#1f1929] border border-[#c8a252]/40 hover:border-[#e8c367]/70 transition flex items-center justify-center group cursor-pointer rounded-[3px]"
                   title="Abrir Carrinho e Calcular Frete"
                 >
                   <ShoppingCart
                     size={20}
-                    className="text-emerald-400 group-hover:scale-105 transition-transform"
+                    className="text-[#e8c367] group-hover:scale-105 transition-transform"
                   />
                   {totalItemsCount > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 bg-emerald-500 text-slate-950 text-[10px] font-black font-mono flex items-center justify-center tabular-nums shadow">
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 bg-[#c8a252] text-[#140e07] text-[10px] font-black font-mono flex items-center justify-center tabular-nums shadow rounded-[2px]">
                       {totalItemsCount}
                     </span>
                   )}
@@ -976,7 +1007,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsTopBarMinimized(true)}
-                  className="cyber-arcane-btn p-2.5 bg-[#0d0a1a] hover:bg-purple-950/50 border border-purple-500/35 text-slate-400 hover:text-amber-300 transition flex items-center justify-center cursor-pointer"
+                  className="arena-btn p-2.5 bg-[#16121d] hover:bg-[#1f1929] border border-[#c8a252]/28 text-[#b5a78e] hover:text-[#e8c367] transition flex items-center justify-center cursor-pointer rounded-[3px]"
                   title="Minimizar barra superior"
                 >
                   <ChevronUp size={18} />
@@ -986,8 +1017,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
             {/* ================= HORIZONTAL CATEGORY BAR (FOR OFFICIAL PRODUCTS) ================= */}
             {marketSection === 'official' && (
-              <div className="max-w-7xl mx-auto mt-3 pt-2.5 border-t border-purple-500/25 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <div className="max-w-7xl mx-auto mt-3 pt-2.5 border-t border-[#c8a252]/20 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
                   {STORE_CATEGORIES.map((cat) => {
                     const isSelected = selectedCategory === cat.id;
                     const count = categoryCounts[cat.id];
@@ -996,22 +1027,20 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                         key={cat.id}
                         type="button"
                         onClick={() => setSelectedCategory(cat.id)}
-                        className={`cyber-arcane-btn px-3.5 py-2 text-xs font-cyber font-bold uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`px-3 py-1.5 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                           isSelected
-                            ? 'bg-purple-700 text-white border border-amber-400/50 shadow-md shadow-purple-950/50'
-                            : 'bg-[#0d0a1a]/90 hover:bg-purple-950/50 text-slate-300 hover:text-white border border-purple-500/30'
+                            ? 'text-[#f5e3b8] border-[#e8c367] bg-[#c8a252]/12'
+                            : 'text-[#bcae94] hover:text-[#f5ecda] border-transparent hover:border-[#c8a252]/35'
                         }`}
                       >
                         {getCategoryIcon(cat.id, 14)}
                         <span>{cat.label}</span>
                         <span
-                          className={`text-[10px] font-mono px-1.5 py-0.2 tabular-nums ${
-                            isSelected
-                              ? 'bg-black/40 text-amber-300 font-black'
-                              : 'bg-slate-950 text-slate-400'
+                          className={`text-[10px] font-mono tabular-nums ${
+                            isSelected ? 'text-[#e8c367] font-black' : 'text-[#8c7e68]'
                           }`}
                         >
-                          {count}
+                          ({count})
                         </span>
                       </button>
                     );
@@ -1021,20 +1050,20 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 <div className="relative w-full sm:w-72">
                   <Search
                     size={14}
-                    className="text-amber-400/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="text-[#c8a252]/75 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Buscar produto oficial..."
-                    className="w-full bg-[#090612] border border-purple-500/35 focus:border-amber-400 pl-9 pr-8 py-1.5 text-xs text-white placeholder-slate-500 outline-none transition"
+                    className="w-full bg-[#0b090e] border border-[#c8a252]/30 focus:border-[#e8c367] pl-9 pr-8 py-1.5 text-xs text-[#f5ecda] placeholder-[#7e7260] outline-none transition rounded-[3px]"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9b8d75] hover:text-[#f5ecda]"
                     >
                       <X size={13} />
                     </button>
@@ -1086,27 +1115,27 @@ export const StoreModal: React.FC<StoreModalProps> = ({
             />
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* LEFT SIDEBAR: FILTERS & QUICK SHIPPING SIMULATOR (3 COLS ON DESKTOP) */}
-            <aside className="lg:col-span-3 space-y-5">
-              {/* Categories Filter Card */}
-              <div className="bg-[#0e0e14] border border-slate-800/90 rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                  <h2 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                    <SlidersHorizontal size={14} className="text-purple-400" />
-                    <span>Categorias da Loja</span>
+            {/* LEFT SIDEBAR: UNIFIED CARVED STONE RAIL (3 COLS ON DESKTOP) */}
+            <aside className="lg:col-span-3 cyber-arcane-box-sm divide-y divide-[#c8a252]/18">
+              {/* Categories Filter Section */}
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[11px] font-cinzel font-bold uppercase tracking-[0.16em] text-[#e8c367] flex items-center gap-1.5">
+                    <SlidersHorizontal size={13} className="text-[#c8a252]" />
+                    <span>Categorias</span>
                   </h2>
                   {selectedCategory !== 'all' && (
                     <button
                       type="button"
                       onClick={() => setSelectedCategory('all')}
-                      className="text-[11px] text-purple-400 hover:text-purple-300 underline"
+                      className="text-[11px] text-[#e8c367] hover:text-[#fdf4df] underline cursor-pointer"
                     >
                       Ver todas
                     </button>
                   )}
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {STORE_CATEGORIES.map((cat) => {
                     const isSel = selectedCategory === cat.id;
                     const count = categoryCounts[cat.id];
@@ -1115,17 +1144,17 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                         key={cat.id}
                         type="button"
                         onClick={() => setSelectedCategory(cat.id)}
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                        className={`w-full px-2.5 py-2 rounded-[2px] text-xs font-semibold transition flex items-center justify-between cursor-pointer border-l-2 ${
                           isSel
-                            ? 'bg-purple-600/20 text-purple-300 border border-purple-500/50'
-                            : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                            ? 'bg-[#c8a252]/14 text-[#f5e3b8] border-[#e8c367]'
+                            : 'text-[#cfc3ab] hover:bg-[#1a1522]/70 hover:text-[#f5ecda] border-transparent'
                         }`}
                       >
                         <span className="flex items-center gap-2">
                           {getCategoryIcon(cat.id, 14)}
                           <span>{cat.label}</span>
                         </span>
-                        <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                        <span className="text-[11px] font-mono text-[#9d8f78] tabular-nums">
                           {count}
                         </span>
                       </button>
@@ -1135,56 +1164,56 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               </div>
 
               {/* Refinements & Availability Filter */}
-              <div className="bg-[#0e0e14] border border-slate-800/90 rounded-2xl p-4 space-y-3">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-slate-800 pb-2">
+              <div className="p-4 space-y-2.5">
+                <h3 className="text-[11px] font-cinzel font-bold uppercase tracking-[0.16em] text-[#e8c367]">
                   Filtros Rápidos
                 </h3>
 
-                <label className="flex items-center justify-between gap-2 text-xs text-slate-300 cursor-pointer py-1">
+                <label className="flex items-center justify-between gap-2 text-xs text-[#d6cab5] cursor-pointer py-1">
                   <span>Apenas com Frete Grátis</span>
                   <input
                     type="checkbox"
                     checked={onlyFreeShipping}
                     onChange={(e) => setOnlyFreeShipping(e.target.checked)}
-                    className="accent-emerald-500 w-4 h-4 rounded"
+                    className="accent-[#c8a252] w-4 h-4 rounded-[2px]"
                   />
                 </label>
 
-                <label className="flex items-center justify-between gap-2 text-xs text-slate-300 cursor-pointer py-1">
+                <label className="flex items-center justify-between gap-2 text-xs text-[#d6cab5] cursor-pointer py-1">
                   <span>Apenas em Estoque</span>
                   <input
                     type="checkbox"
                     checked={onlyInStock}
                     onChange={(e) => setOnlyInStock(e.target.checked)}
-                    className="accent-purple-500 w-4 h-4 rounded"
+                    className="accent-[#c8a252] w-4 h-4 rounded-[2px]"
                   />
                 </label>
 
                 {raffleConfig?.isEnabled !== false && (
-                  <label className="flex items-center justify-between gap-2 text-xs text-amber-300 font-bold cursor-pointer py-1.5 border-t border-slate-800/80 pt-2.5">
+                  <label className="flex items-center justify-between gap-2 text-xs text-[#e8c367] font-bold cursor-pointer py-1.5 border-t border-[#c8a252]/15 pt-2.5">
                     <span className="flex items-center gap-1.5">
-                      <Ticket size={13} className="text-amber-400" />
+                      <Ticket size={13} className="text-[#e8c367]" />
                       <span>Itens do Sorteio ({formatRaffleDateBR(raffleConfig?.drawDate)})</span>
                     </span>
                     <input
                       type="checkbox"
                       checked={onlyRaffleEligible}
                       onChange={(e) => setOnlyRaffleEligible(e.target.checked)}
-                      className="accent-amber-500 w-4 h-4 rounded"
+                      className="accent-[#e8c367] w-4 h-4 rounded-[2px]"
                     />
                   </label>
                 )}
               </div>
 
               {/* Quick CEP Shipping Simulator in Sidebar */}
-              <div className="bg-[#0e0e14] border border-slate-800/90 rounded-2xl p-4 space-y-3">
+              <div className="p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                    <Truck size={14} className="text-emerald-400" />
+                  <h3 className="text-[11px] font-cinzel font-bold uppercase tracking-[0.16em] text-[#e8c367] flex items-center gap-1.5">
+                    <Truck size={13} className="text-[#69c293]" />
                     <span>Simular Frete</span>
                   </h3>
                   {city && stateUf && (
-                    <span className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
+                    <span className="text-[11px] text-[#78d9a6] font-semibold flex items-center gap-1">
                       <MapPin size={11} />
                       {city}/{stateUf}
                     </span>
@@ -1198,113 +1227,113 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                     onChange={(e) => handleCepChange(e.target.value)}
                     placeholder="Digite seu CEP (00000-000)"
                     maxLength={9}
-                    className="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none"
+                    className="w-full bg-[#0b090e] border border-[#c8a252]/28 focus:border-[#e8c367] rounded-[3px] px-3 py-2 text-xs text-[#f5ecda] font-mono outline-none"
                   />
                   {cepLoading && (
                     <RefreshCw
                       size={13}
-                      className="animate-spin text-purple-400 absolute right-3 top-1/2 -translate-y-1/2"
+                      className="animate-spin text-[#e8c367] absolute right-3 top-1/2 -translate-y-1/2"
                     />
                   )}
                 </div>
 
-                {cepError && <p className="text-[11px] text-red-400">{cepError}</p>}
+                {cepError && <p className="text-[11px] text-[#e87c7c]">{cepError}</p>}
 
                 {shippingOptions.length > 0 ? (
                   <div className="space-y-1.5 pt-1">
                     {shippingOptions.map((opt) => (
                       <div
                         key={opt.id}
-                        className="flex items-center justify-between text-[11px] bg-slate-950/80 border border-slate-800/80 rounded-lg px-2.5 py-1.5"
+                        className="flex items-center justify-between text-[11px] bg-[#0b090e]/85 border border-[#c8a252]/20 rounded-[2px] px-2.5 py-1.5"
                       >
                         <div>
-                          <div className="font-bold text-slate-200">{opt.name}</div>
-                          <div className="text-[10px] text-slate-400">{opt.estimatedDays}</div>
+                          <div className="font-bold text-[#f5ecda]">{opt.name}</div>
+                          <div className="text-[10px] text-[#9c8e78]">{opt.estimatedDays}</div>
                         </div>
-                        <span className="font-mono font-bold text-emerald-400 tabular-nums">
+                        <span className="font-mono font-bold text-[#78d9a6] tabular-nums">
                           {opt.price === 0 ? 'GRÁTIS' : formatBRL(opt.price)}
                         </span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                  <p className="text-[11px] text-[#a89b85] leading-relaxed">
                     Consulte prazos e valores via <strong>Correios</strong>, <strong>Jadlog</strong> e{' '}
                     <strong>Loggi</strong> informando seu CEP.
                   </p>
                 )}
               </div>
 
-              {/* Marketplaces Parceiros Card */}
-              <div className="bg-[#0e0e14] border border-slate-800/90 rounded-2xl p-4 space-y-2.5">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
-                  Lojas Parceiras Oficiais
+              {/* Marketplaces Parceiros Section */}
+              <div className="p-4 space-y-2">
+                <h3 className="text-[11px] font-cinzel font-bold uppercase tracking-[0.16em] text-[#bcae94]">
+                  Lojas Parceiras
                 </h3>
                 <a
                   href="https://mypcards.com/LightDarkCardGame"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 transition text-xs group"
+                  className="flex items-center justify-between py-2 px-2.5 rounded-[2px] hover:bg-[#1a1522]/80 border-b border-[#c8a252]/12 transition text-xs group"
                 >
                   <div>
-                    <div className="font-bold text-white">MYP Cards</div>
-                    <div className="text-[11px] text-slate-400">Cartas Avulsas & Singles</div>
+                    <div className="font-bold text-[#f5ecda] group-hover:text-[#e8c367] transition-colors">MYP Cards</div>
+                    <div className="text-[11px] text-[#9b8e78]">Cartas Avulsas &amp; Singles</div>
                   </div>
-                  <ExternalLink size={14} className="text-slate-500 group-hover:text-white" />
+                  <ExternalLink size={13} className="text-[#9b8e78] group-hover:text-[#e8c367]" />
                 </a>
 
                 <a
                   href="https://lista.mercadolivre.com.br/_CustId_3408665465?item_id=MLB6798439252&category_id=MLB432989&seller_id=3408665465&client=recoview-selleritems&recos_listing=true"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 transition text-xs group"
+                  className="flex items-center justify-between py-2 px-2.5 rounded-[2px] hover:bg-[#1a1522]/80 border-b border-[#c8a252]/12 transition text-xs group"
                 >
                   <div>
-                    <div className="font-bold text-amber-400">Mercado Livre</div>
-                    <div className="text-[11px] text-slate-400">Loja Oficial Parceira</div>
+                    <div className="font-bold text-[#e8c367]">Mercado Livre</div>
+                    <div className="text-[11px] text-[#9b8e78]">Loja Oficial Parceira</div>
                   </div>
-                  <ExternalLink size={14} className="text-slate-500 group-hover:text-white" />
+                  <ExternalLink size={13} className="text-[#9b8e78] group-hover:text-[#e8c367]" />
                 </a>
 
                 <a
                   href="https://shopee.com.br/lps_cards_store"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 transition text-xs group"
+                  className="flex items-center justify-between py-2 px-2.5 rounded-[2px] hover:bg-[#1a1522]/80 transition text-xs group"
                 >
                   <div>
-                    <div className="font-bold text-orange-400">Shopee</div>
-                    <div className="text-[11px] text-slate-400">LPS Cards Store</div>
+                    <div className="font-bold text-[#e5a87a]">Shopee</div>
+                    <div className="text-[11px] text-[#9b8e78]">LPS Cards Store</div>
                   </div>
-                  <ExternalLink size={14} className="text-slate-500 group-hover:text-white" />
+                  <ExternalLink size={13} className="text-[#9b8e78] group-hover:text-[#e8c367]" />
                 </a>
               </div>
             </aside>
 
             {/* RIGHT MAIN AREA: PRODUCT SHOWCASE GRID (9 COLS ON DESKTOP) */}
-            <main className="lg:col-span-9 space-y-6">
-              {/* Category Header & Sort Bar */}
-              <div className="bg-[#0e0e14] border border-slate-800/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <main className="lg:col-span-9 space-y-5">
+              {/* Category Header & Sort Bar — Open Engraved Strip */}
+              <div className="pb-4 border-b border-[#c8a252]/25 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-purple-400">{getCategoryIcon(selectedCategory, 18)}</span>
-                    <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-[#e8c367]">{getCategoryIcon(selectedCategory, 18)}</span>
+                    <h2 className="text-xl sm:text-2xl font-cinzel font-black text-[#f5ecda] tracking-wide">
                       {activeCategoryMeta.label}
                     </h2>
-                    <span className="text-xs font-mono text-slate-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-md tabular-nums">
-                      {filteredProducts.length}{' '}
-                      {filteredProducts.length === 1 ? 'produto' : 'produtos'}
+                    <span className="text-xs font-mono text-[#c8a252] tabular-nums">
+                      · {filteredProducts.length}{' '}
+                      {filteredProducts.length === 1 ? 'item' : 'itens'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-1">{activeCategoryMeta.description}</p>
+                  <p className="text-xs text-[#b5a78e] mt-1 font-lore italic">{activeCategoryMeta.description}</p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs text-slate-400">Ordenar por:</span>
+                  <span className="text-xs text-[#a89b85]">Ordenar:</span>
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as any)}
-                    className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-bold outline-none focus:border-purple-500 cursor-pointer"
+                    className="bg-[#120f17] border border-[#c8a252]/30 rounded-[3px] px-3 py-1.5 text-xs text-[#f5ecda] font-semibold outline-none focus:border-[#e8c367] cursor-pointer"
                   >
                     <option value="featured">Mais Relevantes</option>
                     <option value="price-asc">Menor Preço</option>
@@ -1316,17 +1345,17 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
               {/* Compact Official Raffle Banner in Store Vitrine */}
               {raffleConfig?.isEnabled !== false && (
-                <div className="bg-gradient-to-r from-[#140e06] via-[#120d1b] to-[#0e0e14] border border-amber-500/45 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="cyber-arcane-box-sm border-[#c8a252]/45 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-400 shrink-0">
+                    <div className="w-10 h-10 rounded-[3px] bg-[#c8a252]/12 border border-[#c8a252]/45 flex items-center justify-center text-[#e8c367] shrink-0">
                       <Ticket size={20} />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-amber-300 font-bold">
+                      <div className="text-[10px] font-cinzel uppercase tracking-[0.2em] text-[#e8c367] font-bold">
                         Sorteio Oficial · {formatRaffleDateBR(raffleConfig?.drawDate)}
                       </div>
-                      <p className="text-xs sm:text-sm font-bold text-white truncate">
-                        Produtos marcados com o selo dourado geram <span className="text-amber-300">+1 ticket por unidade comprada</span>!
+                      <p className="text-xs sm:text-sm font-medium text-[#f0e5d1] truncate">
+                        Produtos marcados com o selo dourado geram <span className="text-[#e8c367] font-bold">+1 ticket por unidade comprada</span>.
                       </p>
                     </div>
                   </div>
@@ -1334,10 +1363,10 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setOnlyRaffleEligible((prev) => !prev)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer border ${
+                      className={`arena-btn px-3.5 py-2 rounded-[3px] text-xs font-cinzel font-bold uppercase tracking-wider transition cursor-pointer border ${
                         onlyRaffleEligible
-                          ? 'bg-amber-500 text-slate-950 border-amber-300'
-                          : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border-amber-400/50'
+                          ? 'ld-forged-cta'
+                          : 'bg-[#1c1610] hover:bg-[#292016] text-[#f0d592] border-[#c8a252]/45'
                       }`}
                     >
                       {onlyRaffleEligible ? 'Mostrando só Sorteio ✓' : 'Filtrar Participantes'}
@@ -1346,7 +1375,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                       <button
                         type="button"
                         onClick={onOpenAdminRaffle}
-                        className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 text-xs font-bold transition cursor-pointer"
+                        className="arena-btn px-3 py-2 rounded-[3px] bg-[#16121d] hover:bg-[#211b2b] border border-[#c8a252]/30 text-[#e8c367] text-xs font-bold transition cursor-pointer"
                       >
                         Configurar
                       </button>
@@ -1404,10 +1433,27 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                       ? { type: 'image' as const, url: chosenVar.imageUrl.trim() }
                       : medias[0];
 
+                    const raffleUnitsPerTicket = getProductRaffleUnitsPerTicket(prod);
+                    const isRaffleEligible =
+                      raffleConfig?.isEnabled !== false &&
+                      isProductEligibleForRaffle(prod, raffleConfig, products);
+                    const hasBoosterBonus = Boolean(prod.enableBoosterPreSaleBonus);
+                    const selectedQty = Math.max(
+                      1,
+                      Math.min(
+                        currentStock && currentStock > 0 ? currentStock : 999,
+                        selectedQuantities[idx] || 1
+                      )
+                    );
+                    const bonusEval = evaluateProductQuantityBonuses(prod, selectedQty);
+                    const previewTicketsForQty = isRaffleEligible
+                      ? Math.floor(selectedQty / raffleUnitsPerTicket)
+                      : 0;
+
                     return (
                       <div
                         key={idx}
-                        className="bg-[#0e0e14] border border-slate-800/90 hover:border-slate-700 rounded-2xl overflow-hidden flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 shadow-lg"
+                        className="cyber-arcane-box-sm overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:border-[#e8c367]/65"
                       >
                         <div>
                           {/* Product Media */}
@@ -1415,7 +1461,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                             onClick={() =>
                               onOpenProductDetail && onOpenProductDetail(prod, activeVarIdx)
                             }
-                            className="relative aspect-[4/3] bg-black overflow-hidden cursor-pointer group"
+                            className="relative aspect-[4/3] bg-[#08060b] overflow-hidden cursor-pointer group border-b border-[#c8a252]/18"
                           >
                             {coverMedia?.type === 'video' ? (
                               <video
@@ -1436,15 +1482,15 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                               />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center bg-slate-950 text-slate-600">
+                              <div className="w-full h-full flex items-center justify-center bg-[#0d0a12] text-[#6d6253]">
                                 <Package size={48} />
                               </div>
                             )}
 
-                            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#0b090e]/92 via-transparent to-transparent" />
 
                             <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 flex-wrap">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200 bg-slate-950/90 border border-purple-500/40 px-2.5 py-1 rounded-md">
+                              <span className="text-[10px] font-cinzel font-bold uppercase tracking-wider text-[#f0d592] bg-[#0b090e]/88 border border-[#c8a252]/40 px-2.5 py-1 rounded-[2px]">
                                 {isPreOrder
                                   ? 'Pré-Venda'
                                   : prod.badge || getProductCategoryLabel(prod)}
@@ -1452,38 +1498,39 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
                               <div className="flex items-center gap-1.5">
                                 {(isPromo || hasDiscount) && (
-                                  <span className="text-[10px] font-black text-amber-950 bg-amber-400 px-2 py-0.5 rounded-md">
+                                  <span className="text-[10px] font-black text-[#140e07] bg-[#e8c367] px-2 py-0.5 rounded-[2px]">
                                     {discountPct > 0 ? `-${discountPct}% OFF` : 'PROMO'}
                                   </span>
                                 )}
                                 {prod.freeShipping && (
-                                  <span className="text-[10px] font-bold text-emerald-300 bg-emerald-950/90 border border-emerald-500/40 px-2 py-0.5 rounded-md">
+                                  <span className="text-[10px] font-bold text-[#9be0bc] bg-[#10261d]/92 border border-[#4fa379]/45 px-2 py-0.5 rounded-[2px]">
                                     Frete Grátis
                                   </span>
                                 )}
                               </div>
                             </div>
 
-                            {raffleConfig?.isEnabled !== false &&
-                              isProductEligibleForRaffle(prod, raffleConfig, products) && (
-                                <div className="absolute bottom-3 left-3 bg-[#090710]/92 backdrop-blur-sm border border-amber-400/75 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5 shadow-[0_0_16px_rgba(245,158,11,0.35)]">
-                                  <Ticket size={12} className="text-amber-400 shrink-0" />
-                                  <span>Sorteio · +1 Ticket</span>
-                                </div>
-                              )}
+                            {isRaffleEligible && (
+                              <div className="absolute bottom-3 left-3 bg-[#0b090e]/92 backdrop-blur-sm border border-[#e8c367]/70 px-2.5 py-1 rounded-[2px] text-[10px] font-cinzel font-black uppercase tracking-wider text-[#f0d592] flex items-center gap-1.5 shadow-[0_0_16px_rgba(200,162,82,0.28)]">
+                                <Ticket size={12} className="text-[#e8c367] shrink-0" />
+                                <span>
+                                  Sorteio · {getRaffleTicketRuleLabel(raffleUnitsPerTicket, 'badge')}
+                                </span>
+                              </div>
+                            )}
 
                             {onOpenProductDetail && (
-                              <div className="absolute bottom-3 right-3 bg-black/80 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] text-slate-200 font-semibold flex items-center gap-1 border border-white/10">
-                                <Eye size={12} />
-                                <span>Ver Detalhes</span>
+                              <div className="absolute bottom-3 right-3 bg-[#0b090e]/85 backdrop-blur-sm px-2.5 py-1 rounded-[2px] text-[11px] text-[#e6decb] font-semibold flex items-center gap-1 border border-[#c8a252]/25">
+                                <Eye size={12} className="text-[#c8a252]" />
+                                <span>Detalhes</span>
                               </div>
                             )}
                           </div>
 
                           {/* Product Info */}
                           <div className="p-4 sm:p-5 space-y-2.5">
-                            <div className="text-[11px] text-slate-400 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-purple-300 font-semibold">
+                            <div className="text-[11px] text-[#9b8e78] flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[#c8a252] font-semibold">
                                 {getProductCategoryLabel(prod)}
                               </span>
                               <span>·</span>
@@ -1491,7 +1538,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                               {currentStock !== undefined && currentStock > 0 && (
                                 <>
                                   <span>·</span>
-                                  <span className="text-amber-300 font-mono tabular-nums">
+                                  <span className="text-[#e8c367] font-mono tabular-nums">
                                     {currentStock} disp.
                                   </span>
                                 </>
@@ -1502,19 +1549,19 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                               onClick={() =>
                                 onOpenProductDetail && onOpenProductDetail(prod, activeVarIdx)
                               }
-                              className="text-base sm:text-lg font-bold text-white leading-snug hover:text-purple-300 cursor-pointer transition"
+                              className="text-base sm:text-lg font-cinzel font-bold text-[#f5ecda] leading-snug hover:text-[#e8c367] cursor-pointer transition"
                             >
                               {prod.title}
                             </h3>
 
-                            <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                            <p className="text-xs text-[#b5a78e] line-clamp-2 leading-relaxed">
                               {chosenVar?.description || prod.description}
                             </p>
 
                             {/* Pre-order Release Notice */}
                             {(isPreOrder || prod.preOrderReleaseDate) && (
-                              <div className="p-2 rounded-lg bg-purple-950/40 border border-purple-800/50 flex items-center gap-2 text-[11px] text-amber-300">
-                                <Calendar size={13} className="shrink-0 text-amber-400" />
+                              <div className="p-2 rounded-[2px] bg-[#1a1410] border border-[#c8a252]/35 flex items-center gap-2 text-[11px] text-[#e8c367]">
+                                <Calendar size={13} className="shrink-0 text-[#c8a252]" />
                                 <span className="font-semibold truncate">
                                   {prod.preOrderReleaseDate ||
                                     prod.noLinkMessage ||
@@ -1529,7 +1576,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                 onClick={() =>
                                   onOpenProductDetail && onOpenProductDetail(prod, activeVarIdx)
                                 }
-                                className="p-2 rounded-xl bg-slate-950/90 border border-cyan-500/30 hover:border-cyan-400/60 transition cursor-pointer flex items-center justify-between gap-2"
+                                className="p-2 rounded-[2px] bg-[#0b090e]/90 border border-[#c8a252]/30 hover:border-[#e8c367]/60 transition cursor-pointer flex items-center justify-between gap-2"
                               >
                                 <div className="flex items-center gap-1.5 min-w-0">
                                   <div className="flex -space-x-2 overflow-hidden shrink-0">
@@ -1539,15 +1586,15 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                         src={pc.imageUrl}
                                         alt={pc.name}
                                         referrerPolicy="no-referrer"
-                                        className="w-6 h-8 rounded object-cover border border-slate-800 bg-black"
+                                        className="w-6 h-8 rounded-[2px] object-cover border border-[#c8a252]/30 bg-black"
                                       />
                                     ))}
                                   </div>
-                                  <span className="text-[11px] font-bold text-cyan-300 truncate">
+                                  <span className="text-[11px] font-bold text-[#e8c367] truncate">
                                     {prod.productCards.reduce((a, b) => a + (b.quantity || 1), 0)} Cartas (Ver Imagens)
                                   </span>
                                 </div>
-                                <Eye size={13} className="text-cyan-400 shrink-0" />
+                                <Eye size={13} className="text-[#c8a252] shrink-0" />
                               </div>
                             )}
 
@@ -1555,14 +1602,14 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                             {hasVars && (
                               <div className="space-y-1.5 pt-1">
                                 <div className="flex items-center justify-between gap-2">
-                                  <label className="text-[11px] text-slate-400 font-semibold">
+                                  <label className="text-[11px] text-[#a89b85] font-semibold">
                                     Escolha a Versão ({variations.length}):
                                   </label>
                                   {variations.length > 2 && onOpenProductDetail && (
                                     <button
                                       type="button"
                                       onClick={() => onOpenProductDetail(prod, activeVarIdx)}
-                                      className="text-[11px] text-purple-400 hover:text-purple-300 font-bold cursor-pointer"
+                                      className="text-[11px] text-[#e8c367] hover:text-[#fdf4df] font-bold cursor-pointer"
                                     >
                                       Ver todas ({variations.length})
                                     </button>
@@ -1586,16 +1633,16 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                               [idx]: vIdx
                                             }))
                                           }
-                                          className={`px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
+                                          className={`px-2.5 py-2 rounded-[2px] border text-left transition cursor-pointer ${
                                             isSel
-                                              ? 'bg-purple-950/80 border-purple-500 text-white'
-                                              : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                                              ? 'bg-[#261d14] border-[#e8c367] text-[#fdf4df]'
+                                              : 'bg-[#0b090e]/80 border-[#c8a252]/20 text-[#cfc3ab] hover:border-[#c8a252]/45'
                                           }`}
                                         >
                                           <div className="text-[11px] font-bold truncate">
                                             {v.name}
                                           </div>
-                                          <div className="text-xs font-mono font-bold text-emerald-400 tabular-nums">
+                                          <div className="text-xs font-mono font-bold text-[#78d9a6] tabular-nums">
                                             {varDisplayPrice}
                                           </div>
                                         </button>
@@ -1612,7 +1659,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                           [idx]: Number(e.target.value)
                                         }))
                                       }
-                                      className="flex-1 min-w-0 bg-slate-950 border border-purple-500/40 focus:border-purple-400 rounded-xl px-3 py-2 text-xs text-white font-bold outline-none cursor-pointer truncate"
+                                      className="flex-1 min-w-0 bg-[#0b090e] border border-[#c8a252]/35 focus:border-[#e8c367] rounded-[2px] px-3 py-2 text-xs text-[#f5ecda] font-bold outline-none cursor-pointer truncate"
                                     >
                                       {variations.map((v, vIdx) => {
                                         const varDisplayPrice = prod.sameVariationPrice
@@ -1634,7 +1681,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                           [idx]: (activeVarIdx - 1 + variations.length) % variations.length
                                         }))
                                       }
-                                      className="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold cursor-pointer shrink-0"
+                                      className="px-2.5 py-2 rounded-[2px] bg-[#16121d] hover:bg-[#221b2b] border border-[#c8a252]/28 text-[#e6decb] text-xs font-bold cursor-pointer shrink-0"
                                       title="Versão anterior"
                                     >
                                       ‹
@@ -1647,7 +1694,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                           [idx]: (activeVarIdx + 1) % variations.length
                                         }))
                                       }
-                                      className="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold cursor-pointer shrink-0"
+                                      className="px-2.5 py-2 rounded-[2px] bg-[#16121d] hover:bg-[#221b2b] border border-[#c8a252]/28 text-[#e6decb] text-xs font-bold cursor-pointer shrink-0"
                                       title="Próxima versão"
                                     >
                                       ›
@@ -1656,35 +1703,208 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                 )}
                               </div>
                             )}
+                            {/* Bônus Progressivo por Quantidade (Pré-Venda de Booster) */}
+                            {hasBoosterBonus && bonusEval.tiers.length > 0 && (
+                              <div className="mt-2 p-3 rounded-[3px] bg-[#120e18] border border-[#c8a252]/40 space-y-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[10px] font-cinzel font-black uppercase tracking-wider text-[#e8c367] flex items-center gap-1.5">
+                                    <Gift size={12} className="text-[#e8c367] shrink-0" />
+                                    <span>Bônus por Quantidade</span>
+                                  </span>
+                                  <span className="text-[10px] font-mono font-bold text-[#78d9a6]">
+                                    {bonusEval.unlockedTiers.length}/{bonusEval.tiers.length} meta
+                                    {bonusEval.tiers.length > 1 ? 's' : ''}
+                                  </span>
+                                </div>
+
+                                {/* Stepper de Quantidade + Atalhos das Metas */}
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1 bg-[#09070c] border border-[#c8a252]/35 rounded-[2px] p-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedQuantities((prev) => ({
+                                          ...prev,
+                                          [idx]: Math.max(1, selectedQty - 1)
+                                        }))
+                                      }
+                                      className="w-6 h-6 flex items-center justify-center text-[#cfc3ab] hover:text-white hover:bg-[#1e1726] rounded-[2px] cursor-pointer"
+                                      title="Diminuir quantidade"
+                                    >
+                                      <Minus size={11} />
+                                    </button>
+                                    <span className="min-w-[30px] text-center text-xs font-mono font-black text-[#f5ecda] tabular-nums">
+                                      {selectedQty}x
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedQuantities((prev) => ({
+                                          ...prev,
+                                          [idx]:
+                                            currentStock && currentStock > 0
+                                              ? Math.min(currentStock, selectedQty + 1)
+                                              : selectedQty + 1
+                                        }))
+                                      }
+                                      className="w-6 h-6 flex items-center justify-center text-[#cfc3ab] hover:text-white hover:bg-[#1e1726] rounded-[2px] cursor-pointer"
+                                      title="Aumentar quantidade"
+                                    >
+                                      <Plus size={11} />
+                                    </button>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    {bonusEval.tiers.map((t) => {
+                                      const reached = selectedQty >= t.minQuantity;
+                                      const isExact = selectedQty === t.minQuantity;
+                                      return (
+                                        <button
+                                          key={t.id}
+                                          type="button"
+                                          onClick={() =>
+                                            setSelectedQuantities((prev) => ({
+                                              ...prev,
+                                              [idx]:
+                                                currentStock && currentStock > 0
+                                                  ? Math.min(currentStock, t.minQuantity)
+                                                  : t.minQuantity
+                                            }))
+                                          }
+                                          className={`px-2 py-1 rounded-[2px] text-[10px] font-mono font-black border transition cursor-pointer ${
+                                            isExact
+                                              ? 'bg-[#e8c367] text-[#140e07] border-[#f4dc9b]'
+                                              : reached
+                                              ? 'bg-[#173526] text-[#8ce6b5] border-[#4fa379]/60'
+                                              : 'bg-[#0b090e] text-[#b5a78e] border-[#c8a252]/25 hover:border-[#e8c367]/60 hover:text-[#f5ecda]'
+                                          }`}
+                                          title={`Selecionar ${t.minQuantity} boosters: ${t.bonusTitle}`}
+                                        >
+                                          {t.minQuantity}x
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+
+                                {/* Barra de Progresso */}
+                                <div className="space-y-1">
+                                  <div className="h-1.5 w-full bg-[#09070c] rounded-full overflow-hidden border border-[#c8a252]/20">
+                                    <div
+                                      className="h-full bg-gradient-to-r from-[#c8a252] via-[#e8c367] to-[#78d9a6] transition-all duration-300"
+                                      style={{ width: `${bonusEval.progressPercent}%` }}
+                                    />
+                                  </div>
+                                  <div className="text-[10px] text-[#c7baa2] leading-snug">
+                                    {bonusEval.nextTier ? (
+                                      <>
+                                        Faltam{' '}
+                                        <strong className="text-[#e8c367] font-mono">
+                                          +{bonusEval.remainingForNext}
+                                        </strong>{' '}
+                                        para liberar:{' '}
+                                        <span className="text-[#f5ecda] font-semibold">
+                                          {bonusEval.nextTier.bonusTitle}
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <span className="text-[#78d9a6] font-bold">
+                                        Todas as metas de bônus desbloqueadas!
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Lista Compacta de Metas */}
+                                <div className="space-y-1 pt-1 border-t border-[#c8a252]/15">
+                                  {bonusEval.tiers.map((t) => {
+                                    const unlocked = bonusEval.unlockedTiers.some(
+                                      (u) => u.id === t.id
+                                    );
+                                    return (
+                                      <div
+                                        key={t.id}
+                                        onClick={() =>
+                                          setSelectedQuantities((prev) => ({
+                                            ...prev,
+                                            [idx]:
+                                              currentStock && currentStock > 0
+                                                ? Math.min(currentStock, t.minQuantity)
+                                                : t.minQuantity
+                                          }))
+                                        }
+                                        className={`flex items-start gap-1.5 text-[11px] px-2 py-1 rounded-[2px] cursor-pointer transition ${
+                                          unlocked
+                                            ? 'bg-[#122a1e]/90 text-[#b7f2d0] border border-[#4fa379]/40'
+                                            : 'bg-[#0b090e]/70 text-[#a89b85] border border-transparent hover:border-[#c8a252]/25'
+                                        }`}
+                                      >
+                                        <span className="mt-0.5 shrink-0">
+                                          {unlocked ? (
+                                            <Check size={11} className="text-[#78d9a6]" />
+                                          ) : (
+                                            <span className="inline-block w-2.5 h-2.5 rounded-full border border-[#6d6253]" />
+                                          )}
+                                        </span>
+                                        <div className="min-w-0 flex-1 leading-tight">
+                                          <span className="font-mono font-black text-[#e8c367] mr-1">
+                                            {t.minQuantity}+
+                                          </span>
+                                          <span className={unlocked ? 'font-bold text-[#f5ecda]' : ''}>
+                                            {t.bonusTitle}
+                                          </span>
+                                          {t.badge && (
+                                            <span className="ml-1.5 text-[9px] uppercase font-bold px-1.5 py-0.2 bg-[#2a1f12] text-[#e8c367] border border-[#c8a252]/35 rounded-[2px]">
+                                              {t.badge}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
 
                         {/* Price & Actions Footer */}
-                        <div className="p-4 sm:p-5 pt-3 border-t border-slate-800/80 space-y-3 bg-slate-950/40">
-                          {raffleConfig?.isEnabled !== false &&
-                            isProductEligibleForRaffle(prod, raffleConfig, products) && (
-                              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
-                                <Ticket size={13} className="text-amber-400 shrink-0" />
-                                <span>
-                                  Sorteio {formatRaffleDateBR(raffleConfig?.drawDate)} · +1 ticket por unidade
+                        <div className="p-4 sm:p-5 pt-3 border-t border-[#c8a252]/18 space-y-3 bg-[#09070c]/60">
+                          {isRaffleEligible && (
+                            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#e8c367]">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <Ticket size={13} className="text-[#c8a252] shrink-0" />
+                                <span className="truncate">
+                                  Sorteio {formatRaffleDateBR(raffleConfig?.drawDate)} ·{' '}
+                                  {getRaffleTicketRuleLabel(raffleUnitsPerTicket, 'full')}
                                 </span>
                               </div>
-                            )}
+                              {hasBoosterBonus && (
+                                <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded-[2px] bg-[#1a1410] border border-[#c8a252]/40 text-[#f0d592] shrink-0">
+                                  {previewTicketsForQty > 0
+                                    ? `+${previewTicketsForQty} tk`
+                                    : `${raffleUnitsPerTicket} = 1 tk`}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           <div className="flex items-baseline justify-between">
                             <div>
                               {hasDiscount && (
-                                <span className="text-xs text-slate-500 line-through font-mono block tabular-nums">
+                                <span className="text-xs text-[#8a7d68] line-through font-mono block tabular-nums">
                                   {formatBRL(numericOriginalPrice)}
                                 </span>
                               )}
-                              <span className="text-[11px] text-slate-400 block">
-                                À vista no PIX ou Cartão
+                              <span className="text-[11px] text-[#9b8e78] block">
+                                {hasBoosterBonus && selectedQty > 1
+                                  ? `${selectedQty}x de ${formatBRL(numericPrice)} (PIX ou Cartão)`
+                                  : 'À vista no PIX ou Cartão'}
                               </span>
-                              <span className="text-xl font-black text-emerald-400 font-mono tabular-nums">
-                                {formatBRL(numericPrice)}
+                              <span className="text-xl font-black text-[#e8c367] font-mono tabular-nums">
+                                {formatBRL(numericPrice * (hasBoosterBonus ? selectedQty : 1))}
                               </span>
                             </div>
-                            <span className="text-[11px] text-slate-400 font-mono tabular-nums">
+                            <span className="text-[11px] text-[#9b8e78] font-mono tabular-nums">
                               até 12x
                             </span>
                           </div>
@@ -1694,16 +1914,16 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                               type="button"
                               disabled={isOutOfStock}
                               onClick={() => {
-                                addToCart(prod, activeVarIdx, 1);
+                                addToCart(prod, activeVarIdx, hasBoosterBonus ? selectedQty : 1);
                                 setAddedFeedbackIdx(idx);
                                 setTimeout(() => setAddedFeedbackIdx(null), 1500);
                               }}
-                              className={`flex-1 py-2.5 px-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-1.5 border cursor-pointer ${
+                              className={`arena-btn flex-1 py-2.5 px-3 rounded-[3px] font-bold text-xs transition flex items-center justify-center gap-1.5 border cursor-pointer ${
                                 isOutOfStock
-                                  ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
+                                  ? 'bg-[#17131d] text-[#6d6253] border-[#3d352a] cursor-not-allowed'
                                   : addedFeedbackIdx === idx
-                                  ? 'bg-emerald-600 text-white border-emerald-500'
-                                  : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-700'
+                                  ? 'bg-[#1e5c42] text-[#f5ecda] border-[#69c293]/60'
+                                  : 'bg-[#16121d] hover:bg-[#221b2b] text-[#f0e5d1] border-[#c8a252]/32'
                               }`}
                             >
                               {isOutOfStock ? (
@@ -1716,7 +1936,11 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                               ) : (
                                 <>
                                   <Plus size={14} />
-                                  <span>Por no Carrinho</span>
+                                  <span>
+                                    {hasBoosterBonus && selectedQty > 1
+                                      ? `Add ${selectedQty}x`
+                                      : 'Por no Carrinho'}
+                                  </span>
                                 </>
                               )}
                             </button>
@@ -1725,14 +1949,20 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  addToCart(prod, activeVarIdx, 1);
+                                  addToCart(prod, activeVarIdx, hasBoosterBonus ? selectedQty : 1);
                                   setCartStep('cart');
                                   setIsCartDrawerOpen(true);
                                 }}
-                                className="flex-1 py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-purple-950/50 cursor-pointer"
+                                className="arena-btn ld-forged-cta flex-1 py-2.5 px-3 rounded-[3px] font-cinzel font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
                               >
                                 <ShoppingCart size={14} />
-                                <span>{isPreOrder ? 'Reservar' : 'Comprar'}</span>
+                                <span>
+                                  {isPreOrder
+                                    ? hasBoosterBonus && selectedQty > 1
+                                      ? `Reservar ${selectedQty}x`
+                                      : 'Reservar'
+                                    : 'Comprar'}
+                                </span>
                               </button>
                             )}
 
@@ -1748,10 +1978,10 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                 setCopiedLinkIdx(idx);
                                 setTimeout(() => setCopiedLinkIdx(null), 2000);
                               }}
-                              className={`p-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-center shrink-0 cursor-pointer ${
+                              className={`arena-btn p-2.5 rounded-[3px] border text-xs font-bold transition flex items-center justify-center shrink-0 cursor-pointer ${
                                 copiedLinkIdx === idx
-                                  ? 'bg-emerald-600 text-white border-emerald-500'
-                                  : 'bg-slate-900 hover:bg-slate-800 text-purple-300 border-slate-700'
+                                  ? 'bg-[#1e5c42] text-[#f5ecda] border-[#69c293]/60'
+                                  : 'bg-[#16121d] hover:bg-[#221b2b] text-[#e8c367] border-[#c8a252]/32'
                               }`}
                             >
                               {copiedLinkIdx === idx ? <Check size={14} /> : <Share2 size={14} />}
@@ -1763,13 +1993,13 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                   })}
                 </div>
               ) : (
-                <div className="text-center py-16 bg-[#0e0e14] rounded-2xl border border-slate-800/90 p-8 space-y-4">
-                  <Package size={44} className="mx-auto text-slate-500" />
+                <div className="text-center py-16 cyber-arcane-box-sm p-8 space-y-4">
+                  <Package size={44} className="mx-auto text-[#c8a252]/60" />
                   <div className="space-y-1">
-                    <h3 className="text-lg font-bold text-white">
-                      Nenhum produto encontrado em "{activeCategoryMeta.label}"
+                    <h3 className="text-lg font-cinzel font-bold text-[#f5ecda]">
+                      Nenhum produto encontrado em &ldquo;{activeCategoryMeta.label}&rdquo;
                     </h3>
-                    <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    <p className="text-xs text-[#b5a78e] max-w-md mx-auto">
                       {searchQuery || onlyFreeShipping || onlyInStock || onlyRaffleEligible
                         ? 'Tente limpar os filtros de busca ou selecionar outra categoria de produtos.'
                         : 'Em breve novos produtos desta categoria estarão disponíveis na Loja Oficial.'}
@@ -1911,85 +2141,191 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                         </div>
 
                         <div className="divide-y divide-slate-800/80">
-                          {cart.map((item) => (
-                            <div
-                              key={item.cartItemId}
-                              className="py-3 first:pt-0 last:pb-0 flex items-center gap-3"
-                            >
-                              <div className="w-14 h-14 rounded-xl bg-black border border-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
-                                {item.imageUrl ? (
-                                  <img
-                                    src={item.imageUrl}
-                                    alt={item.title}
-                                    referrerPolicy="no-referrer"
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  <Package size={20} className="text-slate-600" />
+                          {cart.map((item) => {
+                            const matchedProd = findCatalogProductForCartItem(item, products);
+                            const sameProdTotalQty = cart.reduce((acc, ci) => {
+                              const m = findCatalogProductForCartItem(ci, products);
+                              const same =
+                                (matchedProd && m && matchedProd.id && m.id === matchedProd.id) ||
+                                ci.productId === item.productId;
+                              return same ? acc + (ci.quantity || 0) : acc;
+                            }, 0);
+                            const itemBonusEval = evaluateProductQuantityBonuses(
+                              matchedProd,
+                              sameProdTotalQty
+                            );
+                            const itemUnitsPerTicket = getCartItemRaffleUnitsPerTicket(
+                              item,
+                              products
+                            );
+                            const itemRaffleEligible =
+                              raffleConfig?.isEnabled !== false &&
+                              isCartItemEligibleForRaffle(item, raffleConfig, products);
+                            const missingForNextTicket =
+                              itemRaffleEligible && itemUnitsPerTicket > 1
+                                ? (itemUnitsPerTicket - (sameProdTotalQty % itemUnitsPerTicket)) %
+                                  itemUnitsPerTicket
+                                : 0;
+
+                            return (
+                              <div key={item.cartItemId} className="py-3 first:pt-0 last:pb-0 space-y-2">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-14 h-14 rounded-xl bg-black border border-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
+                                    {item.imageUrl ? (
+                                      <img
+                                        src={item.imageUrl}
+                                        alt={item.title}
+                                        referrerPolicy="no-referrer"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      <Package size={20} className="text-slate-600" />
+                                    )}
+                                  </div>
+
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-bold text-xs sm:text-sm text-white truncate">
+                                      {item.title}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+                                      {item.variationName && (
+                                        <span className="text-purple-300 font-semibold">
+                                          {item.variationName}
+                                        </span>
+                                      )}
+                                      {item.isPreOrder && (
+                                        <span className="text-amber-300 font-semibold">
+                                          · Pré-Venda
+                                        </span>
+                                      )}
+                                      <span>·</span>
+                                      <span className="font-mono tabular-nums">
+                                        {formatBRL(item.unitPrice)} un.
+                                      </span>
+                                    </div>
+                                    {itemRaffleEligible && itemUnitsPerTicket > 1 && (
+                                      <div className="text-[10px] text-amber-300/95 font-semibold mt-0.5 flex flex-wrap items-center gap-1.5">
+                                        <span className="inline-flex items-center gap-1">
+                                          <Ticket size={10} className="text-amber-400" />
+                                          {Math.floor(sameProdTotalQty / itemUnitsPerTicket)} ticket(s) (1 a cada {itemUnitsPerTicket} un.)
+                                        </span>
+                                        {missingForNextTicket > 0 && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              updateCartItemQuantity(
+                                                item.cartItemId,
+                                                item.quantity + missingForNextTicket
+                                              )
+                                            }
+                                            className="underline text-amber-200 hover:text-white cursor-pointer"
+                                          >
+                                            +{missingForNextTicket} para +1 ticket
+                                          </button>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Quantity Controls */}
+                                  <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-1">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateCartItemQuantity(item.cartItemId, item.quantity - 1)
+                                      }
+                                      className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
+                                    >
+                                      <Minus size={12} />
+                                    </button>
+                                    <span className="w-6 text-center text-xs font-mono font-bold text-white tabular-nums">
+                                      {item.quantity}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateCartItemQuantity(item.cartItemId, item.quantity + 1)
+                                      }
+                                      className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
+                                    >
+                                      <Plus size={12} />
+                                    </button>
+                                  </div>
+
+                                  <div className="text-right shrink-0 w-20">
+                                    <div className="text-xs sm:text-sm font-black font-mono text-emerald-400 tabular-nums">
+                                      {formatBRL(item.unitPrice * item.quantity)}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateCartItemQuantity(item.cartItemId, 0)}
+                                      className="text-[10px] text-slate-500 hover:text-red-400 transition cursor-pointer"
+                                    >
+                                      Remover
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {/* Bônus Progressivo de Pré-Venda no Carrinho */}
+                                {itemBonusEval.tiers.length > 0 && (
+                                  <div className="p-2.5 rounded-xl bg-slate-950/90 border border-amber-500/35 space-y-1.5 text-[11px]">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-bold text-amber-300 flex items-center gap-1.5">
+                                        <Gift size={12} className="text-amber-400 shrink-0" />
+                                        <span>Bônus de Pré-Venda ({sameProdTotalQty} boosters)</span>
+                                      </span>
+                                      <span className="font-mono text-[10px] text-emerald-300 font-bold">
+                                        {itemBonusEval.unlockedTiers.length}/{itemBonusEval.tiers.length}
+                                      </span>
+                                    </div>
+
+                                    {itemBonusEval.unlockedTiers.length > 0 && (
+                                      <div className="space-y-0.5">
+                                        {itemBonusEval.unlockedTiers.map((ut) => (
+                                          <div
+                                            key={ut.id}
+                                            className="flex items-center gap-1.5 text-emerald-300 font-semibold"
+                                          >
+                                            <Check size={11} className="shrink-0" />
+                                            <span>
+                                              {ut.bonusTitle} ({ut.minQuantity}+ un.)
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    {itemBonusEval.nextTier && (
+                                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/90">
+                                        <span className="text-slate-300">
+                                          Faltam{' '}
+                                          <strong className="text-amber-300">
+                                            +{itemBonusEval.remainingForNext}
+                                          </strong>{' '}
+                                          para:{' '}
+                                          <strong className="text-white">
+                                            {itemBonusEval.nextTier.bonusTitle}
+                                          </strong>
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateCartItemQuantity(
+                                              item.cartItemId,
+                                              item.quantity + itemBonusEval.remainingForNext
+                                            )
+                                          }
+                                          className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-black text-[10px] shrink-0 cursor-pointer transition"
+                                        >
+                                          +{itemBonusEval.remainingForNext} un.
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
                                 )}
                               </div>
-
-                              <div className="flex-1 min-w-0">
-                                <div className="font-bold text-xs sm:text-sm text-white truncate">
-                                  {item.title}
-                                </div>
-                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
-                                  {item.variationName && (
-                                    <span className="text-purple-300 font-semibold">
-                                      {item.variationName}
-                                    </span>
-                                  )}
-                                  {item.isPreOrder && (
-                                    <span className="text-amber-300 font-semibold">
-                                      · Pré-Venda
-                                    </span>
-                                  )}
-                                  <span>·</span>
-                                  <span className="font-mono tabular-nums">
-                                    {formatBRL(item.unitPrice)} un.
-                                  </span>
-                                </div>
-                              </div>
-
-                              {/* Quantity Controls */}
-                              <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-1">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    updateCartItemQuantity(item.cartItemId, item.quantity - 1)
-                                  }
-                                  className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
-                                >
-                                  <Minus size={12} />
-                                </button>
-                                <span className="w-6 text-center text-xs font-mono font-bold text-white tabular-nums">
-                                  {item.quantity}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    updateCartItemQuantity(item.cartItemId, item.quantity + 1)
-                                  }
-                                  className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
-                                >
-                                  <Plus size={12} />
-                                </button>
-                              </div>
-
-                              <div className="text-right shrink-0 w-20">
-                                <div className="text-xs sm:text-sm font-black font-mono text-emerald-400 tabular-nums">
-                                  {formatBRL(item.unitPrice * item.quantity)}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => updateCartItemQuantity(item.cartItemId, 0)}
-                                  className="text-[10px] text-slate-500 hover:text-red-400 transition cursor-pointer"
-                                >
-                                  Remover
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
 

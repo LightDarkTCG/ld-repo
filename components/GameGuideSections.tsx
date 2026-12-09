@@ -765,6 +765,7 @@ interface GameGuideSectionsProps {
   showPlaceholderBadge?: boolean;
   onConfigureTexture?: (slotId: string) => void;
   tourOpenManualSection?: string | null;
+  onOpenTutorialMatch?: () => void;
 }
 
 export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
@@ -777,7 +778,8 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
   panelTextureSlot,
   showPlaceholderBadge,
   onConfigureTexture,
-  tourOpenManualSection
+  tourOpenManualSection,
+  onOpenTutorialMatch
 }) => {
   const [data, setData] = useState<GameManualData>(() => readBrowserCache<GameManualData>('ld_cache_gameManual_v3') || defaultManualData);
   const [isLoading, setIsLoading] = useState(true);
@@ -1201,7 +1203,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
   );
 
   return (
-    <section id="manual-regras" className="py-16 md:py-24 bg-[#05040a] relative border-b border-amber-500/20 text-slate-200 overflow-hidden">
+    <section id="manual-regras" className="py-16 md:py-24 ld-medieval-section relative border-b border-[#c8a252]/20 text-[#e6decb] overflow-hidden">
       {textureSlot && (
         <ArcaneCyberTextureLayer
           slot={textureSlot}
@@ -1219,33 +1221,24 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           </div>
         )}
 
-        {/* Novelty Alert Banner (Mensagem de novidade com a data do patch) */}
+        {/* Novelty Alert Strip (discreto e integrado à pedra — sem blocos aninhados nem pulsing) */}
         {activeManual.isNoveltyActive && (
-          <div className="mb-10 p-4 sm:p-6 cyber-arcane-box relative overflow-hidden">
-            {panelTextureSlot && (
-              <ArcaneCyberTextureLayer
-                slot={panelTextureSlot}
-                variant="cyber-grid"
-                showPlaceholderBadge={showPlaceholderBadge}
-                onOpenConfig={onConfigureTexture}
-              />
-            )}
-            <CyberArcaneCornerFrame accent="cyan" />
+          <div className="mb-10 py-4 px-5 bg-[#141019]/85 border-y border-[#c8a252]/40 relative">
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
               <div className="flex items-start gap-3.5">
-                <div className="p-2.5 bg-purple-950/80 border border-amber-400/50 text-amber-300 shrink-0 mt-0.5 md:mt-0 shadow-[0_0_15px_rgba(212,175,55,0.3)]">
-                  <Sparkles size={22} className="animate-pulse" />
+                <div className="p-2 bg-[#1c1610] border border-[#c8a252]/45 text-[#e8c367] shrink-0 mt-0.5 md:mt-0 rounded-[2px]">
+                  <Sparkles size={18} />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="text-[11px] font-cyber font-black uppercase tracking-widest px-2.5 py-0.5 bg-purple-950/90 text-amber-200 border border-amber-500/45">
-                      ATUALIZAÇÃO DO CÓDEX {isMesaoMode ? '// MODO MESÃO' : '// M13'}
+                  <div className="flex items-center gap-2.5 flex-wrap mb-1">
+                    <span className="text-[10px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#c8a252]">
+                      Atualização do Códex {isMesaoMode ? '· Modo Mesão' : ''}
                     </span>
-                    <span className="text-xs font-mono font-bold text-cyan-300 bg-cyan-950/60 border border-cyan-500/40 px-2 py-0.5">
+                    <span className="text-[11px] font-mono text-[#a79a84] tabular-nums">
                       {activeManual.patchDate || 'Patch Recente'}
                     </span>
                   </div>
-                  <h4 className="text-sm sm:text-base font-cinzel font-bold text-amber-50 leading-tight tracking-wide">
+                  <h4 className="text-sm sm:text-base font-cinzel font-bold text-[#f5ecda] leading-snug tracking-wide">
                     {activeManual.noveltyMessage || 'O jogo foi atualizado com novos esclarecimentos e regras de combate!'}
                   </h4>
                 </div>
@@ -1258,9 +1251,9 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                     const el = document.getElementById('section-patch');
                     if (el) el.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="cyber-arcane-btn px-4 py-2 bg-gradient-to-r from-purple-900 via-indigo-900 to-cyan-900 hover:from-purple-800 hover:to-cyan-800 text-amber-200 border border-amber-500/45 text-xs font-cinzel font-bold uppercase tracking-wider shadow-lg transition active:scale-95 flex items-center gap-1.5"
+                  className="arena-btn px-4 py-2 bg-[#1f1926] hover:bg-[#2a2117] text-[#f0d27a] border border-[#c8a252]/50 rounded-[3px] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Eye size={14} className="text-cyan-400" /> Inspecionar Patch Notes
+                  <Eye size={14} className="text-[#c8a252]" /> Ler Patch Notes
                 </button>
               </div>
             </div>
@@ -1268,49 +1261,49 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
         )}
 
         {/* Section Header */}
-        <div data-tour-id="tour-manual-header" className={`flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-10 pb-6 border-b ${isMesaoMode ? 'border-emerald-500/40' : 'border-amber-500/25'}`}>
+        <div data-tour-id="tour-manual-header" className={`flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8 pb-6 border-b ${isMesaoMode ? 'border-[#2f855a]/50' : 'border-[#c8a252]/28'}`}>
           <div className="flex-1 min-w-0">
-            <div className={`flex items-center gap-2 text-xs font-mono uppercase tracking-[0.22em] mb-2 ${isMesaoMode ? 'text-emerald-400' : 'text-cyan-400'}`}>
-              {isMesaoMode ? <Users size={15} className="shrink-0" /> : <BookOpen size={15} className="shrink-0 text-amber-400" />}
-              <span>{isMesaoMode ? 'PROTOCOLO MULTIJOGADOR // MODO MESÃO' : 'CÓDEX ARCANO-TECNOLÓGICO // REGRAS OFICIAIS'}</span>
+            <div className={`flex items-center gap-2 text-[11px] font-cinzel font-bold uppercase tracking-[0.26em] mb-2 ${isMesaoMode ? 'text-[#6ee7b7]' : 'text-[#c8a252]'}`}>
+              {isMesaoMode ? <Users size={14} className="shrink-0" /> : <BookOpen size={14} className="shrink-0" />}
+              <span>{isMesaoMode ? 'Regras Multijogador · Modo Mesão' : 'Tomo de Regras Oficiais'}</span>
             </div>
-            <h2 className="text-2xl sm:text-4xl font-cinzel font-black text-amber-50 uppercase tracking-wider flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="text-2xl sm:text-4xl font-cinzel font-black text-[#f5ecda] uppercase tracking-[0.07em] flex flex-wrap items-baseline gap-x-3 gap-y-1">
               {isMesaoMode ? (
                 <>
-                  <span className="text-emerald-400">{data.mesaoTitle || 'MANUAL E REGRAS — MODO MESÃO'}</span>
-                  <span className="text-amber-400 text-base sm:text-xl font-mono whitespace-nowrap">
-                    [PATCH: {activeManual.patchDate || 'Atual'}]
+                  <span className="text-[#86efac]">{data.mesaoTitle || 'MANUAL E REGRAS — MODO MESÃO'}</span>
+                  <span className="text-[#c8a252] text-sm sm:text-base font-mono whitespace-nowrap">
+                    Patch {activeManual.patchDate || 'Atual'}
                   </span>
                 </>
               ) : (
                 <>
                   <span>MANUAL E REGRAS</span>
-                  <span className="text-amber-400 text-base sm:text-xl font-mono whitespace-nowrap">
-                    [PATCH: {activeManual.patchDate || 'Atual'}]
+                  <span className="text-[#c8a252] text-sm sm:text-base font-mono whitespace-nowrap">
+                    Patch {activeManual.patchDate || 'Atual'}
                   </span>
                 </>
               )}
             </h2>
-            <p className="text-slate-400 text-sm mt-1.5 max-w-2xl leading-relaxed">
+            <p className="text-[#b4a792] text-sm mt-1.5 max-w-2xl leading-relaxed">
               {isMesaoMode
-                ? (data.mesaoSubtitle || 'Consulte todas as diretrizes oficiais do Modo Mesão, fases de turno, regras avançadas, arquétipos e layout do campo em seções retráteis.')
-                : 'Consulte todas as diretrizes oficiais de jogo, fases de turno, regras avançadas, arquétipos e layout do campo em módulos retráteis.'}
+                ? (data.mesaoSubtitle || 'Consulte todas as diretrizes oficiais do Modo Mesão, fases de turno, regras avançadas, arquétipos e layout do campo em capítulos retráteis.')
+                : 'Consulte todas as diretrizes oficiais de jogo, fases de turno, regras avançadas, arquétipos e layout do campo em capítulos retráteis.'}
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-2.5 shrink-0">
             {/* Botões Normal e Modo Mesão lado a lado */}
-            <div className="inline-flex items-center p-1 bg-[#090714] border border-amber-500/35 shadow-lg gap-1">
+            <div className="inline-flex items-center p-1 bg-[#110d15] border border-[#c8a252]/35 rounded-[3px] gap-1">
               <button
                 type="button"
                 onClick={() => {
                   setIsMesaoMode(false);
                   setEditingArchetype(null);
                 }}
-                className={`cyber-arcane-btn text-xs font-cyber font-black uppercase tracking-wider px-3.5 py-2 transition-all flex items-center gap-1.5 whitespace-nowrap active:scale-95 ${
+                className={`arena-btn text-xs font-cinzel font-bold uppercase tracking-wider px-3.5 py-2 rounded-[2px] transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   !isMesaoMode
-                    ? 'bg-gradient-to-r from-purple-900 to-indigo-900 text-amber-200 shadow-md border border-amber-400/50'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70 border border-transparent'
+                    ? 'ld-forged-cta'
+                    : 'text-[#a79a84] hover:text-[#f5ecda] border border-transparent'
                 }`}
                 title="Exibir o Manual no Modo Normal"
               >
@@ -1324,10 +1317,10 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   setIsMesaoMode(true);
                   setEditingArchetype(null);
                 }}
-                className={`cyber-arcane-btn text-xs font-cyber font-black uppercase tracking-wider px-3.5 py-2 transition-all flex items-center gap-1.5 whitespace-nowrap active:scale-95 ${
+                className={`arena-btn text-xs font-cinzel font-bold uppercase tracking-wider px-3.5 py-2 rounded-[2px] transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   isMesaoMode
-                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-md border border-emerald-300'
-                    : 'text-slate-400 hover:text-emerald-300 hover:bg-slate-800/70 border border-transparent'
+                    ? 'bg-[#1e5c42] text-[#ecfdf5] border border-[#6ee7b7]/50'
+                    : 'text-[#a79a84] hover:text-[#86efac] border border-transparent'
                 }`}
                 title="Exibir o Manual no Modo Mesão (Seção 01 até Seção 07 com mesma disposição)"
               >
@@ -1337,26 +1330,36 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
+              {onOpenTutorialMatch && (
+                <button
+                  type="button"
+                  onClick={onOpenTutorialMatch}
+                  className="arena-btn ld-forged-cta text-[11px] px-3.5 py-1.5 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  title="Jogue uma partida guiada passo a passo aprendendo todos os tipos de cartas e zonas do campo"
+                >
+                  <Play size={12} fill="currentColor" /> Partida Tutorial (Novatos)
+                </button>
+              )}
               <button
                 onClick={expandAll}
-                className="cyber-arcane-btn text-xs font-cyber font-bold uppercase tracking-wider px-3 py-1.5 bg-[#090714] hover:bg-purple-950/60 border border-purple-500/35 text-slate-200 transition whitespace-nowrap"
+                className="arena-btn text-[11px] font-cinzel font-bold uppercase tracking-wider px-3 py-1.5 bg-[#141019] hover:bg-[#1e1826] border border-[#c8a252]/30 text-[#dfd4be] rounded-[3px] transition whitespace-nowrap cursor-pointer"
               >
-                Expandir Códex
+                Expandir Tudo
               </button>
               <button
                 onClick={collapseAll}
-                className="cyber-arcane-btn text-xs font-cyber font-bold uppercase tracking-wider px-3 py-1.5 bg-[#090714] hover:bg-purple-950/60 border border-purple-500/35 text-slate-200 transition whitespace-nowrap"
+                className="arena-btn text-[11px] font-cinzel font-bold uppercase tracking-wider px-3 py-1.5 bg-[#141019] hover:bg-[#1e1826] border border-[#c8a252]/30 text-[#dfd4be] rounded-[3px] transition whitespace-nowrap cursor-pointer"
               >
-                Recolher Códex
+                Recolher Tudo
               </button>
               
               {isAdmin && (
                 <button
                   onClick={() => openEditorAtTab('patch')}
-                  className="cyber-arcane-btn text-xs font-cyber font-bold uppercase tracking-wider px-3.5 py-1.5 bg-purple-700 hover:bg-purple-600 text-white border border-amber-400/40 shadow-md transition flex items-center gap-1.5 whitespace-nowrap active:scale-95"
+                  className="arena-btn ld-forged-cta text-[11px] px-3.5 py-1.5 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   title={isMesaoMode ? 'Editar as seções 01 a 07 do Modo Mesão' : 'Editar todas as seções e patch do manual'}
                 >
-                  <Edit2 size={13} /> {isMesaoMode ? 'Editar Modo Mesão' : 'Editar Manual'}
+                  <Edit2 size={12} /> {isMesaoMode ? 'Editar Modo Mesão' : 'Editar Manual'}
                 </button>
               )}
             </div>
@@ -1364,49 +1367,41 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
         </div>
 
         {mesaoFeedback && (
-          <div className="mb-6 p-3.5 rounded-xl bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-            <CheckCircle size={16} className="text-emerald-400 shrink-0" />
+          <div className="mb-6 p-3.5 rounded-[3px] bg-[#143325]/85 border border-[#34d399]/45 text-[#d1fae5] text-xs font-bold flex items-center gap-2 animate-in fade-in">
+            <CheckCircle size={16} className="text-[#6ee7b7] shrink-0" />
             <span>{mesaoFeedback}</span>
           </div>
         )}
 
-        {/* Accordion Sections Ordered (Mesma Disposição para Normal e Modo Mesão):
-            1. PATCH ATUAL
-            2. BASICO
-            3. CARTAS
-            4. TURNOS
-            5. REGRAS
-            6. ARQUÉTIPOS
-            7. CAMPOS
-        */}
-        <div className="space-y-4">
+        {/* Capítulos do Grimório — Lista contínua entalhada em pedra sem blocos empilhados */}
+        <div className="border-t border-[#c8a252]/28 divide-y divide-[#c8a252]/20">
 
           {/* 1. PATCH ATUAL */}
-          <div id="section-patch" className="cyber-arcane-box-sm border border-amber-500/40 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-amber-400/70">
-            <div className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-amber-950/20 transition group">
+          <div id="section-patch" className="bg-[#110d15]/55 transition-colors">
+            <div className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group">
               <button
                 type="button"
                 onClick={() => toggleSection('patch')}
-                className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 text-left"
+                className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1 text-left cursor-pointer"
               >
-                <div className="cyber-arcane-btn w-10 h-10 bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0 shadow-[0_0_15px_rgba(245,158,11,0.25)]">
-                  <Scale size={20} />
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Scale size={18} />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-amber-400 uppercase tracking-widest">
-                      SEÇÃO 01 // PROTOCOLO
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo I · Protocolo
                     </span>
-                    <span className="text-[11px] font-mono px-2 py-0.5 bg-amber-500/15 text-amber-300 border border-amber-500/40">
-                      Data: {activeManual.patchDate || 'Atual'}
+                    <span className="text-[11px] font-mono text-[#a79a84] tabular-nums">
+                      {activeManual.patchDate || 'Atual'}
                     </span>
                     {isMesaoMode && (
-                      <span className="text-[11px] font-mono px-2 py-0.5 bg-emerald-950/80 text-emerald-300 border border-emerald-600/40">
-                        Modo Mesão
+                      <span className="text-[10px] font-cinzel uppercase tracking-wider text-[#86efac]">
+                        · Modo Mesão
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-amber-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     PATCH ATUAL
                   </h3>
                 </div>
@@ -1416,7 +1411,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditorAtTab('patch')}
-                    className="cyber-arcane-btn px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-cyber font-bold uppercase tracking-wider flex items-center gap-1 transition"
+                    className="arena-btn px-2.5 py-1.5 bg-[#1b1510] hover:bg-[#2a2114] border border-[#c8a252]/40 text-[#e8c367] rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                   >
                     <Edit2 size={12} /> <span className="hidden sm:inline">Editar</span>
                   </button>
@@ -1424,7 +1419,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleSection('patch')}
-                  className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-amber-500/30 text-amber-300 group-hover:text-white"
+                  className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] transition cursor-pointer"
                 >
                   {openSections.patch ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                 </button>
@@ -1432,20 +1427,20 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
             </div>
 
             {openSections.patch && (
-              <div className="p-4 sm:p-6 border-t border-amber-500/20 bg-slate-950/90 space-y-6 animate-in slide-in-from-top-2 duration-200">
-                <div className="bg-gradient-to-r from-amber-950/30 to-slate-900/50 p-4 rounded-xl border border-amber-700/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/85 space-y-6 animate-in slide-in-from-top-2 duration-200">
+                <div className="bg-[#16111c]/88 p-4 rounded-[3px] border border-[#c8a252]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h4 className="font-bold text-white text-base sm:text-lg flex items-center gap-2">
-                      <Sparkles size={18} className="text-amber-400" />
+                    <h4 className="font-cinzel font-bold text-[#f5ecda] text-base sm:text-lg flex items-center gap-2 tracking-wide">
+                      <Sparkles size={16} className="text-[#e8c367]" />
                       {activeManual.patchTitle}
                     </h4>
-                    <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                    <p className="text-xs sm:text-sm font-lore text-[#cfc3ab] mt-0.5">
                       Diretrizes oficiais vigentes e esclarecimento de interações no formato {isMesaoMode ? 'Modo Mesão' : 'competitivo e casual'}.
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="text-xs text-slate-400 block font-mono">Última Revisão:</span>
-                    <span className="text-sm font-bold font-mono text-amber-400">{activeManual.patchDate}</span>
+                    <span className="text-[10px] font-cinzel uppercase tracking-[0.2em] text-[#a79a84] block">Última Revisão</span>
+                    <span className="text-sm font-bold font-mono text-[#e8c367]">{activeManual.patchDate}</span>
                   </div>
                 </div>
 
@@ -1453,16 +1448,16 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   {activeManual.patchNotes.map((note, idx) => (
                     <div 
                       key={idx} 
-                      className="bg-slate-900/60 p-4 rounded-xl border border-slate-800 hover:border-amber-600/40 transition hover:bg-slate-900/90"
+                      className="bg-[#141019]/85 p-4 rounded-[3px] border border-[#c8a252]/22 hover:border-[#c8a252]/55 transition"
                     >
-                      <h5 className="font-bold text-amber-400 text-sm mb-1.5 flex items-start gap-2">
+                      <h5 className="font-cinzel font-bold text-[#e8c367] text-sm mb-1.5 flex items-start gap-2 tracking-wide">
                         <span>{note.title}</span>
                       </h5>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-justify">
+                      <p className="text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed text-justify">
                         {note.description}
                       </p>
                       {note.example && (
-                        <div className="mt-2 text-xs italic text-slate-400 bg-black/40 p-2 rounded border border-slate-800/80">
+                        <div className="mt-2.5 text-xs italic font-lore text-[#b8aa93] bg-[#0b0810]/80 p-2.5 rounded-[2px] border-l-2 border-[#c8a252]/50">
                           {note.example}
                         </div>
                       )}
@@ -1474,28 +1469,28 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           </div>
 
           {/* 2. BASICO */}
-          <div id="section-basico" className="cyber-arcane-box-sm border border-purple-500/35 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-purple-400/65">
-            <div className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-purple-950/20 transition group">
+          <div id="section-basico" className="bg-[#110d15]/55 transition-colors">
+            <div className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group">
               <button
                 type="button"
                 onClick={() => toggleSection('basico')}
-                className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 text-left"
+                className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1 text-left cursor-pointer"
               >
-                <div className="cyber-arcane-btn w-10 h-10 bg-purple-500/15 border border-purple-500/40 flex items-center justify-center text-purple-400 shrink-0">
-                  <Info size={20} />
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Info size={18} />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-purple-400 uppercase tracking-widest">
-                      SEÇÃO 02 // FUNDAMENTOS
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo II · Fundamentos
                     </span>
                     {isMesaoMode && (
-                      <span className="text-[11px] font-mono px-2 py-0.5 bg-emerald-950/80 text-emerald-300 border border-emerald-600/40">
-                        Modo Mesão
+                      <span className="text-[10px] font-cinzel uppercase tracking-wider text-[#86efac]">
+                        · Modo Mesão
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-purple-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     BÁSICO
                   </h3>
                 </div>
@@ -1505,7 +1500,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditorAtTab('basico')}
-                    className="cyber-arcane-btn px-2.5 py-1.5 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-300 text-xs font-cyber font-bold uppercase tracking-wider flex items-center gap-1 transition"
+                    className="arena-btn px-2.5 py-1.5 bg-[#1b1510] hover:bg-[#2a2114] border border-[#c8a252]/40 text-[#e8c367] rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                   >
                     <Edit2 size={12} /> <span className="hidden sm:inline">Editar</span>
                   </button>
@@ -1513,7 +1508,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleSection('basico')}
-                  className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-purple-500/30 text-purple-300 group-hover:text-white"
+                  className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] transition cursor-pointer"
                 >
                   {openSections.basico ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                 </button>
@@ -1521,17 +1516,17 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
             </div>
 
             {openSections.basico && (
-              <div className="p-4 sm:p-6 border-t border-slate-800 bg-slate-950/90 space-y-6 animate-in slide-in-from-top-2 duration-200">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/85 space-y-5 animate-in slide-in-from-top-2 duration-200">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   {/* O que é preciso */}
-                  <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800">
-                    <h4 className="text-base sm:text-lg font-bold text-purple-400 mb-3 flex items-center gap-2">
-                      <CheckCircle size={18} /> Construção & Requisitos do Deck
+                  <div className="bg-[#141019]/88 p-5 rounded-[3px] border border-[#c8a252]/25">
+                    <h4 className="text-base sm:text-lg font-cinzel font-bold text-[#e8c367] mb-3 flex items-center gap-2 tracking-wide">
+                      <CheckCircle size={17} className="text-[#c8a252]" /> Construção & Requisitos do Deck
                     </h4>
-                    <ul className="space-y-2.5 text-xs sm:text-sm text-slate-300">
+                    <ul className="space-y-2.5 text-xs sm:text-sm font-lore text-[#dfd4be]">
                       {activeManual.basico.deckRules.map((rule, idx) => (
                         <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                          <span className="text-purple-400 font-bold shrink-0 mt-0.5">•</span>
+                          <span className="text-[#c8a252] font-bold shrink-0 mt-0.5">◆</span>
                           <span>{rule}</span>
                         </li>
                       ))}
@@ -1539,15 +1534,15 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   </div>
 
                   {/* Status do Jogo */}
-                  <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800">
-                    <h4 className="text-base sm:text-lg font-bold text-blue-400 mb-3 flex items-center gap-2">
-                      <Info size={18} /> Status Essenciais do Jogo
+                  <div className="bg-[#141019]/88 p-5 rounded-[3px] border border-[#c8a252]/25">
+                    <h4 className="text-base sm:text-lg font-cinzel font-bold text-[#e8c367] mb-3 flex items-center gap-2 tracking-wide">
+                      <Info size={17} className="text-[#c8a252]" /> Status Essenciais do Jogo
                     </h4>
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                       {activeManual.basico.statusItems.map((item, idx) => (
-                        <div key={idx} className="bg-black/30 p-3 rounded-lg border border-slate-800/80">
-                          <strong className="block text-white text-xs sm:text-sm mb-0.5">{item.label}</strong>
-                          <span className="text-xs text-slate-400 leading-relaxed">{item.text}</span>
+                        <div key={idx} className="bg-[#0c0910]/85 p-3 rounded-[2px] border border-[#c8a252]/18">
+                          <strong className="block font-cinzel text-[#f5ecda] text-xs sm:text-sm mb-0.5 tracking-wide">{item.label}</strong>
+                          <span className="text-xs font-lore text-[#bfb39d] leading-relaxed">{item.text}</span>
                         </div>
                       ))}
                     </div>
@@ -1555,20 +1550,20 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 </div>
 
                 {/* Estrutura do Duelo */}
-                <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800">
-                  <h4 className="text-base sm:text-lg font-bold text-white mb-4">
+                <div className="bg-[#141019]/88 p-5 rounded-[3px] border border-[#c8a252]/25">
+                  <h4 className="text-base sm:text-lg font-cinzel font-bold text-[#f5ecda] mb-4 tracking-wide border-b border-[#c8a252]/18 pb-2">
                     Estrutura & Dinâmica da Partida
                   </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-300">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm font-lore text-[#dfd4be]">
                     <div className="space-y-2">
-                      <p><strong className="text-purple-400">Objetivo da Vitória:</strong> {activeManual.basico.structureObjective}</p>
-                      <p><strong className="text-purple-400">Formato:</strong> {activeManual.basico.structureDuel}</p>
-                      <p><strong className="text-purple-400">Rodadas:</strong> {activeManual.basico.structureRounds}</p>
+                      <p><strong className="font-cinzel text-[#e8c367]">Objetivo da Vitória:</strong> {activeManual.basico.structureObjective}</p>
+                      <p><strong className="font-cinzel text-[#e8c367]">Formato:</strong> {activeManual.basico.structureDuel}</p>
+                      <p><strong className="font-cinzel text-[#e8c367]">Rodadas:</strong> {activeManual.basico.structureRounds}</p>
                     </div>
                     <div className="space-y-2">
-                      <p><strong className="text-purple-400">Início de Jogo:</strong> {activeManual.basico.structureStart}</p>
-                      <p><strong className="text-purple-400">Regra de Mulligan:</strong> {activeManual.basico.structureMulligan}</p>
-                      <p className="text-yellow-400/90 italic font-medium pt-1 border-t border-slate-800/80">
+                      <p><strong className="font-cinzel text-[#e8c367]">Início de Jogo:</strong> {activeManual.basico.structureStart}</p>
+                      <p><strong className="font-cinzel text-[#e8c367]">Regra de Mulligan:</strong> {activeManual.basico.structureMulligan}</p>
+                      <p className="text-[#e8c367] italic font-medium pt-2 border-t border-[#c8a252]/20">
                         {activeManual.basico.firstRoundNote}
                       </p>
                     </div>
@@ -1579,28 +1574,28 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           </div>
 
           {/* 3. CARTAS */}
-          <div id="section-cartas" className="cyber-arcane-box-sm border border-cyan-500/35 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-cyan-400/65">
-            <div className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-cyan-950/20 transition group">
+          <div id="section-cartas" className="bg-[#110d15]/55 transition-colors">
+            <div className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group">
               <button
                 type="button"
                 onClick={() => toggleSection('cartas')}
-                className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 text-left"
+                className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1 text-left cursor-pointer"
               >
-                <div className="cyber-arcane-btn w-10 h-10 bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0">
-                  <Layers size={20} />
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Layers size={18} />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-cyan-400 uppercase tracking-widest">
-                      SEÇÃO 03 // TIPOLOGIA
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo III · Tipologia
                     </span>
                     {isMesaoMode && (
-                      <span className="text-[11px] font-mono px-2 py-0.5 bg-emerald-950/80 text-emerald-300 border border-emerald-600/40">
-                        Modo Mesão
+                      <span className="text-[10px] font-cinzel uppercase tracking-wider text-[#86efac]">
+                        · Modo Mesão
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-cyan-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     CARTAS
                   </h3>
                 </div>
@@ -1610,7 +1605,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditorAtTab('cartas')}
-                    className="cyber-arcane-btn px-2.5 py-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-cyber font-bold uppercase tracking-wider flex items-center gap-1 transition"
+                    className="arena-btn px-2.5 py-1.5 bg-[#1b1510] hover:bg-[#2a2114] border border-[#c8a252]/40 text-[#e8c367] rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                   >
                     <Edit2 size={12} /> <span className="hidden sm:inline">Editar</span>
                   </button>
@@ -1618,7 +1613,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleSection('cartas')}
-                  className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-cyan-500/30 text-cyan-300 group-hover:text-white"
+                  className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] transition cursor-pointer"
                 >
                   {openSections.cartas ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                 </button>
@@ -1626,17 +1621,17 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
             </div>
 
             {openSections.cartas && (
-              <div className="p-4 sm:p-6 border-t border-slate-800 bg-slate-950/90 space-y-6 animate-in slide-in-from-top-2 duration-200">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/85 space-y-5 animate-in slide-in-from-top-2 duration-200">
                 {/* Anatomia da Carta */}
-                <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800">
-                  <h4 className="text-base sm:text-lg font-bold text-white mb-3">
+                <div className="bg-[#141019]/88 p-5 rounded-[3px] border border-[#c8a252]/25">
+                  <h4 className="text-base sm:text-lg font-cinzel font-bold text-[#f5ecda] mb-3 tracking-wide">
                     {activeManual.cartas.structureTitle || 'Anatomia & Estrutura das Cartas'}
                   </h4>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                     {(activeManual.cartas.structureItems || defaultManualData.cartas.structureItems).map((item, idx) => (
-                      <div key={idx} className="p-3 bg-black/40 rounded-lg border border-slate-800">
-                        <strong className={`block ${item.color || 'text-amber-400'} mb-1 font-bold`}>{item.label}</strong>
-                        <span className="text-slate-300 leading-snug">{item.text}</span>
+                      <div key={idx} className="p-3 bg-[#0c0910]/85 rounded-[2px] border border-[#c8a252]/18">
+                        <strong className="block font-cinzel text-[#e8c367] mb-1 font-bold tracking-wide">{item.label}</strong>
+                        <span className="font-lore text-[#cfc3ab] leading-snug">{item.text}</span>
                       </div>
                     ))}
                   </div>
@@ -1645,81 +1640,81 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 {/* 5 Categorias */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Combatente */}
-                  <div className="bg-slate-900/60 p-4 rounded-xl border-l-4 border-t border-r border-b border-blue-500 flex gap-3.5">
-                    <div className="p-2.5 rounded-lg bg-blue-950/50 text-blue-400 border border-blue-800/40 shrink-0 h-fit">
-                      <Sword size={22} />
+                  <div className="bg-[#141019]/88 p-4 rounded-[3px] border border-[#c8a252]/22 border-l-4 border-l-blue-500/80 flex gap-3.5">
+                    <div className="p-2.5 rounded-[2px] bg-[#131926] text-blue-300 border border-blue-500/35 shrink-0 h-fit">
+                      <Sword size={20} />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h5 className="font-bold text-blue-400 text-base">Combatente</h5>
-                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/50">MOLDURA AZUL</span>
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <h5 className="font-cinzel font-bold text-[#f5ecda] text-base tracking-wide">Combatente</h5>
+                        <span className="text-[10px] font-cinzel uppercase tracking-wider text-blue-300/90">· Moldura Azul</span>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-justify">
+                      <p className="text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed text-justify">
                         {activeManual.cartas.combatenteText}
                       </p>
                     </div>
                   </div>
 
                   {/* Herói */}
-                  <div className="bg-slate-900/60 p-4 rounded-xl border-l-4 border-t border-r border-b border-red-500 flex gap-3.5">
-                    <div className="p-2.5 rounded-lg bg-red-950/50 text-red-400 border border-red-800/40 shrink-0 h-fit">
-                      <Crown size={22} />
+                  <div className="bg-[#141019]/88 p-4 rounded-[3px] border border-[#c8a252]/22 border-l-4 border-l-red-600/85 flex gap-3.5">
+                    <div className="p-2.5 rounded-[2px] bg-[#261216] text-red-300 border border-red-500/35 shrink-0 h-fit">
+                      <Crown size={20} />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h5 className="font-bold text-red-400 text-base">Herói</h5>
-                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-red-950 text-red-300 border border-red-800/50">MOLDURA VERMELHA</span>
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <h5 className="font-cinzel font-bold text-[#f5ecda] text-base tracking-wide">Herói</h5>
+                        <span className="text-[10px] font-cinzel uppercase tracking-wider text-red-300/90">· Moldura Vermelha</span>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-justify">
+                      <p className="text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed text-justify">
                         {activeManual.cartas.heroiText}
                       </p>
                     </div>
                   </div>
 
                   {/* Equipamento */}
-                  <div className="bg-slate-900/60 p-4 rounded-xl border-l-4 border-t border-r border-b border-green-500 flex gap-3.5">
-                    <div className="p-2.5 rounded-lg bg-green-950/50 text-green-400 border border-green-800/40 shrink-0 h-fit">
-                      <Scale size={22} />
+                  <div className="bg-[#141019]/88 p-4 rounded-[3px] border border-[#c8a252]/22 border-l-4 border-l-emerald-500/80 flex gap-3.5">
+                    <div className="p-2.5 rounded-[2px] bg-[#112119] text-emerald-300 border border-emerald-500/35 shrink-0 h-fit">
+                      <Scale size={20} />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h5 className="font-bold text-green-400 text-base">Equipamento</h5>
-                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-green-950 text-green-300 border border-green-800/50">MOLDURA VERDE</span>
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <h5 className="font-cinzel font-bold text-[#f5ecda] text-base tracking-wide">Equipamento</h5>
+                        <span className="text-[10px] font-cinzel uppercase tracking-wider text-emerald-300/90">· Moldura Verde</span>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-justify">
+                      <p className="text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed text-justify">
                         {activeManual.cartas.equipamentoText}
                       </p>
                     </div>
                   </div>
 
                   {/* Efeito */}
-                  <div className="bg-slate-900/60 p-4 rounded-xl border-l-4 border-t border-r border-b border-purple-500 flex gap-3.5">
-                    <div className="p-2.5 rounded-lg bg-purple-950/50 text-purple-400 border border-purple-800/40 shrink-0 h-fit">
-                      <Zap size={22} />
+                  <div className="bg-[#141019]/88 p-4 rounded-[3px] border border-[#c8a252]/22 border-l-4 border-l-purple-500/80 flex gap-3.5">
+                    <div className="p-2.5 rounded-[2px] bg-[#1e1328] text-purple-300 border border-purple-500/35 shrink-0 h-fit">
+                      <Zap size={20} />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h5 className="font-bold text-purple-400 text-base">Efeito</h5>
-                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800/50">MOLDURA ROXA</span>
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <h5 className="font-cinzel font-bold text-[#f5ecda] text-base tracking-wide">Efeito</h5>
+                        <span className="text-[10px] font-cinzel uppercase tracking-wider text-purple-300/90">· Moldura Roxa</span>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-justify">
+                      <p className="text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed text-justify">
                         {activeManual.cartas.efeitoText}
                       </p>
                     </div>
                   </div>
 
                   {/* Token */}
-                  <div className="bg-slate-900/60 p-4 rounded-xl border-l-4 border-t border-r border-b border-yellow-500 flex gap-3.5 md:col-span-2">
-                    <div className="p-2.5 rounded-lg bg-yellow-950/50 text-yellow-400 border border-yellow-800/40 shrink-0 h-fit">
-                      <Hexagon size={22} />
+                  <div className="bg-[#141019]/88 p-4 rounded-[3px] border border-[#c8a252]/28 border-l-4 border-l-[#d4af37] flex gap-3.5 md:col-span-2">
+                    <div className="p-2.5 rounded-[2px] bg-[#241c0e] text-[#e8c367] border border-[#c8a252]/40 shrink-0 h-fit">
+                      <Hexagon size={20} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <h5 className="font-bold text-yellow-400 text-base">Token</h5>
-                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-yellow-950 text-yellow-300 border border-yellow-800/50">MOLDURA AMARELA</span>
-                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/40">DECK DE HERÓIS • MÁX. 15</span>
+                        <h5 className="font-cinzel font-bold text-[#f5ecda] text-base tracking-wide">Token</h5>
+                        <span className="text-[10px] font-cinzel uppercase tracking-wider text-[#e8c367]">· Moldura Amarela</span>
+                        <span className="text-[10px] font-mono uppercase text-[#b8aa93]">· Deck de Heróis (Máx. 15)</span>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-justify">
+                      <p className="text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed text-justify">
                         {activeManual.cartas.tokenText || defaultManualData.cartas.tokenText}
                       </p>
                     </div>
@@ -1730,28 +1725,28 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           </div>
 
           {/* 4. TURNOS */}
-          <div id="section-turnos" className="cyber-arcane-box-sm border border-red-500/35 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-red-400/65">
-            <div className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-red-950/20 transition group">
+          <div id="section-turnos" className="bg-[#110d15]/55 transition-colors">
+            <div className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group">
               <button
                 type="button"
                 onClick={() => toggleSection('turnos')}
-                className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 text-left"
+                className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1 text-left cursor-pointer"
               >
-                <div className="cyber-arcane-btn w-10 h-10 bg-red-500/15 border border-red-500/40 flex items-center justify-center text-red-400 shrink-0">
-                  <Clock size={20} />
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Clock size={18} />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-red-400 uppercase tracking-widest">
-                      SEÇÃO 04 // CRONOLOGIA DE COMBATE
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo IV · Cronologia de Combate
                     </span>
                     {isMesaoMode && (
-                      <span className="text-[11px] font-mono px-2 py-0.5 bg-emerald-950/80 text-emerald-300 border border-emerald-600/40">
-                        Modo Mesão
+                      <span className="text-[10px] font-cinzel uppercase tracking-wider text-[#86efac]">
+                        · Modo Mesão
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-red-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     TURNOS
                   </h3>
                 </div>
@@ -1761,7 +1756,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditorAtTab('turnos')}
-                    className="cyber-arcane-btn px-2.5 py-1.5 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-300 text-xs font-cyber font-bold uppercase tracking-wider flex items-center gap-1 transition"
+                    className="arena-btn px-2.5 py-1.5 bg-[#1b1510] hover:bg-[#2a2114] border border-[#c8a252]/40 text-[#e8c367] rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                   >
                     <Edit2 size={12} /> <span className="hidden sm:inline">Editar</span>
                   </button>
@@ -1769,7 +1764,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleSection('turnos')}
-                  className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-red-500/30 text-red-300 group-hover:text-white"
+                  className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] transition cursor-pointer"
                 >
                   {openSections.turnos ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                 </button>
@@ -1777,36 +1772,36 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
             </div>
 
             {openSections.turnos && (
-              <div className="p-4 sm:p-6 border-t border-slate-800 bg-slate-950/90 space-y-6 animate-in slide-in-from-top-2 duration-200">
-                <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800">
-                  <h4 className="text-base sm:text-lg font-bold text-white mb-2">Estrutura da Rodada: Ação e Reação</h4>
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-6">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/85 space-y-5 animate-in slide-in-from-top-2 duration-200">
+                <div className="bg-[#141019]/88 p-5 rounded-[3px] border border-[#c8a252]/25">
+                  <h4 className="text-base sm:text-lg font-cinzel font-bold text-[#f5ecda] mb-2 tracking-wide">Estrutura da Rodada: Ação e Reação</h4>
+                  <p className="text-xs sm:text-sm font-lore text-[#cfc3ab] leading-relaxed mb-5">
                     {activeManual.turnos.roundOverview}
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {activeManual.turnos.phases.map((phase, idx) => (
-                      <div key={idx} className={`p-4 rounded-xl border ${phase.color} bg-slate-950/80 flex flex-col justify-between`}>
+                      <div key={idx} className="p-4 rounded-[3px] border border-[#c8a252]/28 bg-[#0c0910]/90 flex flex-col justify-between">
                         <div>
-                          <div className="w-7 h-7 rounded-full bg-slate-900 flex items-center justify-center text-xs font-black text-white mb-2 border border-slate-700">
+                          <div className="w-7 h-7 rounded-[2px] bg-[#1e170f] flex items-center justify-center text-xs font-cinzel font-black text-[#e8c367] mb-2.5 border border-[#c8a252]/50">
                             {phase.step}
                           </div>
-                          <h5 className="font-bold text-white text-sm mb-1.5">{phase.title}</h5>
-                          <p className="text-xs text-slate-300 leading-relaxed">{phase.description}</p>
+                          <h5 className="font-cinzel font-bold text-[#f5ecda] text-sm mb-1.5 tracking-wide">{phase.title}</h5>
+                          <p className="text-xs font-lore text-[#cfc3ab] leading-relaxed">{phase.description}</p>
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800">
-                  <h4 className="text-base sm:text-lg font-bold text-red-400 mb-3 flex items-center gap-2">
-                    <Sword size={18} /> Regras & Cálculos de Combate
+                <div className="bg-[#141019]/88 p-5 rounded-[3px] border border-[#c8a252]/25 border-l-4 border-l-[#991b1b]">
+                  <h4 className="text-base sm:text-lg font-cinzel font-bold text-[#f0a29e] mb-3 flex items-center gap-2 tracking-wide">
+                    <Sword size={17} className="text-[#dc2626]" /> Regras & Cálculos de Combate
                   </h4>
-                  <ul className="space-y-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  <ul className="space-y-2 text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed">
                     {activeManual.turnos.combatRules.map((rule, idx) => (
                       <li key={idx} className="flex items-start gap-2">
-                        <span className="text-red-400 font-bold shrink-0 mt-0.5">•</span>
+                        <span className="text-[#c8a252] font-bold shrink-0 mt-0.5">◆</span>
                         <span>{rule}</span>
                       </li>
                     ))}
@@ -1817,28 +1812,28 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           </div>
 
           {/* 5. REGRAS */}
-          <div id="section-regras" className="cyber-arcane-box-sm border border-emerald-500/35 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-emerald-400/65">
-            <div className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-emerald-950/20 transition group">
+          <div id="section-regras" className="bg-[#110d15]/55 transition-colors">
+            <div className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group">
               <button
                 type="button"
                 onClick={() => toggleSection('regras')}
-                className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 text-left"
+                className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1 text-left cursor-pointer"
               >
-                <div className="cyber-arcane-btn w-10 h-10 bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
-                  <Scale size={20} />
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Scale size={18} />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-widest">
-                      SEÇÃO 05 // CÓDIGO ARCANO
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo V · Código Arcano
                     </span>
                     {isMesaoMode && (
-                      <span className="text-[11px] font-mono px-2 py-0.5 bg-emerald-950/80 text-emerald-300 border border-emerald-600/40">
-                        Modo Mesão
+                      <span className="text-[10px] font-cinzel uppercase tracking-wider text-[#86efac]">
+                        · Modo Mesão
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-emerald-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     REGRAS
                   </h3>
                 </div>
@@ -1848,7 +1843,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditorAtTab('regras')}
-                    className="cyber-arcane-btn px-2.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-cyber font-bold uppercase tracking-wider flex items-center gap-1 transition"
+                    className="arena-btn px-2.5 py-1.5 bg-[#1b1510] hover:bg-[#2a2114] border border-[#c8a252]/40 text-[#e8c367] rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                   >
                     <Edit2 size={12} /> <span className="hidden sm:inline">Editar</span>
                   </button>
@@ -1856,7 +1851,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleSection('regras')}
-                  className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-emerald-500/30 text-emerald-300 group-hover:text-white"
+                  className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] transition cursor-pointer"
                 >
                   {openSections.regras ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                 </button>
@@ -1864,42 +1859,42 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
             </div>
 
             {openSections.regras && (
-              <div className="p-4 sm:p-6 border-t border-slate-800 bg-slate-950/90 space-y-6 animate-in slide-in-from-top-2 duration-200">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/85 space-y-5 animate-in slide-in-from-top-2 duration-200">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   {/* Correntes */}
-                  <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800">
-                    <h4 className="text-base sm:text-lg font-bold text-yellow-400 mb-2 flex items-center gap-2">
-                      <Layers size={18} /> Resolução em Corrente (Chains)
+                  <div className="bg-[#141019]/88 p-5 rounded-[3px] border border-[#c8a252]/25">
+                    <h4 className="text-base sm:text-lg font-cinzel font-bold text-[#e8c367] mb-2 flex items-center gap-2 tracking-wide">
+                      <Layers size={17} className="text-[#c8a252]" /> Resolução em Corrente (Chains)
                     </h4>
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-justify mb-3">
+                    <p className="text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed text-justify mb-3">
                       {activeManual.regras.chainsText}
                     </p>
-                    <div className="p-3 bg-black/40 rounded-lg border border-slate-800 text-xs text-slate-400 leading-relaxed">
-                      <strong className="text-white block mb-0.5">Precedência por CT:</strong>
+                    <div className="p-3 bg-[#0c0910]/85 rounded-[2px] border-l-2 border-[#c8a252]/55 text-xs font-lore text-[#bfb39d] leading-relaxed">
+                      <strong className="font-cinzel text-[#f5ecda] block mb-0.5 tracking-wide">Precedência por CT:</strong>
                       {activeManual.regras.chainsPriorityText}
                     </div>
                   </div>
 
                   {/* Sem Deck */}
-                  <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800">
-                    <h4 className="text-base sm:text-lg font-bold text-purple-400 mb-2 flex items-center gap-2">
-                      <Ghost size={18} /> Esgotamento de Deck (Deck Out)
+                  <div className="bg-[#141019]/88 p-5 rounded-[3px] border border-[#c8a252]/25">
+                    <h4 className="text-base sm:text-lg font-cinzel font-bold text-[#e8c367] mb-2 flex items-center gap-2 tracking-wide">
+                      <Ghost size={17} className="text-[#c8a252]" /> Esgotamento de Deck (Deck Out)
                     </h4>
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-justify">
+                    <p className="text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed text-justify">
                       {activeManual.regras.deckOutText}
                     </p>
                   </div>
                 </div>
 
                 {/* Observações importantes */}
-                <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800">
-                  <h4 className="text-base sm:text-lg font-bold text-white mb-3 flex items-center gap-2">
-                    <FileText size={18} /> Observações Estratégicas Fundamentais
+                <div className="bg-[#141019]/88 p-5 rounded-[3px] border border-[#c8a252]/25">
+                  <h4 className="text-base sm:text-lg font-cinzel font-bold text-[#f5ecda] mb-3 flex items-center gap-2 tracking-wide">
+                    <FileText size={17} className="text-[#c8a252]" /> Observações Estratégicas Fundamentais
                   </h4>
-                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-300">
+                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm font-lore text-[#dfd4be]">
                     {activeManual.regras.observations.map((obs, idx) => (
-                      <li key={idx} className="flex items-start gap-2 bg-black/20 p-2.5 rounded-lg border border-slate-800/80">
-                        <span className="text-purple-400 font-bold shrink-0 mt-0.5">•</span>
+                      <li key={idx} className="flex items-start gap-2 bg-[#0c0910]/80 p-3 rounded-[2px] border border-[#c8a252]/16">
+                        <span className="text-[#c8a252] font-bold shrink-0 mt-0.5">◆</span>
                         <span className="leading-relaxed">{obs}</span>
                       </li>
                     ))}
@@ -1910,31 +1905,31 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           </div>
 
           {/* 6. ARQUÉTIPOS (EXATAMENTE A MESMA DISPOSIÇÃO EM AMBOS OS MODOS) */}
-          <div id="section-arquetipos" className="cyber-arcane-box-sm border border-purple-500/40 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-purple-400/70">
-            <div className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-purple-950/20 transition group">
+          <div id="section-arquetipos" className="bg-[#110d15]/55 transition-colors">
+            <div className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group">
               <button
                 type="button"
                 onClick={() => toggleSection('arquetipos')}
-                className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 text-left"
+                className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1 text-left cursor-pointer"
               >
-                <div className="cyber-arcane-btn w-10 h-10 bg-purple-600/20 border border-purple-500/40 flex items-center justify-center text-purple-400 shrink-0">
-                  <Crown size={20} />
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Crown size={18} />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-purple-400 uppercase tracking-widest">
-                      SEÇÃO 06 // LINHAGENS MACROVERSAIS
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo VI · Linhagens
                     </span>
-                    <span className="text-[11px] font-mono px-2 py-0.5 bg-purple-950 text-purple-300 border border-purple-800/50">
-                      {activeArchetypes.length} Arquétipos Registrados
+                    <span className="text-[11px] font-mono text-[#a79a84] tabular-nums">
+                      {activeArchetypes.length} registrados
                     </span>
                     {isMesaoMode && (
-                      <span className="text-[11px] font-mono px-2 py-0.5 bg-emerald-950/80 text-emerald-300 border border-emerald-600/40">
-                        Modo Mesão
+                      <span className="text-[10px] font-cinzel uppercase tracking-wider text-[#86efac]">
+                        · Modo Mesão
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-purple-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     ARQUÉTIPOS
                   </h3>
                 </div>
@@ -1944,7 +1939,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditorAtTab('arquetipos')}
-                    className="cyber-arcane-btn px-2.5 py-1.5 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-300 text-xs font-cyber font-bold uppercase tracking-wider flex items-center gap-1 transition"
+                    className="arena-btn px-2.5 py-1.5 bg-[#1b1510] hover:bg-[#2a2114] border border-[#c8a252]/40 text-[#e8c367] rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                   >
                     <Edit2 size={12} /> <span className="hidden sm:inline">Editar</span>
                   </button>
@@ -1952,7 +1947,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleSection('arquetipos')}
-                  className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-purple-500/30 text-purple-300 group-hover:text-white"
+                  className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] transition cursor-pointer"
                 >
                   {openSections.arquetipos ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                 </button>
@@ -1960,23 +1955,23 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
             </div>
 
             {openSections.arquetipos && (
-              <div className="p-4 sm:p-6 border-t border-purple-800/30 bg-slate-950/90 space-y-6 animate-in slide-in-from-top-2 duration-200">
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/85 space-y-5 animate-in slide-in-from-top-2 duration-200">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#141019]/88 p-4 rounded-[3px] border border-[#c8a252]/25">
                   <div>
-                    <h4 className="font-bold text-white text-base">Classificações & Linhagens</h4>
-                    <p className="text-xs text-slate-400">
+                    <h4 className="font-cinzel font-bold text-[#f5ecda] text-base tracking-wide">Classificações & Linhagens</h4>
+                    <p className="text-xs font-lore text-[#b8aa93]">
                       Pesquise e consulte as habilidades intrínsecas de cada classe do Macroverso {isMesaoMode ? 'no Modo Mesão' : ''}.
                     </p>
                   </div>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
                     <div className="relative w-full sm:w-64">
-                      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#c8a252]/70" />
                       <input
                         type="text"
                         value={archetypeSearch}
                         onChange={(e) => setArchetypeSearch(e.target.value)}
                         placeholder="Filtrar arquétipo..."
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+                        className="w-full bg-[#0c0910] border border-[#c8a252]/32 rounded-[3px] pl-9 pr-3 py-1.5 text-xs text-[#f5ecda] placeholder-[#8c7f6b] focus:outline-none focus:border-[#e8c367]"
                       />
                     </div>
                     {isAdmin && (
@@ -1992,7 +1987,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                             isNew: true
                           });
                         }}
-                        className="px-3.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-purple-900/40 transition whitespace-nowrap"
+                        className="arena-btn ld-forged-cta px-3.5 py-1.5 text-[11px] flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                       >
                         <Plus size={14} /> Novo Arquétipo
                       </button>
@@ -2001,8 +1996,8 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 </div>
 
                 {archetypeFeedback && (
-                  <div className="bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
-                    <CheckCircle size={15} className="text-emerald-400 shrink-0" />
+                  <div className="bg-[#143325]/85 border border-[#34d399]/45 text-[#d1fae5] px-4 py-2.5 rounded-[3px] text-xs font-bold flex items-center gap-2 animate-in fade-in">
+                    <CheckCircle size={15} className="text-[#6ee7b7] shrink-0" />
                     <span>{archetypeFeedback}</span>
                   </div>
                 )}
@@ -2010,14 +2005,14 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 {isAdmin && editingArchetype && (
                   <form
                     onSubmit={handleSaveArchetypeForm}
-                    className="bg-slate-900/95 border-2 border-purple-500/50 rounded-2xl p-4 sm:p-6 space-y-4 shadow-xl animate-in fade-in"
+                    className="bg-[#15111a]/95 border border-[#c8a252]/50 rounded-[4px] p-4 sm:p-6 space-y-4 shadow-xl animate-in fade-in"
                   >
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                      <h5 className="font-black text-white text-sm sm:text-base flex items-center gap-2">
-                        <Crown size={18} className="text-purple-400" />
+                    <div className="flex items-center justify-between border-b border-[#c8a252]/22 pb-3">
+                      <h5 className="font-cinzel font-black text-[#f5ecda] text-sm sm:text-base flex items-center gap-2 tracking-wide">
+                        <Crown size={17} className="text-[#e8c367]" />
                         {editingArchetype.isCreating ? 'Criar Novo Arquétipo' : `Editar Arquétipo: ${editingArchetype.name}`}
                         {isMesaoMode && (
-                          <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-600/40">
+                          <span className="text-[11px] font-mono px-2 py-0.5 rounded-[2px] bg-[#143325] text-[#86efac] border border-[#34d399]/40">
                             Modo Mesão
                           </span>
                         )}
@@ -2025,7 +2020,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingArchetype(null)}
-                        className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
+                        className="text-[#b4a792] hover:text-[#f5ecda] p-1 rounded-[2px] hover:bg-[#231b2c] transition cursor-pointer"
                       >
                         <X size={18} />
                       </button>
@@ -2033,7 +2028,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-bold text-slate-300 mb-1">Nome do Arquétipo</label>
+                        <label className="block text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#d5c8b0] mb-1">Nome do Arquétipo</label>
                         <input
                           type="text"
                           required
@@ -2041,34 +2036,34 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                           value={editingArchetype.name}
                           onChange={(e) => setEditingArchetype(prev => prev ? { ...prev, name: e.target.value } : null)}
                           placeholder="Ex: Escolhido"
-                          className={`w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500 ${!editingArchetype.isCreating ? 'opacity-60 cursor-not-allowed' : ''}`}
+                          className={`w-full bg-[#0c0910] border border-[#c8a252]/32 rounded-[3px] px-3 py-2 text-xs text-[#f5ecda] focus:outline-none focus:border-[#e8c367] ${!editingArchetype.isCreating ? 'opacity-60 cursor-not-allowed' : ''}`}
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-300 mb-1">Data do Patch</label>
+                        <label className="block text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#d5c8b0] mb-1">Data do Patch</label>
                         <input
                           type="text"
                           value={editingArchetype.patchDate}
                           onChange={(e) => setEditingArchetype(prev => prev ? { ...prev, patchDate: e.target.value } : null)}
                           placeholder="Ex: 10/09/2026"
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500"
+                          className="w-full bg-[#0c0910] border border-[#c8a252]/32 rounded-[3px] px-3 py-2 text-xs text-[#f5ecda] focus:outline-none focus:border-[#e8c367]"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-300 mb-1">Ícone do Arquétipo (URL ou Upload do PC)</label>
+                      <label className="block text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#d5c8b0] mb-1">Ícone do Arquétipo (URL ou Upload do PC)</label>
                       <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
                         <input
                           type="text"
                           value={editingArchetype.imageUrl}
                           onChange={(e) => setEditingArchetype(prev => prev ? { ...prev, imageUrl: e.target.value } : null)}
                           placeholder="https://..."
-                          className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500"
+                          className="flex-1 bg-[#0c0910] border border-[#c8a252]/32 rounded-[3px] px-3 py-2 text-xs text-[#f5ecda] focus:outline-none focus:border-[#e8c367]"
                         />
-                        <label className="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition shrink-0">
-                          {isUploadingArchetypeIcon ? <Loader2 size={14} className="animate-spin text-purple-400" /> : <Upload size={14} className="text-purple-400" />}
+                        <label className="arena-btn cursor-pointer bg-[#1b1510] hover:bg-[#2a2114] text-[#e8c367] border border-[#c8a252]/40 px-3.5 py-2 rounded-[3px] text-xs font-cinzel font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition shrink-0">
+                          {isUploadingArchetypeIcon ? <Loader2 size={14} className="animate-spin text-[#e8c367]" /> : <Upload size={14} className="text-[#c8a252]" />}
                           <span>{isUploadingArchetypeIcon ? 'Enviando...' : 'Enviar do PC'}</span>
                           <input
                             type="file"
@@ -2082,7 +2077,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                           />
                         </label>
                         {editingArchetype.imageUrl && (
-                          <div className="w-10 h-10 rounded-lg bg-slate-950 border border-slate-700 flex items-center justify-center p-1 shrink-0">
+                          <div className="w-10 h-10 rounded-[2px] bg-[#0c0910] border border-[#c8a252]/35 flex items-center justify-center p-1 shrink-0">
                             <img src={editingArchetype.imageUrl} alt="Preview" className="w-full h-full object-contain" />
                           </div>
                         )}
@@ -2090,27 +2085,27 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-300 mb-1">Descrição / Habilidade do Arquétipo</label>
+                      <label className="block text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#d5c8b0] mb-1">Descrição / Habilidade do Arquétipo</label>
                       <textarea
                         rows={4}
                         required
                         value={editingArchetype.description}
                         onChange={(e) => setEditingArchetype(prev => prev ? { ...prev, description: e.target.value } : null)}
                         placeholder="Descreva a regra e efeito oficial deste arquétipo..."
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs text-white leading-relaxed focus:outline-none focus:border-purple-500"
+                        className="w-full bg-[#0c0910] border border-[#c8a252]/32 rounded-[3px] p-3 text-xs text-[#f5ecda] leading-relaxed focus:outline-none focus:border-[#e8c367]"
                       />
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-slate-800">
-                      <label className="flex items-center gap-2.5 cursor-pointer select-none bg-emerald-950/30 border border-emerald-500/30 px-3 py-2 rounded-lg">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-[#c8a252]/20">
+                      <label className="flex items-center gap-2.5 cursor-pointer select-none bg-[#14291e]/60 border border-[#34d399]/35 px-3 py-2 rounded-[3px]">
                         <input
                           type="checkbox"
                           checked={editingArchetype.isNew}
                           onChange={(e) => setEditingArchetype(prev => prev ? { ...prev, isNew: e.target.checked } : null)}
-                          className="w-4 h-4 rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0"
+                          className="w-4 h-4 rounded bg-[#0c0910] border-[#c8a252]/40 text-emerald-500 focus:ring-0"
                         />
-                        <span className="text-xs font-bold text-emerald-300">
-                          Destacar com selo "NOVO" (Piscando no Manual)
+                        <span className="text-xs font-bold text-[#86efac]">
+                          Destacar com selo &quot;NOVO&quot; no Manual
                         </span>
                       </label>
 
@@ -2118,14 +2113,14 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                         <button
                           type="button"
                           onClick={() => setEditingArchetype(null)}
-                          className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+                          className="arena-btn px-4 py-2 rounded-[3px] bg-[#17121e] hover:bg-[#231b2c] border border-[#c8a252]/30 text-[#d5c8b0] text-xs font-cinzel font-bold uppercase tracking-wider transition cursor-pointer"
                         >
                           Cancelar
                         </button>
                         <button
                           type="submit"
                           disabled={isSavingArchetype}
-                          className="px-5 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-purple-900/40 transition disabled:opacity-50"
+                          className="arena-btn ld-forged-cta px-5 py-2 text-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                           <Save size={14} />
                           <span>{isSavingArchetype ? 'Salvando...' : 'Salvar Arquétipo'}</span>
@@ -2141,15 +2136,15 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                       <div key={arch.name || idx} className="relative group/arch flex flex-col gap-1.5">
                         <ArchetypeCardComponent {...arch} />
                         {isAdmin && (
-                          <div className="flex items-center justify-end gap-2 px-2 py-1 bg-[#090714]/90 border border-purple-500/25">
-                            <span className="text-[10px] font-mono text-slate-500 mr-auto">CONTROLE ADMIN // {arch.name}</span>
+                          <div className="flex items-center justify-end gap-2 px-2.5 py-1.5 bg-[#120e17]/90 border border-[#c8a252]/24 rounded-[2px]">
+                            <span className="text-[10px] font-cinzel uppercase tracking-wider text-[#9c8e78] mr-auto">Gestão do Mestre · {arch.name}</span>
                             <button
                               type="button"
                               onClick={() => handleToggleArchetypeNew(arch)}
-                              className={`cyber-arcane-btn px-2.5 py-1 text-[11px] font-cyber font-bold uppercase tracking-wider border transition flex items-center gap-1 ${
+                              className={`arena-btn px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-wider border rounded-[2px] transition flex items-center gap-1 cursor-pointer ${
                                 arch.isNew
-                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 hover:bg-emerald-500/30'
-                                  : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-white hover:border-slate-500'
+                                  ? 'bg-[#143325] text-[#86efac] border-[#34d399]/45 hover:bg-[#1a4331]'
+                                  : 'bg-[#16111c] text-[#b8aa93] border-[#c8a252]/25 hover:text-[#f5ecda] hover:border-[#c8a252]/55'
                               }`}
                               title="Alternar destaque Novo no Manual"
                             >
@@ -2170,7 +2165,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                                 const el = document.getElementById('section-arquetipos');
                                 if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                               }}
-                              className="cyber-arcane-btn px-3 py-1 bg-purple-700 hover:bg-purple-600 text-white border border-amber-400/40 text-[11px] font-cyber font-bold uppercase tracking-wider flex items-center gap-1 shadow transition"
+                              className="arena-btn px-3 py-1 bg-[#1e1710] hover:bg-[#2c2114] text-[#e8c367] border border-[#c8a252]/45 rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                             >
                               <Edit2 size={11} /> Editar
                             </button>
@@ -2179,8 +2174,8 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                       </div>
                     ))
                   ) : (
-                    <div className="p-8 text-center text-slate-500 text-sm bg-slate-900/30 rounded-xl border border-slate-800">
-                      Nenhum arquétipo encontrado para "{archetypeSearch}".
+                    <div className="p-8 text-center text-[#9c8e78] font-lore text-sm bg-[#130f18]/75 rounded-[3px] border border-[#c8a252]/20">
+                      Nenhum arquétipo encontrado para &quot;{archetypeSearch}&quot;.
                     </div>
                   )}
                 </div>
@@ -2189,31 +2184,31 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           </div>
 
           {/* 7. CAMPOS */}
-          <div id="section-campos" className="cyber-arcane-box-sm border border-cyan-500/40 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-cyan-400/70">
-            <div className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-cyan-950/20 transition group">
+          <div id="section-campos" className="bg-[#110d15]/55 transition-colors">
+            <div className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group">
               <button
                 type="button"
                 onClick={() => toggleSection('campos')}
-                className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 text-left"
+                className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1 text-left cursor-pointer"
               >
-                <div className="cyber-arcane-btn w-10 h-10 bg-cyan-600/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0">
-                  <Grid size={20} />
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Grid size={18} />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-cyan-400 uppercase tracking-widest">
-                      SEÇÃO 07 // TOPOLOGIA DE ARENA
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo VII · Topologia de Arena
                     </span>
-                    <span className="text-[11px] font-mono px-2 py-0.5 bg-cyan-950 text-cyan-300 border border-cyan-800/50">
-                      Playmat Interativo
+                    <span className="text-[11px] font-mono text-[#a79a84]">
+                      Tabuleiro Interativo
                     </span>
                     {isMesaoMode && (
-                      <span className="text-[11px] font-mono px-2 py-0.5 bg-emerald-950/80 text-emerald-300 border border-emerald-600/40">
-                        Modo Mesão
+                      <span className="text-[10px] font-cinzel uppercase tracking-wider text-[#86efac]">
+                        · Modo Mesão
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-cyan-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     CAMPOS
                   </h3>
                 </div>
@@ -2223,7 +2218,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditorAtTab('campos')}
-                    className="cyber-arcane-btn px-2.5 py-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-cyber font-bold uppercase tracking-wider flex items-center gap-1 transition"
+                    className="arena-btn px-2.5 py-1.5 bg-[#1b1510] hover:bg-[#2a2114] border border-[#c8a252]/40 text-[#e8c367] rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                   >
                     <Edit2 size={12} /> <span className="hidden sm:inline">Editar</span>
                   </button>
@@ -2231,7 +2226,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleSection('campos')}
-                  className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-cyan-500/30 text-cyan-300 group-hover:text-white"
+                  className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] transition cursor-pointer"
                 >
                   {openSections.campos ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                 </button>
@@ -2239,23 +2234,23 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
             </div>
 
             {openSections.campos && (
-              <div className="p-4 sm:p-6 border-t border-cyan-800/30 bg-slate-950/90 space-y-6 animate-in slide-in-from-top-2 duration-200">
-                <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/80 space-y-6 animate-in slide-in-from-top-2 duration-200">
+                <div className="p-4 rounded-[3px] border border-[#c8a252]/25 bg-[#15111a]/80 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-3">
                   <div>
-                    <h4 className="font-bold text-white text-base">
+                    <h4 className="font-cinzel font-bold text-[#f5ecda] text-base">
                       {activeManual.campos?.title || 'Topologia & Zonas do Tabuleiro'}
                     </h4>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-[#b4a792]">
                       {activeManual.campos?.subtitle || 'Clique em qualquer setor abaixo para explorar a função das zonas de combate, heróis, retaguarda, cemitério e mana.'}
                     </p>
                   </div>
-                  <span className="text-[11px] font-mono px-3 py-1 rounded bg-slate-950 border border-slate-800 text-cyan-400">
+                  <span className="text-[11px] font-mono text-[#c8a252]">
                     {activeManual.campos?.badgeText || 'Toque nas zonas para detalhes'}
                   </span>
                 </div>
 
                 {activeManual.campos?.extraNotes && activeManual.campos.extraNotes.trim() && (
-                  <div className="bg-slate-900/60 p-4 rounded-xl border border-cyan-500/30 text-xs sm:text-sm text-slate-200 whitespace-pre-line leading-relaxed">
+                  <div className="p-4 rounded-[3px] border border-[#c8a252]/25 bg-[#15111a]/80 text-xs sm:text-sm text-[#dfd4be] whitespace-pre-line leading-relaxed">
                     {activeManual.campos.extraNotes}
                   </div>
                 )}
@@ -2270,48 +2265,45 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           </div>
 
           {/* 8. RARIDADE DAS CARTAS */}
-          <div id="section-raridades" className="cyber-arcane-box-sm border border-amber-500/40 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-amber-400/70">
+          <div id="section-raridades" className="bg-[#110d15]/55 transition-colors">
             <button
               onClick={() => toggleSection('raridades')}
-              className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-amber-950/20 transition group"
+              className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group cursor-pointer"
             >
-              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                <div className="cyber-arcane-btn w-10 h-10 bg-gradient-to-br from-amber-500/20 via-purple-600/20 to-cyan-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0 shadow-[0_0_15px_rgba(245,158,11,0.25)]">
-                  <Award size={20} />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Award size={18} />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-amber-400 uppercase tracking-widest">
-                      SEÇÃO 08 // HIERARQUIA DE TIRAGEM
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo VIII · Hierarquia de Tiragem
                     </span>
-                    <span className="text-[11px] font-mono px-2 py-0.5 bg-amber-950/80 text-amber-300 border border-amber-800/50">
-                      Oficial • 17 Raridades
-                    </span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 bg-slate-900 text-slate-300 border border-slate-700 hidden sm:inline-block">
-                      Frame Moderno (11) & Frame Legado (6)
+                    <span className="text-[11px] font-mono text-[#a79a84]">
+                      17 Raridades Oficiais
                     </span>
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-amber-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     RARIDADE DAS CARTAS
                   </h3>
                 </div>
               </div>
-              <div className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-amber-500/30 text-amber-300 group-hover:text-white shrink-0 ml-2">
+              <div className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] shrink-0 ml-2">
                 {openSections.raridades ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
 
             {openSections.raridades && (
-              <div className="p-4 sm:p-6 border-t border-amber-500/30 bg-slate-950/90 space-y-6 animate-in slide-in-from-top-2 duration-200">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/85 space-y-5 animate-in slide-in-from-top-2 duration-200">
                 {/* Header informativo */}
-                <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="bg-[#141019]/88 p-4 rounded-[3px] border border-[#c8a252]/25 flex flex-col md:flex-row items-center justify-between gap-4">
                   <div>
-                    <h4 className="font-bold text-white text-base flex items-center gap-2">
-                      <Sparkles size={16} className="text-amber-400" />
-                      Raridades Oficiais: Frame Moderno & Frame Legado
+                    <h4 className="font-cinzel font-bold text-[#f5ecda] text-base flex items-center gap-2 tracking-wide">
+                      <Sparkles size={16} className="text-[#e8c367]" />
+                      Raridades Oficiais: Frame Moderno &amp; Frame Legado
                     </h4>
-                    <p className="text-xs text-slate-400 mt-0.5 max-w-2xl">
-                      Consulte todas as 17 raridades de Light Dark TCG com seus ícones característicos, regras de tiragem e prestígio de colecionador. As cartas de raridade <strong className="text-amber-300">Moderno Macroversal</strong> possuem tiragem única absoluta de apenas 1 por ano.
+                    <p className="text-xs font-lore text-[#b8aa93] mt-0.5 max-w-2xl">
+                      Consulte todas as 17 raridades de Light Dark TCG com seus ícones característicos, regras de tiragem e prestígio de colecionador. As cartas de raridade <strong className="text-[#e8c367]">Moderno Macroversal</strong> possuem tiragem única absoluta de apenas 1 por ano.
                     </p>
                   </div>
                   {isAdmin && (
@@ -2319,14 +2311,14 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                       <button
                         onClick={handleResetDefaultRarities}
                         disabled={isSavingRarities}
-                        className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition active:scale-95"
+                        className="arena-btn text-xs font-cinzel font-bold uppercase tracking-wider px-3 py-1.5 rounded-[3px] bg-[#17121e] hover:bg-[#231b2c] border border-[#c8a252]/30 text-[#d5c8b0] transition cursor-pointer"
                         title="Restaurar a lista padrão com as 17 raridades oficiais"
                       >
                         Restaurar 17 Padrões
                       </button>
                       <button
                         onClick={() => setIsEditingRarities(!isEditingRarities)}
-                        className="text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md transition flex items-center gap-1.5 active:scale-95"
+                        className="arena-btn ld-forged-cta text-xs px-3.5 py-1.5 flex items-center gap-1.5 cursor-pointer"
                       >
                         <Edit2 size={13} /> {isEditingRarities ? 'Fechar Edição' : 'Editar Raridades'}
                       </button>
@@ -2335,23 +2327,23 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                 </div>
 
                 {/* Filtros por Frame (Todas, Moderno, Legado) */}
-                <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-800/80 pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mr-1">
-                      <Filter size={13} className="text-amber-400" /> Filtrar:
+                <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#c8a252]/20 pb-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[11px] font-cinzel font-bold text-[#b8aa93] uppercase tracking-[0.18em] flex items-center gap-1.5 mr-1">
+                      <Filter size={13} className="text-[#c8a252]" /> Filtrar:
                     </span>
                     <button
                       type="button"
                       onClick={() => setSelectedRarityFrame('all')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                      className={`arena-btn px-3 py-1.5 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
                         selectedRarityFrame === 'all'
-                          ? 'bg-amber-500 text-slate-950 shadow-md'
-                          : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
+                          ? 'ld-forged-cta'
+                          : 'bg-[#141019] hover:bg-[#1e1826] text-[#d5c8b0] border border-[#c8a252]/25'
                       }`}
                     >
                       Todas as Raridades
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                        selectedRarityFrame === 'all' ? 'bg-slate-950/30 text-slate-950 font-black' : 'bg-slate-800 text-slate-400'
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-[2px] font-mono ${
+                        selectedRarityFrame === 'all' ? 'bg-black/25 text-[#1a1207] font-black' : 'bg-[#0c0910] text-[#b8aa93]'
                       }`}>
                         {rarityItems.length}
                       </span>
@@ -2360,15 +2352,15 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedRarityFrame('Moderno')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                      className={`arena-btn px-3 py-1.5 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
                         selectedRarityFrame === 'Moderno'
-                          ? 'bg-cyan-500 text-slate-950 shadow-md'
-                          : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
+                          ? 'bg-[#3b1a23] text-[#f5ecda] border border-[#e8c367]/65'
+                          : 'bg-[#141019] hover:bg-[#1e1826] text-[#d5c8b0] border border-[#c8a252]/25'
                       }`}
                     >
                       Frame Moderno
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                        selectedRarityFrame === 'Moderno' ? 'bg-slate-950/30 text-slate-950 font-black' : 'bg-cyan-950 text-cyan-300'
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-[2px] font-mono ${
+                        selectedRarityFrame === 'Moderno' ? 'bg-black/35 text-[#e8c367] font-black' : 'bg-[#0c0910] text-[#c8a252]'
                       }`}>
                         {rarityItems.filter(r => r.frame === 'Moderno').length}
                       </span>
@@ -2377,28 +2369,28 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedRarityFrame('Legado')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                      className={`arena-btn px-3 py-1.5 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
                         selectedRarityFrame === 'Legado'
-                          ? 'bg-amber-600 text-white shadow-md'
-                          : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
+                          ? 'bg-[#2a1f10] text-[#f5ecda] border border-[#e8c367]/70'
+                          : 'bg-[#141019] hover:bg-[#1e1826] text-[#d5c8b0] border border-[#c8a252]/25'
                       }`}
                     >
                       Frame Legado
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                        selectedRarityFrame === 'Legado' ? 'bg-slate-950/30 text-white font-black' : 'bg-amber-950 text-amber-300'
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-[2px] font-mono ${
+                        selectedRarityFrame === 'Legado' ? 'bg-black/35 text-[#e8c367] font-black' : 'bg-[#0c0910] text-[#c8a252]'
                       }`}>
                         {rarityItems.filter(r => r.frame === 'Legado').length}
                       </span>
                     </button>
                   </div>
 
-                  <span className="text-[11px] text-slate-500 font-mono">
+                  <span className="text-[11px] text-[#9c8e78] font-mono">
                     Exibindo {rarityItems.filter(r => selectedRarityFrame === 'all' ? true : r.frame === selectedRarityFrame).length} de {rarityItems.length} raridades
                   </span>
                 </div>
 
                 {rarityFeedback && (
-                  <div className="p-3 bg-emerald-950/70 border border-emerald-500 text-emerald-300 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
+                  <div className="p-3 bg-[#143325]/85 border border-[#34d399]/45 text-[#d1fae5] rounded-[3px] text-xs font-bold flex items-center gap-2 animate-in fade-in">
                     <Check size={16} />
                     {rarityFeedback}
                   </div>
@@ -2415,53 +2407,53 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                       return (
                         <div 
                           key={rarity.id || idx}
-                          className={`p-4 rounded-xl transition-all flex flex-col justify-between gap-3 relative group overflow-hidden shadow-lg ${
+                          className={`p-4 rounded-[3px] transition-all flex flex-col justify-between gap-3 relative group overflow-hidden ${
                             isMacroversal
-                              ? 'bg-gradient-to-br from-amber-950/40 via-slate-900 to-purple-950/30 border-2 border-amber-400/80 shadow-amber-950/40 ring-1 ring-amber-400/50'
+                              ? 'bg-gradient-to-br from-[#2b1f0e]/90 via-[#16111c]/95 to-[#261218]/90 border-2 border-[#e8c367]/80 shadow-[0_8px_24px_rgba(0,0,0,0.65)]'
                               : rarity.frame === 'Legado'
-                              ? 'bg-slate-900/75 border border-amber-900/40 hover:border-amber-500/60'
-                              : 'bg-slate-900/75 border border-slate-800 hover:border-cyan-500/50'
+                              ? 'bg-[#141019]/88 border border-[#c8a252]/32 hover:border-[#e8c367]/65'
+                              : 'bg-[#141019]/88 border border-[#c8a252]/20 hover:border-[#c8a252]/55'
                           }`}
                         >
                           {/* Destaque para Moderno Macroversal */}
                           {isMacroversal && (
-                            <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-400 to-yellow-500 text-slate-950 text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-bl-lg shadow-sm">
-                              Tiragem Única • 1/Ano
+                            <div className="absolute top-0 right-0 bg-gradient-to-l from-[#e8c367] to-[#b58a35] text-[#1a1207] text-[9px] font-cinzel font-black uppercase tracking-wider px-2.5 py-0.5 rounded-bl-[3px] shadow-sm">
+                              Tiragem Única · 1/Ano
                             </div>
                           )}
 
                           <div>
                             <div className="flex items-start gap-3 mb-2">
                               {/* Ícone PNG da Raridade */}
-                              <div className={`w-14 h-14 rounded-xl bg-slate-950 flex items-center justify-center shrink-0 p-1 relative overflow-hidden transition-colors shadow-inner ${
+                              <div className={`w-14 h-14 rounded-[3px] bg-[#0c0910] flex items-center justify-center shrink-0 p-1 relative overflow-hidden transition-colors shadow-inner ${
                                 isMacroversal 
-                                  ? 'border-2 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
+                                  ? 'border-2 border-[#e8c367]'
                                   : rarity.frame === 'Legado'
-                                  ? 'border border-amber-600/40 group-hover:border-amber-400'
-                                  : 'border border-cyan-500/40 group-hover:border-cyan-400'
+                                  ? 'border border-[#c8a252]/45 group-hover:border-[#e8c367]'
+                                  : 'border border-[#c8a252]/28 group-hover:border-[#c8a252]/65'
                               }`}>
                                 {rarity.iconUrl ? (
                                   <img 
                                     src={rarity.iconUrl} 
                                     alt={rarity.name} 
-                                    className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(245,158,11,0.35)] select-none"
+                                    className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(200,162,82,0.35)] select-none"
                                   />
                                 ) : (
                                   <div className="flex flex-col items-center justify-center text-center p-1">
                                     {isMacroversal ? (
-                                      <Sparkles size={20} className="text-amber-400 animate-pulse" />
+                                      <Sparkles size={20} className="text-[#e8c367]" />
                                     ) : (
-                                      <Award size={18} className={rarity.frame === 'Legado' ? 'text-amber-400' : 'text-cyan-400'} />
+                                      <Award size={18} className={rarity.frame === 'Legado' ? 'text-[#e8c367]' : 'text-[#c8a252]'} />
                                     )}
-                                    <span className="text-[9px] font-black uppercase tracking-tighter text-slate-400 mt-0.5 truncate max-w-[48px]">
+                                    <span className="text-[9px] font-cinzel font-black uppercase tracking-tighter text-[#a79a84] mt-0.5 truncate max-w-[48px]">
                                       {rarity.frame === 'Legado' ? 'LEG' : 'MOD'}
                                     </span>
                                   </div>
                                 )}
 
                                 {uploadingRarityId === rarity.id && (
-                                  <div className="absolute inset-0 bg-slate-950/85 flex items-center justify-center">
-                                    <Loader2 size={18} className="animate-spin text-amber-400" />
+                                  <div className="absolute inset-0 bg-[#0c0910]/85 flex items-center justify-center">
+                                    <Loader2 size={18} className="animate-spin text-[#e8c367]" />
                                   </div>
                                 )}
                               </div>
@@ -2469,16 +2461,16 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                               {/* Título, Frame & Badge */}
                               <div className="flex-1 min-w-0 pr-1">
                                 <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                                  <span className={`text-[9px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                                  <span className={`text-[9px] font-cinzel font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[2px] ${
                                     rarity.frame === 'Legado'
-                                      ? 'bg-amber-950/90 text-amber-300 border border-amber-800/60'
-                                      : 'bg-cyan-950/90 text-cyan-300 border border-cyan-800/60'
+                                      ? 'bg-[#261d0f] text-[#e8c367] border border-[#c8a252]/45'
+                                      : 'bg-[#1c1524] text-[#d5c8b0] border border-[#c8a252]/30'
                                   }`}>
                                     Frame {rarity.frame}
                                   </span>
 
                                   {rarity.badge && (
-                                    <span className="text-[9px] font-bold text-slate-300 bg-slate-800 px-1.5 py-0.5 rounded border border-slate-700 truncate max-w-[130px]">
+                                    <span className="text-[9px] font-mono font-bold text-[#c8a252] bg-[#0c0910] px-1.5 py-0.5 rounded-[2px] border border-[#c8a252]/25 truncate max-w-[130px]">
                                       {rarity.badge}
                                     </span>
                                   )}
@@ -2495,7 +2487,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                                         setRarityItems(updated);
                                       }}
                                       placeholder="Nome da Raridade"
-                                      className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white font-bold"
+                                      className="w-full bg-[#0c0910] border border-[#c8a252]/35 rounded-[2px] px-2 py-1 text-xs text-[#f5ecda] font-bold"
                                     />
                                     <div className="flex gap-1.5">
                                       <select
@@ -2505,7 +2497,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                                           updated[realIndex].frame = e.target.value as 'Moderno' | 'Legado';
                                           setRarityItems(updated);
                                         }}
-                                        className="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-300 font-bold"
+                                        className="bg-[#0c0910] border border-[#c8a252]/35 rounded-[2px] px-1.5 py-1 text-[11px] text-[#dfd4be] font-bold"
                                       >
                                         <option value="Moderno">Moderno</option>
                                         <option value="Legado">Legado</option>
@@ -2519,13 +2511,13 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                                           setRarityItems(updated);
                                         }}
                                         placeholder="Badge (ex: Alto Impacto)"
-                                        className="flex-1 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[11px] text-amber-300 font-bold"
+                                        className="flex-1 bg-[#0c0910] border border-[#c8a252]/35 rounded-[2px] px-2 py-1 text-[11px] text-[#e8c367] font-bold"
                                       />
                                     </div>
                                   </div>
                                 ) : (
                                   <div>
-                                    <h5 className="font-black text-white text-base tracking-wide flex items-center gap-1.5 truncate">
+                                    <h5 className="font-cinzel font-black text-[#f5ecda] text-sm sm:text-base tracking-wide flex items-center gap-1.5 truncate">
                                       {rarity.name}
                                     </h5>
                                   </div>
@@ -2536,7 +2528,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                             {/* Explicação breve */}
                             {isEditingRarities && isAdmin ? (
                               <div className="mt-2">
-                                <label className="text-[10px] font-bold text-slate-400 block mb-1 uppercase tracking-wider">
+                                <label className="text-[10px] font-cinzel font-bold text-[#b8aa93] block mb-1 uppercase tracking-wider">
                                   Breve Explicação:
                                 </label>
                                 <textarea
@@ -2548,11 +2540,11 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                                     setRarityItems(updated);
                                   }}
                                   placeholder="Breve explicação sobre as características e tiragem desta raridade..."
-                                  className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-slate-200 outline-none focus:border-amber-500"
+                                  className="w-full bg-[#0c0910] border border-[#c8a252]/35 rounded-[2px] p-2 text-xs text-[#dfd4be] outline-none focus:border-[#e8c367]"
                                 />
                               </div>
                             ) : (
-                              <p className="text-xs text-slate-300 leading-relaxed mt-2 text-justify">
+                              <p className="text-xs font-lore text-[#cfc3ab] leading-relaxed mt-2 text-justify">
                                 {rarity.description}
                               </p>
                             )}
@@ -2560,10 +2552,10 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
 
                           {/* Ações de Admin para anexar PNG e editar */}
                           {isAdmin && (
-                            <div className="pt-2 border-t border-slate-800/80 flex flex-col gap-2">
+                            <div className="pt-2 border-t border-[#c8a252]/18 flex flex-col gap-2">
                               <div className="flex items-center justify-between gap-2">
-                                <label className="cursor-pointer bg-slate-950 hover:bg-slate-900 border border-slate-700 hover:border-amber-500/60 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 transition flex-1 justify-center active:scale-95 shadow-sm">
-                                  <Upload size={13} className="text-amber-400 shrink-0" />
+                                <label className="arena-btn cursor-pointer bg-[#100d15] hover:bg-[#1e1710] border border-[#c8a252]/32 hover:border-[#e8c367]/60 px-2.5 py-1.5 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#d5c8b0] hover:text-[#f5ecda] flex items-center gap-1.5 transition flex-1 justify-center">
+                                  <Upload size={13} className="text-[#c8a252] shrink-0" />
                                   <span className="truncate">
                                     {rarity.iconUrl ? 'Trocar Ícone PNG' : 'Anexar Ícone PNG'}
                                   </span>
@@ -2583,7 +2575,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteRarity(rarity.id)}
-                                    className="p-1.5 rounded-lg bg-red-950/60 hover:bg-red-900 border border-red-800 text-red-300 hover:text-white transition"
+                                    className="p-1.5 rounded-[3px] bg-[#2a1216] hover:bg-[#3f1920] border border-red-800/60 text-red-300 hover:text-white transition cursor-pointer"
                                     title="Excluir esta Raridade"
                                   >
                                     <Trash2 size={13} />
@@ -2602,7 +2594,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                                       setRarityItems(updated);
                                     }}
                                     placeholder="Ou cole a URL direta do PNG..."
-                                    className="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-300 font-mono"
+                                    className="flex-1 bg-[#0c0910] border border-[#c8a252]/25 rounded-[2px] px-2 py-1 text-[11px] text-[#dfd4be] font-mono"
                                   />
                                 </div>
                               )}
@@ -2615,21 +2607,21 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
 
                 {/* Controles de Admin gerais para Raridades */}
                 {isAdmin && isEditingRarities && (
-                  <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="pt-4 border-t border-[#c8a252]/22 flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={handleAddRarity}
-                        className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition"
+                        className="arena-btn w-full sm:w-auto px-4 py-2 rounded-[3px] bg-[#16111c] hover:bg-[#221a2a] border border-[#c8a252]/35 text-[#dfd4be] font-cinzel font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-2 transition cursor-pointer"
                       >
-                        <Plus size={14} className="text-amber-400" />
+                        <Plus size={14} className="text-[#c8a252]" />
                         Adicionar Nova Raridade
                       </button>
 
                       <button
                         type="button"
                         onClick={handleResetDefaultRarities}
-                        className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-semibold text-xs flex items-center justify-center gap-2 transition"
+                        className="arena-btn w-full sm:w-auto px-4 py-2 rounded-[3px] bg-[#16111c] hover:bg-[#221a2a] border border-[#c8a252]/35 text-[#d5c8b0] font-cinzel font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-2 transition cursor-pointer"
                       >
                         Restaurar Padrões
                       </button>
@@ -2640,10 +2632,10 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
                         type="button"
                         onClick={() => handleSaveRarities(rarityItems)}
                         disabled={isSavingRarities}
-                        className="w-full sm:w-auto px-6 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-950/50 transition disabled:opacity-50"
+                        className="arena-btn ld-forged-cta w-full sm:w-auto px-6 py-2 text-xs flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                       >
                         {isSavingRarities ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                        Salvar Raridades & Explicações
+                        Salvar Raridades &amp; Explicações
                       </button>
                     </div>
                   </div>
@@ -2653,36 +2645,36 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           </div>
 
           {/* 9. FAQ RÁPIDO DE INTERAÇÕES (JUIZ DIGITAL & EMBAIXADORES) - RETRÁTIL */}
-          <div id="section-faq" className="cyber-arcane-box-sm border border-indigo-500/40 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-indigo-400/70">
+          <div id="section-faq" className="bg-[#110d15]/55 transition-colors">
             <button
               onClick={() => toggleSection('faq')}
-              className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-indigo-950/20 transition group"
+              className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group cursor-pointer"
             >
-              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                <div className="cyber-arcane-btn w-10 h-10 bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400 shrink-0">
-                  <Scale size={20} />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Scale size={18} />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-indigo-400 uppercase tracking-widest">
-                      SEÇÃO 09 // JURISPRUDÊNCIA & FAQ
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo IX · Jurisprudência & FAQ
                     </span>
-                    <span className="text-[11px] font-mono px-2 py-0.5 bg-indigo-950 text-indigo-300 border border-indigo-800/50">
+                    <span className="text-[11px] font-mono text-[#a79a84]">
                       Juiz Digital & Embaixadores
                     </span>
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-indigo-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     FAQ RÁPIDO DE INTERAÇÕES
                   </h3>
                 </div>
               </div>
-              <div className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-indigo-500/30 text-indigo-300 group-hover:text-white shrink-0 ml-2">
+              <div className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] shrink-0 ml-2">
                 {openSections.faq ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
 
             {openSections.faq && (
-              <div className="p-4 sm:p-6 border-t border-indigo-500/30 bg-slate-950/90 animate-in slide-in-from-top-2 duration-200">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/80 animate-in slide-in-from-top-2 duration-200">
                 <InteractionsFaqSection />
               </div>
             )}
@@ -2692,37 +2684,37 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
           <div
             id="section-videos"
             data-tour-id="tour-section-videos"
-            className="cyber-arcane-box-sm border border-rose-500/45 bg-[#080612]/95 overflow-hidden shadow-lg shadow-black/60 transition-all hover:border-rose-400/75"
+            className="bg-[#110d15]/55 transition-colors border-b border-[#c8a252]/28"
           >
             <button
               onClick={() => toggleSection('videos')}
-              className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-rose-950/20 transition group"
+              className="w-full flex items-center justify-between py-4 px-3 sm:px-5 text-left hover:bg-[#1b1521]/65 transition group cursor-pointer"
             >
-              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                <div className="cyber-arcane-btn w-10 h-10 bg-rose-600/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0 shadow-[0_0_15px_rgba(244,63,94,0.25)]">
-                  <Video size={20} />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-9 h-9 bg-[#191410] border border-[#c8a252]/40 rounded-[2px] flex items-center justify-center text-[#d4af37] shrink-0">
+                  <Video size={18} />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-rose-400 uppercase tracking-widest">
-                      SEÇÃO 10 // CENTRAL DE VÍDEOS
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.22em]">
+                      Capítulo X · Central de Vídeos
                     </span>
-                    <span className="text-[11px] font-mono px-2 py-0.5 bg-rose-950 text-rose-200 border border-rose-700/50">
+                    <span className="text-[11px] font-mono text-[#a79a84]">
                       Tutoriais & Gameplays
                     </span>
                   </div>
-                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-white group-hover:text-rose-300 transition-colors tracking-wider">
+                  <h3 className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors tracking-wider">
                     VÍDEOS DE TUTORIAIS & GAMEPLAYS
                   </h3>
                 </div>
               </div>
-              <div className="cyber-arcane-btn p-2 bg-[#0d0a1a] border border-rose-500/30 text-rose-300 group-hover:text-white shrink-0 ml-2">
+              <div className="p-2 text-[#c8a252] group-hover:text-[#f0d27a] shrink-0 ml-2">
                 {openSections.videos ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
 
             {openSections.videos && (
-              <div className="p-4 sm:p-6 border-t border-rose-500/30 bg-slate-950/90 animate-in slide-in-from-top-2 duration-200">
+              <div className="p-4 sm:p-6 border-t border-[#c8a252]/20 bg-[#0d0a11]/85 animate-in slide-in-from-top-2 duration-200">
                 <TutorialGameplayVideosSection isAdmin={isAdmin} />
               </div>
             )}
@@ -3991,7 +3983,7 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
   return (
     <div className="space-y-5">
       {/* Barra Superior de Filtros + Botão Admin */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-rose-500/20">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#c8a252]/22">
         <div className="flex items-center gap-1.5 flex-wrap">
           {(
             [
@@ -4004,10 +3996,10 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
               key={tab.id}
               type="button"
               onClick={() => setCategoryFilter(tab.id)}
-              className={`cyber-arcane-btn px-3.5 py-1.5 text-xs font-cyber font-bold uppercase tracking-wider transition ${
+              className={`arena-btn px-3.5 py-1.5 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition cursor-pointer ${
                 categoryFilter === tab.id
-                  ? 'bg-gradient-to-r from-rose-600 to-amber-500 text-slate-950 font-black shadow-[0_0_15px_rgba(244,63,94,0.35)]'
-                  : 'bg-[#0c0918] text-slate-300 hover:text-white border border-rose-500/30'
+                  ? 'ld-forged-cta'
+                  : 'bg-[#141019] text-[#d5c8b0] hover:text-[#f5ecda] border border-[#c8a252]/28'
               }`}
             >
               {tab.label}
@@ -4020,14 +4012,14 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
             <button
               type="button"
               onClick={handleAddNewVideo}
-              className="cyber-arcane-btn px-3 py-1.5 bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-300 text-xs font-bold flex items-center gap-1.5 transition"
+              className="arena-btn px-3 py-1.5 rounded-[3px] bg-[#143325] hover:bg-[#1a4331] border border-[#34d399]/45 text-[#86efac] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer"
             >
               <Plus size={14} /> Adicionar Vídeo
             </button>
             <button
               type="button"
               onClick={() => setIsEditingVideos((v) => !v)}
-              className="cyber-arcane-btn px-3 py-1.5 bg-rose-600/25 hover:bg-rose-600/40 border border-rose-500/50 text-rose-200 text-xs font-bold flex items-center gap-1.5 transition"
+              className="arena-btn px-3 py-1.5 rounded-[3px] bg-[#1e1710] hover:bg-[#2c2114] border border-[#c8a252]/45 text-[#e8c367] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer"
             >
               <Edit2 size={13} />
               <span>{isEditingVideos ? 'Fechar Editor' : 'Gerenciar Vídeos'}</span>
@@ -4037,8 +4029,8 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
       </div>
 
       {feedbackMsg && (
-        <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 text-xs font-bold flex items-center gap-2">
-          <CheckCircle size={15} className="text-emerald-400 shrink-0" />
+        <div className="p-3 rounded-[3px] bg-[#143325]/85 border border-[#34d399]/45 text-[#d1fae5] text-xs font-bold flex items-center gap-2">
+          <CheckCircle size={15} className="text-[#6ee7b7] shrink-0" />
           <span>{feedbackMsg}</span>
         </div>
       )}
@@ -4047,7 +4039,7 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
       {activeVideo && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Player de Vídeo (YouTube Embed) */}
-          <div className="lg:col-span-8 bg-[#0b0816] border border-rose-500/35 rounded-2xl overflow-hidden shadow-2xl">
+          <div className="lg:col-span-8 bg-[#0c0910] border border-[#c8a252]/35 rounded-[4px] overflow-hidden shadow-2xl">
             <div className="relative w-full aspect-video bg-black">
               {activeEmbed ? (
                 <iframe
@@ -4060,26 +4052,26 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
                   allowFullScreen
                 />
               ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-6 text-center">
-                  <Video size={36} className="text-rose-400 mb-2" />
-                  <p className="text-xs">URL do YouTube inválida. Edite o link abaixo.</p>
+                <div className="w-full h-full flex flex-col items-center justify-center text-[#b4a792] p-6 text-center">
+                  <Video size={36} className="text-[#c8a252] mb-2" />
+                  <p className="text-xs font-lore">URL do YouTube inválida. Edite o link abaixo.</p>
                 </div>
               )}
             </div>
 
-            <div className="p-4 sm:p-5 space-y-2.5 bg-gradient-to-b from-[#120d22] to-[#090612] border-t border-rose-500/25">
+            <div className="p-4 sm:p-5 space-y-2.5 bg-[#141019] border-t border-[#c8a252]/25">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/45 text-rose-300 font-mono font-bold text-[10px] uppercase tracking-wider">
+                  <span className="px-2.5 py-0.5 rounded-[2px] bg-[#2a1319] border border-[#c8a252]/38 text-[#e8c367] font-cinzel font-bold text-[10px] uppercase tracking-wider">
                     {activeVideo.category}
                   </span>
                   {activeVideo.badgeText && (
-                    <span className="px-2.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono text-[10px]">
+                    <span className="px-2.5 py-0.5 rounded-[2px] bg-[#1e170f] border border-[#c8a252]/35 text-[#dfd4be] font-mono text-[10px]">
                       {activeVideo.badgeText}
                     </span>
                   )}
                   {activeEmbed && activeEmbed.startSeconds > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/40 text-cyan-300 font-mono text-[10px] flex items-center gap-1">
+                    <span className="px-2 py-0.5 rounded-[2px] bg-[#0c0910] border border-[#c8a252]/30 text-[#c8a252] font-mono text-[10px] flex items-center gap-1">
                       <Clock size={11} /> Inicia em {formatSecondsLabel(activeEmbed.startSeconds)}
                     </span>
                   )}
@@ -4090,18 +4082,18 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
                     href={activeEmbed.watchUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow transition"
+                    className="arena-btn px-3 py-1.5 rounded-[3px] bg-[#3b151e] hover:bg-[#521d2a] border border-[#c8a252]/45 text-[#f5ecda] font-cinzel font-bold uppercase tracking-wider text-[11px] inline-flex items-center gap-1.5 transition"
                   >
-                    <ExternalLink size={13} />
+                    <ExternalLink size={13} className="text-[#e8c367]" />
                     <span>Assistir no YouTube</span>
                   </a>
                 )}
               </div>
 
-              <h4 className="text-base sm:text-lg font-cinzel font-black text-white">
+              <h4 className="text-base sm:text-lg font-cinzel font-black text-[#f5ecda] tracking-wide">
                 {activeVideo.title}
               </h4>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <p className="text-xs sm:text-sm font-lore text-[#cfc3ab] leading-relaxed">
                 {activeVideo.description}
               </p>
             </div>
@@ -4110,10 +4102,10 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
           {/* Lista de Vídeos / Playlist */}
           <div className="lg:col-span-4 space-y-2.5">
             <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
-                <Play size={13} className="text-amber-400" /> Playlist de Tutoriais & Gameplays
+              <span className="text-[11px] font-cinzel font-bold uppercase tracking-[0.16em] text-[#e8c367] flex items-center gap-1.5">
+                <Play size={13} className="text-[#c8a252]" /> Playlist de Vídeos
               </span>
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[11px] font-mono text-[#a79a84]">
                 {filteredVideos.length} {filteredVideos.length === 1 ? 'vídeo' : 'vídeos'}
               </span>
             </div>
@@ -4127,13 +4119,13 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
                     key={vid.id}
                     type="button"
                     onClick={() => setSelectedVideoId(vid.id)}
-                    className={`w-full text-left p-2.5 rounded-xl border transition flex items-start gap-3 group ${
+                    className={`w-full text-left p-2.5 rounded-[3px] border transition flex items-start gap-3 group cursor-pointer ${
                       isSelected
-                        ? 'bg-gradient-to-r from-rose-950/70 via-[#1a1128] to-amber-950/40 border-rose-400 shadow-[0_0_20px_rgba(244,63,94,0.22)]'
-                        : 'bg-[#0e0a1a] hover:bg-[#161029] border-white/10 hover:border-rose-500/40'
+                        ? 'bg-[#1f1614] border-[#e8c367]/75 shadow-[0_6px_18px_rgba(0,0,0,0.6)]'
+                        : 'bg-[#141019] hover:bg-[#1c1623] border-[#c8a252]/20 hover:border-[#c8a252]/50'
                     }`}
                   >
-                    <div className="w-24 sm:w-28 aspect-video rounded-lg overflow-hidden bg-black shrink-0 relative border border-white/15">
+                    <div className="w-24 sm:w-28 aspect-video rounded-[2px] overflow-hidden bg-black shrink-0 relative border border-[#c8a252]/25">
                       {info?.thumbnailUrl ? (
                         <img
                           src={info.thumbnailUrl}
@@ -4141,7 +4133,7 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
                           className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-rose-400">
+                        <div className="w-full h-full flex items-center justify-center text-[#c8a252]">
                           <Video size={18} />
                         </div>
                       )}
@@ -4149,15 +4141,15 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
                         <div
                           className={`w-7 h-7 rounded-full flex items-center justify-center ${
                             isSelected
-                              ? 'bg-rose-500 text-white shadow-lg'
-                              : 'bg-black/70 text-amber-300 group-hover:bg-rose-600 group-hover:text-white'
+                              ? 'bg-[#d4af37] text-[#1a1207] shadow-lg'
+                              : 'bg-black/75 text-[#e8c367] group-hover:bg-[#d4af37] group-hover:text-[#1a1207]'
                           } transition`}
                         >
                           <Play size={13} className="fill-current ml-0.5" />
                         </div>
                       </div>
                       {info && info.startSeconds > 0 && (
-                        <span className="absolute bottom-1 right-1 px-1.5 py-0.2 rounded bg-black/85 text-[9px] font-mono text-amber-300">
+                        <span className="absolute bottom-1 right-1 px-1.5 py-0.2 rounded-[2px] bg-black/85 text-[9px] font-mono text-[#e8c367]">
                           {formatSecondsLabel(info.startSeconds)}
                         </span>
                       )}
@@ -4165,17 +4157,17 @@ const TutorialGameplayVideosSection: React.FC<{ isAdmin?: boolean }> = ({ isAdmi
 
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-mono font-bold text-rose-300">
+                        <span className="text-[10px] font-mono font-bold text-[#e8c367]">
                           #{String(idx + 1).padStart(2, '0')}
                         </span>
-                        <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-rose-950/80 text-rose-200 border border-rose-500/30">
+                        <span className="text-[9px] font-cinzel uppercase px-1.5 py-0.2 rounded-[2px] bg-[#0c0910] text-[#c8a252] border border-[#c8a252]/30">
                           {vid.category}
                         </span>
                       </div>
-                      <h5 className="text-xs font-bold text-white line-clamp-2 group-hover:text-amber-200 transition">
+                      <h5 className="text-xs font-cinzel font-bold text-[#f5ecda] line-clamp-2 group-hover:text-[#e8c367] transition">
                         {vid.title}
                       </h5>
-                      <p className="text-[11px] text-slate-400 line-clamp-1">{vid.description}</p>
+                      <p className="text-[11px] font-lore text-[#a79a84] line-clamp-1">{vid.description}</p>
                     </div>
                   </button>
                 );

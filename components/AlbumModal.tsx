@@ -757,17 +757,17 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[#0b0f19] w-full max-w-7xl h-full sm:h-[94vh] rounded-none sm:rounded-2xl border-0 sm:border border-purple-900/40 shadow-2xl flex flex-col overflow-hidden relative">
+      <div className="bg-[#0e0b13] w-full max-w-7xl h-full sm:h-[94vh] rounded-none sm:rounded-[4px] border-0 sm:border border-[#c8a252]/40 shadow-2xl flex flex-col overflow-hidden relative">
         
         {isTopBarMinimized ? (
-          <div className="bg-[#0a0d17] border-b border-purple-500/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-20 shadow-md">
+          <div className="bg-[#120e17] border-b border-[#c8a252]/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-20 shadow-md">
             <button
               type="button"
               onClick={() => setIsTopBarMinimized(false)}
-              className="px-4 py-0.5 rounded-full bg-purple-950/80 hover:bg-purple-900 border border-amber-500/45 text-amber-300 hover:text-white transition flex items-center gap-1.5 text-[10px] font-cyber font-bold uppercase tracking-wider shadow cursor-pointer"
+              className="arena-btn px-4 py-0.5 rounded-[3px] bg-[#1a1410] hover:bg-[#2a2114] border border-[#c8a252]/45 text-[#e8c367] hover:text-[#f5ecda] transition flex items-center gap-1.5 text-[10px] font-cinzel font-bold uppercase tracking-wider shadow cursor-pointer"
               title="Expandir barra superior do Meu Álbum"
             >
-              <ChevronDown size={15} className="text-amber-400 animate-bounce" />
+              <ChevronDown size={15} className="text-[#e8c367]" />
             </button>
           </div>
         ) : (
@@ -775,26 +775,25 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
         {/* ============================================================== */}
         {/* INTERFACE EXCLUSIVA PARA CELULAR (COMPACTA, RÁPIDA E DIRETA)   */}
         {/* ============================================================== */}
-        <div className="sm:hidden flex flex-col shrink-0 bg-[#0a0d17] border-b border-slate-800/80">
+        <div className="sm:hidden flex flex-col shrink-0 bg-[#120e17] border-b border-[#c8a252]/25">
           {/* TOPO: Título, Progresso rápido e Ações */}
-          <div className="px-3 py-2 bg-gradient-to-r from-purple-950/80 via-slate-900 to-slate-950 border-b border-slate-800/80 flex items-center justify-between gap-2">
+          <div className="px-3 py-2 bg-[#16111c] border-b border-[#c8a252]/25 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-purple-600/20 border border-purple-500/40 flex items-center justify-center text-purple-400 shrink-0">
+              <div className="w-8 h-8 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 flex items-center justify-center text-[#e8c367] shrink-0">
                 <BookOpen size={16} />
               </div>
               <div className="min-w-0">
-                <h2 className="text-sm font-black text-white truncate tracking-tight leading-none">
+                <h2 className="text-sm font-cinzel font-black text-[#f5ecda] truncate tracking-wide leading-none">
                   Meu Álbum
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowMobileStats(true)}
-                  className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400 font-mono active:scale-95"
+                  className="flex items-center gap-1.5 mt-0.5 text-[10px] text-[#b8aa93] font-mono active:scale-95"
                 >
-                  <span className="text-purple-400 font-black">{stats.percent}%</span>
-                  <span>•</span>
+                  <span className="text-[#e8c367] font-black">{stats.percent}%</span>
+                  <span>·</span>
                   <span>{stats.totalUniqueOwned}/{stats.totalCards} un.</span>
-                  <span className="text-[9px] px-1 py-0.2 rounded bg-purple-950 border border-purple-700/50 text-purple-300">📊</span>
                 </button>
               </div>
             </div>
@@ -804,11 +803,11 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
               <button
                 type="button"
                 onClick={() => setShowBulkModal(true)}
-                className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 active:scale-95 shadow-sm"
+                className="arena-btn px-2 py-1 rounded-[3px] bg-[#143325] hover:bg-[#1a4331] border border-[#34d399]/45 text-[#d1fae5] text-[10px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1"
                 title="Adicionar Produtos, Coleções ou Decks Completos"
               >
                 <PackagePlus size={13} />
-                <span>+ Produto / Deck</span>
+                <span>+ Produto</span>
               </button>
 
               {/* Ranking Hall da Fama */}
@@ -816,7 +815,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                 <button
                   type="button"
                   onClick={onOpenRanking}
-                  className="p-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 active:scale-95"
+                  className="p-1.5 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 text-[#e8c367]"
                   title="Hall da Fama dos Colecionadores"
                 >
                   <Trophy size={14} />
@@ -828,13 +827,13 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="p-1.5 rounded-lg bg-purple-600 text-white active:scale-95"
+                  className="p-1.5 rounded-[3px] ld-forged-cta"
                   title="Entrar na Conta"
                 >
                   <LogIn size={14} />
                 </button>
               ) : (
-                <div className="w-7 h-7 rounded-full bg-purple-900/60 border border-purple-500/40 flex items-center justify-center text-[10px] text-purple-200 font-bold overflow-hidden">
+                <div className="w-7 h-7 rounded-full bg-[#1e170f] border border-[#c8a252]/50 flex items-center justify-center text-[10px] text-[#e8c367] font-bold overflow-hidden">
                   {user.photoURL ? (
                     <img src={user.photoURL} alt="" className="w-full h-full object-cover" />
                   ) : (
@@ -847,7 +846,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white bg-slate-900 border border-slate-800 active:scale-95 ml-0.5"
+                className="p-1.5 rounded-[3px] text-[#dfd4be] hover:text-white bg-[#1a1421] border border-[#c8a252]/30 ml-0.5"
                 title="Fechar Álbum"
               >
                 <X size={17} />
@@ -856,7 +855,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
           </div>
 
           {/* LINHA 1: Seletor de Edição (Completo / Moderno / Legado) */}
-          <div className="px-2.5 py-1.5 bg-slate-950/95 border-b border-slate-800/80 flex items-center gap-1">
+          <div className="px-2.5 py-1.5 bg-[#0c0910] border-b border-[#c8a252]/20 flex items-center gap-1">
             <button
               type="button"
               onClick={() => {
@@ -864,13 +863,13 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                 setSelectedCollection('Todas');
                 setOnlySpecials(false);
               }}
-              className={`flex-1 py-1 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
+              className={`flex-1 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 ${
                 albumEdition === 'all'
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-900/80 text-slate-400 border border-slate-800'
+                  ? 'ld-forged-cta'
+                  : 'bg-[#141019] text-[#b8aa93] border border-[#c8a252]/20'
               }`}
             >
-              <Sparkles size={11} className={albumEdition === 'all' ? 'text-purple-200' : 'text-slate-500'} />
+              <Sparkles size={11} />
               <span>Completo</span>
             </button>
 
@@ -881,13 +880,13 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                 setSelectedCollection('Todas');
                 setOnlySpecials(false);
               }}
-              className={`flex-1 py-1 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
+              className={`flex-1 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 ${
                 albumEdition === 'moderno'
-                  ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-sm'
-                  : 'bg-slate-900/80 text-slate-400 border border-slate-800'
+                  ? 'bg-[#3b151e] text-[#f5ecda] border border-[#e8c367]/60'
+                  : 'bg-[#141019] text-[#b8aa93] border border-[#c8a252]/20'
               }`}
             >
-              <Sparkles size={11} className={albumEdition === 'moderno' ? 'text-purple-200' : 'text-slate-500'} />
+              <Sparkles size={11} />
               <span>Moderno</span>
             </button>
 
@@ -898,13 +897,13 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                 setSelectedCollection('Todas');
                 setOnlySpecials(false);
               }}
-              className={`flex-1 py-1 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
+              className={`flex-1 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 ${
                 albumEdition === 'legado'
-                  ? 'bg-gradient-to-r from-amber-600 to-purple-600 text-white shadow-sm'
-                  : 'bg-slate-900/80 text-slate-400 border border-slate-800'
+                  ? 'bg-[#2a1f10] text-[#f5ecda] border border-[#e8c367]/65'
+                  : 'bg-[#141019] text-[#b8aa93] border border-[#c8a252]/20'
               }`}
             >
-              <Shield size={11} className={albumEdition === 'legado' ? 'text-amber-200' : 'text-slate-500'} />
+              <Shield size={11} />
               <span>Legado</span>
             </button>
           </div>
@@ -1045,23 +1044,23 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
         {/* ============================================================== */}
         <div className="hidden sm:block shrink-0">
           {/* HEADER */}
-          <div className="p-4 sm:p-5 border-b border-slate-800/80 bg-gradient-to-r from-purple-950/40 via-slate-900/60 to-slate-950 flex flex-wrap items-center justify-between gap-4 shrink-0">
+          <div className="p-4 sm:p-5 border-b border-[#c8a252]/28 bg-[#141019]/95 flex flex-wrap items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-600/20 border border-purple-500/40 flex items-center justify-center text-purple-400 shadow-lg shadow-purple-950">
-              <BookOpen size={22} />
+            <div className="w-10 h-10 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 flex items-center justify-center text-[#e8c367]">
+              <BookOpen size={20} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl sm:text-2xl font-black text-white tracking-wide flex items-center gap-2">
+                <h2 className="text-xl sm:text-2xl font-cinzel font-black text-[#f5ecda] tracking-wider flex items-center gap-2">
                   Meu Álbum de Coleção
                 </h2>
                 {user && (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-950 text-purple-300 border border-purple-700/50 font-mono hidden sm:inline-block">
+                  <span className="text-[10px] px-2 py-0.5 rounded-[2px] bg-[#1e170f] text-[#e8c367] border border-[#c8a252]/38 font-cinzel uppercase tracking-wider hidden sm:inline-block">
                     Sincronizado na Nuvem
                   </span>
                 )}
               </div>
-              <p className="text-xs sm:text-sm text-slate-400">
+              <p className="text-xs sm:text-sm font-lore text-[#b8aa93]">
                 {albumEdition === 'legado' 
                   ? 'Álbum Legado: Coleções estruturais clássicas, Booster Packs 1 & 2 e cartas especiais.' 
                   : albumEdition === 'moderno'
@@ -1072,20 +1071,20 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
           </div>
 
           {/* SELETOR DE EDIÇÃO DO ÁLBUM (COMPLETO vs MODERNO vs LEGADO) */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-950 border border-slate-800 rounded-xl shadow-inner">
+          <div className="flex items-center gap-1 p-1 bg-[#0c0910] border border-[#c8a252]/30 rounded-[3px]">
             <button
               onClick={() => {
                 setAlbumEdition('all');
                 setSelectedCollection('Todas');
                 setOnlySpecials(false);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`arena-btn px-3 py-1.5 rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
                 albumEdition === 'all'
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-950/40'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'ld-forged-cta'
+                  : 'text-[#b8aa93] hover:text-[#f5ecda]'
               }`}
             >
-              <Sparkles size={14} className={albumEdition === 'all' ? 'text-purple-300' : 'text-slate-400'} />
+              <Sparkles size={13} />
               <span>Álbum Completo</span>
             </button>
 
@@ -1095,13 +1094,13 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                 setSelectedCollection('Todas');
                 setOnlySpecials(false);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`arena-btn px-3 py-1.5 rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
                 albumEdition === 'moderno'
-                  ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-md shadow-purple-950/40'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#3b151e] text-[#f5ecda] border border-[#e8c367]/60'
+                  : 'text-[#b8aa93] hover:text-[#f5ecda]'
               }`}
             >
-              <Sparkles size={14} className={albumEdition === 'moderno' ? 'text-purple-300' : 'text-slate-400'} />
+              <Sparkles size={13} />
               <span>Álbum Moderno</span>
             </button>
 
@@ -1111,38 +1110,37 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                 setSelectedCollection('Todas');
                 setOnlySpecials(false);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`arena-btn px-3 py-1.5 rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
                 albumEdition === 'legado'
-                  ? 'bg-gradient-to-r from-amber-600 to-purple-600 text-white shadow-md shadow-amber-950/40'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#2a1f10] text-[#f5ecda] border border-[#e8c367]/65'
+                  : 'text-[#b8aa93] hover:text-[#f5ecda]'
               }`}
             >
-              <Shield size={14} className={albumEdition === 'legado' ? 'text-amber-200' : 'text-slate-400'} />
+              <Shield size={13} />
               <span>Álbum Legado</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             {/* BOTÃO PARA VISUALIZAR RANKING TOP 10 COLECIONADORES */}
             {onOpenRanking && (
               <button
                 onClick={onOpenRanking}
-                className="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0"
+                className="arena-btn px-3 sm:px-3.5 py-2 rounded-[3px] text-xs font-cinzel font-bold uppercase tracking-wider bg-[#1b1510] hover:bg-[#2a2114] text-[#e8c367] border border-[#c8a252]/45 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
                 title="Visualizar Ranking Top 10 dos Maiores Colecionadores"
               >
-                <Trophy size={16} className="text-amber-400 fill-amber-400/20" />
-                <span className="hidden sm:inline">Hall da Fama</span>
-                <span className="sm:hidden">Hall da Fama</span>
+                <Trophy size={15} className="text-[#e8c367]" />
+                <span>Hall da Fama</span>
               </button>
             )}
 
             {/* BOTÃO PARA INSERIR PRODUTOS / COLEÇÕES / DECKS COMPLETOS */}
             <button
               onClick={() => setShowBulkModal(true)}
-              className="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white transition flex items-center gap-1.5 shadow-lg shadow-emerald-950/40 active:scale-95 shrink-0"
+              className="arena-btn px-3 sm:px-4 py-2 rounded-[3px] text-xs font-cinzel font-bold uppercase tracking-wider bg-[#143325] hover:bg-[#1a4331] text-[#d1fae5] border border-[#34d399]/45 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
               title="Adicionar Produtos Oficiais (Pacote Macroversal, Coleção Reforço Macroversal), Decks Estruturais ou Coleções inteiras de uma só vez ao seu álbum"
             >
-              <PackagePlus size={16} />
+              <PackagePlus size={15} className="text-[#6ee7b7]" />
               <span className="hidden sm:inline">Adicionar Produto / Coleção</span>
               <span className="sm:hidden">+ Produto</span>
             </button>
@@ -1150,21 +1148,21 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
             {!user ? (
               <button
                 onClick={onOpenAuth}
-                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-purple-600 hover:bg-purple-500 text-white transition flex items-center gap-2 shadow-lg shadow-purple-900/40 active:scale-95"
+                className="arena-btn ld-forged-cta px-4 py-2 text-xs flex items-center gap-2 cursor-pointer"
               >
-                <LogIn size={16} />
+                <LogIn size={15} />
                 <span>Entrar na Conta</span>
               </button>
             ) : (
-              <div className="flex items-center gap-2 bg-slate-900/80 border border-slate-700/60 px-3 py-1.5 rounded-xl">
+              <div className="flex items-center gap-2 bg-[#16111c] border border-[#c8a252]/32 px-3 py-1.5 rounded-[3px]">
                 {user.photoURL ? (
-                  <img src={user.photoURL} alt={user.displayName || 'Usuário'} className="w-6 h-6 rounded-full border border-purple-400/50" />
+                  <img src={user.photoURL} alt={user.displayName || 'Usuário'} className="w-6 h-6 rounded-full border border-[#c8a252]/60" />
                 ) : (
-                  <div className="w-6 h-6 rounded-full bg-purple-700 flex items-center justify-center text-xs font-bold text-white">
+                  <div className="w-6 h-6 rounded-full bg-[#241c0e] border border-[#c8a252]/50 flex items-center justify-center text-xs font-cinzel font-bold text-[#e8c367]">
                     {(user.displayName || 'J')[0]}
                   </div>
                 )}
-                <span className="text-xs font-semibold text-slate-200 max-w-[120px] truncate">
+                <span className="text-xs font-semibold text-[#f5ecda] max-w-[120px] truncate">
                   {user.displayName || user.email}
                 </span>
               </div>
@@ -1172,40 +1170,40 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              className="arena-btn p-2 rounded-[3px] bg-[#16111c] text-[#dfd4be] hover:text-white hover:bg-[#3b151e] border border-[#c8a252]/35 transition cursor-pointer"
               title="Fechar Álbum"
             >
-              <X size={22} />
+              <X size={20} />
             </button>
           </div>
         </div>
 
         {/* PROGRESS BANNER */}
-        <div className="px-4 sm:px-6 py-3 bg-slate-900/60 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-3 bg-[#16111c]/88 border-b border-[#c8a252]/20 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4 sm:gap-8 flex-wrap">
             <div>
-              <span className="text-[11px] uppercase tracking-wider text-slate-400 font-bold block">
+              <span className="text-[10px] font-cinzel uppercase tracking-[0.18em] text-[#a79a84] font-bold block">
                 {albumEdition === 'legado' ? 'Progresso Álbum Legado' : albumEdition === 'moderno' ? 'Progresso Álbum Moderno' : 'Progresso Total'}
               </span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-lg sm:text-xl font-black text-purple-400">{stats.percent}%</span>
-                <span className="text-xs text-slate-500 font-medium">({stats.totalUniqueOwned}/{stats.totalCards} únicas)</span>
+                <span className="text-lg sm:text-xl font-cinzel font-black text-[#e8c367]">{stats.percent}%</span>
+                <span className="text-xs text-[#9c8e78] font-mono">({stats.totalUniqueOwned}/{stats.totalCards} únicas)</span>
               </div>
             </div>
 
             <div>
-              <span className="text-[11px] uppercase tracking-wider text-slate-400 font-bold block">Total de Cópias</span>
+              <span className="text-[10px] font-cinzel uppercase tracking-[0.18em] text-[#a79a84] font-bold block">Total de Cópias</span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-lg sm:text-xl font-black text-emerald-400">{stats.totalCopies}</span>
-                <span className="text-xs text-slate-500 font-medium">cartas físicas</span>
+                <span className="text-lg sm:text-xl font-cinzel font-black text-[#6ee7b7]">{stats.totalCopies}</span>
+                <span className="text-xs text-[#9c8e78] font-lore">cartas físicas</span>
               </div>
             </div>
 
             <div>
-              <span className="text-[11px] uppercase tracking-wider text-slate-400 font-bold block">Faltando</span>
+              <span className="text-[10px] font-cinzel uppercase tracking-[0.18em] text-[#a79a84] font-bold block">Faltando</span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-lg sm:text-xl font-black text-amber-400">{stats.totalCards - stats.totalUniqueOwned}</span>
-                <span className="text-xs text-slate-500 font-medium">para completar</span>
+                <span className="text-lg sm:text-xl font-cinzel font-black text-[#f5ecda]">{stats.totalCards - stats.totalUniqueOwned}</span>
+                <span className="text-xs text-[#9c8e78] font-lore">para completar</span>
               </div>
             </div>
 

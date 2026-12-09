@@ -5,7 +5,7 @@ import {
   ShoppingCart, ExternalLink, Search, Filter, Box, ArrowDownAZ,
   Menu, X, ChevronRight, ChevronDown, ChevronUp, Scale, Ghost, Instagram, MessageCircle, Mail, Music, Info,
   Sword, Shield, Clock, AlertTriangle, Users, FileText, CheckCircle, Crown, Youtube, Settings, Sparkles,
-  LogIn, LogOut, BookmarkCheck, Cloud, User as UserIcon, Edit2, Check, Flame, Trophy, Award, Package, Truck, Ticket
+  LogIn, LogOut, BookmarkCheck, Cloud, User as UserIcon, Edit2, Check, Flame, Trophy, Award, Package, Truck, Ticket, GraduationCap, Compass
 } from 'lucide-react';
 import { Card } from './components/Card';
 import { GameField } from './components/GameField';
@@ -23,6 +23,7 @@ import GameBoard from './components/GameBoard';
 import { TournamentManager } from './components/TournamentManager';
 import { AdminPanel } from './components/AdminPanel';
 import { LoreView } from './components/LoreView';
+import { LorePortalTransition } from './components/LorePortalTransition';
 import { compareCardCodes } from './deckUtils';
 import { db, storage, readBrowserCache, writeBrowserCache } from './firebase';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -36,7 +37,9 @@ import { StoreModal } from './components/StoreModal';
 import { addToCart, getCartItems, optimizeBase64ImagesInProducts, toProductSlug } from './storeService';
 import { readCachedRafflePublicConfig, subscribeRafflePublicConfig } from './raffleService';
 import { DuelBotModal } from './duel-bot/DuelBotModal';
+import { GuidedTutorialMatchModal } from './components/GuidedTutorialMatchModal';
 import { NavbarSpotifyMicroPlayer } from './components/SpotifySoundtrackSection';
+import { useSectionNewIndicators } from './hooks/useSectionNewIndicators';
 import { downloadPresentationGuidePdf } from './utils/presentationPdfGenerator';
 import {
   useThemeTextures,
@@ -59,71 +62,53 @@ import {
 // --- SUB-COMPONENTS ---
 
 const ArchetypeCard: React.FC<ArchetypeData> = ({ name, icon: Icon, imageUrl, color, description, patchDate, isNew }) => (
-  <div className={`cyber-arcane-box-sm ${isNew ? 'border-emerald-500/50 shadow-[0_0_24px_rgba(16,185,129,0.16)]' : ''} hover:border-amber-500/45 p-4 md:p-5 transition-all duration-300 flex items-start gap-4 md:gap-5 shadow-xl group relative overflow-hidden`}>
-    <CyberArcaneCornerFrame accent={isNew ? 'cyan' : 'violet'} />
-    {/* Ícone à esquerda */}
-    <div className="shrink-0 flex items-center justify-center pt-0.5 relative z-10">
-      <div className="p-2 bg-[#07060e]/90 border border-amber-500/25 shadow-inner">
+  <div className={`py-4 px-3 md:px-4 border-b border-[#c8a252]/18 hover:bg-[#1a1520]/55 transition-colors duration-200 flex items-start gap-4 md:gap-5 group relative`}>
+    {/* Ícone em medalhão de pedra */}
+    <div className="shrink-0 flex items-center justify-center pt-0.5">
+      <div className="p-2 bg-[#0d0a11]/95 border border-[#c8a252]/30 shadow-[inset_0_2px_6px_rgba(0,0,0,0.75)] rounded-[3px]">
         {imageUrl ? (
-          <img src={imageUrl} alt={name} className="w-10 h-10 md:w-12 md:h-12 object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.35)]" />
+          <img src={imageUrl} alt={name} className="w-10 h-10 md:w-12 md:h-12 object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" />
         ) : Icon ? (
-          <Icon className={`${color || 'text-amber-400'} w-10 h-10 md:w-12 md:h-12`} />
+          <Icon className={`${color || 'text-[#d4af37]'} w-10 h-10 md:w-12 md:h-12`} />
         ) : (
-          <div className="w-10 h-10 md:w-12 md:h-12 bg-purple-950/60 flex items-center justify-center text-amber-300 font-cinzel font-bold text-base md:text-lg">
+          <div className="w-10 h-10 md:w-12 md:h-12 bg-[#16111c] flex items-center justify-center text-[#e8c367] font-cinzel font-bold text-base md:text-lg">
             {name.charAt(0)}
           </div>
         )}
       </div>
     </div>
 
-    {/* Nome em negrito e em baixo a descrição */}
-    <div className="flex-1 min-w-0 relative z-10">
-      <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-        <h4 className="font-cinzel font-bold text-base md:text-xl text-amber-50 group-hover:text-amber-300 transition-colors tracking-wider flex items-center gap-2.5 flex-wrap">
+    {/* Nome, descrição e registro discreto */}
+    <div className="flex-1 min-w-0">
+      <div className="flex items-baseline justify-between gap-2 mb-1 flex-wrap">
+        <h4 className="font-cinzel font-bold text-base md:text-xl text-[#f3ead8] group-hover:text-[#e8c367] transition-colors tracking-wide flex items-center gap-2.5 flex-wrap">
           <span>{name}</span>
           {isNew && (
-            <span className="relative inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] font-cyber font-black uppercase tracking-widest bg-emerald-950/90 text-emerald-300 border border-emerald-400/60 shadow-[0_0_15px_rgba(16,185,129,0.35)]">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
-              </span>
-              NOVO PATCH
+            <span className="text-[10px] font-cinzel font-bold uppercase tracking-[0.16em] text-[#e8c367] border-b border-[#c8a252]/60 pb-0.5">
+              Novo no Patch
             </span>
           )}
         </h4>
+        <span className="text-[11px] font-mono text-[#9d907a] tabular-nums">
+          Patch {patchDate || '10/09/2026'}
+        </span>
       </div>
 
-      <p className="text-slate-300 text-xs md:text-sm leading-relaxed break-words">
+      <p className="text-[#d6cbb7] text-xs md:text-sm leading-relaxed break-words">
         {description}
       </p>
-
-      {/* Em baixo (pequeno): data do patch */}
-      <div className="mt-3 pt-2.5 border-t border-purple-500/20 flex items-center justify-between text-xs text-slate-400 flex-wrap gap-2">
-        <span className="text-[11px] font-mono tracking-tight text-slate-400 flex items-center gap-1.5">
-          <span className="text-slate-500 uppercase">REGISTRO DE PATCH:</span>
-          <span className="text-cyan-300 font-medium bg-cyan-950/40 px-2 py-0.5 border border-cyan-500/30">
-            {patchDate || '10/09/2026'}
-          </span>
-        </span>
-        {isNew && (
-          <span className="text-[11px] font-cyber font-bold uppercase tracking-wider text-emerald-400/90 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 bg-emerald-400 animate-ping" />
-            Sincronizado no Patch
-          </span>
-        )}
-      </div>
     </div>
   </div>
 );
 
 const FieldItem = ({ label, value, icon: Icon, color }: { label: string, value: string, icon: any, color: string }) => (
-  <div className="flex items-center gap-3 bg-slate-800/50 p-3 rounded border border-slate-700/50">
-    <div className={`p-2 rounded bg-slate-900 ${color}`}>
+  <div className="flex items-center gap-3 bg-[#141019]/80 p-3 rounded-[3px] border border-[#c8a252]/22">
+    <div className={`p-2 rounded-[2px] bg-[#0c0910] border border-[#c8a252]/20 ${color}`}>
       <Icon size={18} />
     </div>
     <div>
-      <div className="text-xs text-slate-400 uppercase tracking-wider">{label}</div>
-      <div className="font-bold text-white text-sm">{value}</div>
+      <div className="text-[11px] text-[#a79a84] uppercase tracking-wider font-cinzel">{label}</div>
+      <div className="font-semibold text-[#f3ead8] text-sm">{value}</div>
     </div>
   </div>
 );
@@ -134,7 +119,7 @@ const GameLore: React.FC<{
   onConfigureTexture?: (slotId: string) => void;
 }> = ({ textureSlot, showPlaceholderBadge, onConfigureTexture }) => {
   return (
-    <section id="sobre-light-dark" className="py-24 bg-[#05040a] border-b border-amber-500/20 relative overflow-hidden">
+    <section id="sobre-light-dark" className="py-24 ld-medieval-section border-b border-[#c8a252]/20 relative overflow-hidden">
        {textureSlot && (
          <ArcaneCyberTextureLayer
            slot={textureSlot}
@@ -145,36 +130,30 @@ const GameLore: React.FC<{
        )}
        <div className="arcane-divider top-0 left-0 right-0 absolute" />
 
-       <div className="container mx-auto px-4 sm:px-6 max-w-4xl relative z-10">
-          <div className="cyber-arcane-box p-6 sm:p-10 md:p-12 relative">
-            <CyberArcaneCornerFrame accent="gold" />
-
-            <div className="text-center mb-10">
-              <div className="inline-flex items-center gap-2 px-3 py-1 mb-3 bg-purple-950/60 border border-amber-500/35 text-[11px] font-mono uppercase tracking-[0.25em] text-amber-300">
-                <span>GRIMÓRIO M13 // ARQUIVO CÓSMICO</span>
-              </div>
-              <h2 className="text-3xl md:text-5xl font-cinzel font-black text-amber-50 mb-4 uppercase tracking-wider drop-shadow-[0_2px_18px_rgba(212,175,55,0.25)]">
-                SOBRE LIGHT DARK
-              </h2>
-              <div className="flex items-center justify-center gap-3">
-                <div className="h-[1px] w-16 bg-gradient-to-r from-transparent to-amber-500/70"></div>
-                <div className="w-2 h-2 rotate-45 border border-cyan-400 bg-purple-600"></div>
-                <div className="h-[1px] w-16 bg-gradient-to-l from-transparent to-cyan-400/70"></div>
-              </div>
+       <div className="container mx-auto px-4 sm:px-6 max-w-3xl relative z-10">
+          <div className="text-center mb-10">
+            <span className="block text-[11px] font-cinzel uppercase tracking-[0.3em] text-[#c8a252]/85 mb-2.5">
+              Crônicas do Macroverso
+            </span>
+            <h2 className="text-3xl md:text-5xl font-cinzel font-black text-[#f5ecda] mb-5 uppercase tracking-[0.1em] drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]">
+              Sobre Light Dark
+            </h2>
+            <div className="flex items-center justify-center gap-3">
+              <div className="h-[1px] w-20 bg-gradient-to-r from-transparent to-[#c8a252]/70" />
+              <div className="w-2 h-2 rotate-45 border border-[#e8c367] bg-[#6b1419]" />
+              <div className="h-[1px] w-20 bg-gradient-to-l from-transparent to-[#c8a252]/70" />
             </div>
+          </div>
 
-            {/* Resumo da ideia do jogo */}
-            <div className="prose prose-invert prose-lg mx-auto text-slate-200 leading-relaxed text-justify space-y-6">
-              <p className="first-letter:text-5xl first-letter:font-cinzel first-letter:font-black first-letter:text-amber-400 first-letter:mr-3 first-letter:float-left">
-                <strong className="text-amber-200 font-cinzel">Light Dark TCG</strong> é um jogo de cartas estratégico e colecionável que nasceu de uma campanha de RPG de mesa com mais de uma década de história. Nele, dois (ou quatro) jogadores se enfrentam em duelos dinâmicos de <strong className="text-cyan-300">Ação e Reação</strong> com o objetivo de reduzir os <strong className="text-amber-300">20 pontos de Vida</strong> do oponente a zero.
-              </p>
-              <div className="cyber-arcane-box-sm p-5 bg-[#090714]/90 border border-cyan-500/30 text-slate-200 relative">
-                <CyberArcaneCornerFrame accent="cyan" />
-                <p className="m-0 text-sm sm:text-base leading-relaxed">
-                  Você monta um deck único de 30 a 35 cartas sem repetições e assume o comando de <strong className="text-amber-300">Heróis lendários, Combatentes, Equipamentos e Efeitos</strong> — utilizando <strong className="text-cyan-300">Mana</strong> e <strong className="text-purple-300">Runas</strong> para invocar criaturas, criar correntes de resposta no turno adversário e dominar diferentes Arquétipos entre a <span className="text-purple-300 font-semibold">Magia Negra</span>, a <span className="text-amber-300 font-semibold">Alta Magia</span> e a <span className="text-cyan-300 font-semibold">Tecnologia Futurista do Macroverso</span>.
-                </p>
-              </div>
-            </div>
+          {/* Prosa editorial limpa direto sobre a pedra entalhada — sem blocos aninhados */}
+          <div className="font-lore text-[#dfd4be] text-base sm:text-lg leading-[1.85] text-justify space-y-6">
+            <p className="first-letter:text-5xl first-letter:font-cinzel first-letter:font-black first-letter:text-[#d4af37] first-letter:mr-3 first-letter:float-left first-letter:leading-none">
+              <strong className="text-[#f5ecda] font-cinzel font-bold">Light Dark TCG</strong> é um jogo de cartas estratégico e colecionável nascido de uma campanha de RPG de mesa com mais de uma década de história. Dois ou quatro duelistas se enfrentam em combates dinâmicos de <strong className="text-[#e8c367]">Ação e Reação</strong>, lutando para reduzir os <strong className="text-[#e8c367]">20 pontos de Vida</strong> do adversário a zero.
+            </p>
+            <div className="arcane-divider opacity-50 my-6" />
+            <p className="text-sm sm:text-base text-[#cfc3ab] leading-[1.85]">
+              Cada jogador forja um grimório único de 30 a 35 cartas sem repetições e assume o comando de <strong className="text-[#f3ead8]">Heróis lendários, Combatentes, Equipamentos e Efeitos</strong> — canalizando <strong className="text-[#e8c367]">Mana</strong> e <strong className="text-[#e8c367]">Runas</strong> para invocar criaturas, responder no turno adversário e dominar linhagens ancestrais entre a <span className="text-[#e6b3b6] font-semibold">Magia Negra</span>, a <span className="text-[#e8c367] font-semibold">Alta Magia</span> e as relíquias arcanas do Macroverso.
+            </p>
           </div>
        </div>
     </section>
@@ -214,17 +193,22 @@ const TypeModal = ({ type, onClose }: { type: string | null, onClose: () => void
   const def = TYPE_DEFINITIONS[type];
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in zoom-in duration-200" onClick={onClose}>
-      <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl max-w-lg w-full relative shadow-2xl" onClick={e => e.stopPropagation()}>
-        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-white">
-          <X size={24} />
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/82 backdrop-blur-sm animate-in fade-in zoom-in duration-200" onClick={onClose}>
+      <div className="cyber-arcane-box p-7 sm:p-8 max-w-lg w-full relative shadow-2xl" onClick={e => e.stopPropagation()}>
+        <CyberArcaneCornerFrame accent="gold" />
+        <button onClick={onClose} className="absolute top-4 right-4 text-[#b4a792] hover:text-[#f5ecda] transition cursor-pointer">
+          <X size={22} />
         </button>
-        <h3 className={`text-3xl font-black mb-4 uppercase tracking-wider ${def.colorClass.split(' ')[0]}`}>{type}</h3>
-        <p className="text-slate-300 leading-relaxed mb-6 text-justify">
+        <span className="block text-[10px] font-cinzel uppercase tracking-[0.25em] text-[#c8a252] mb-1">
+          Classe de Carta
+        </span>
+        <h3 className={`text-2xl sm:text-3xl font-cinzel font-black mb-4 uppercase tracking-wider ${def.colorClass.split(' ')[0]}`}>{type}</h3>
+        <div className="arcane-divider mb-5 opacity-60" />
+        <p className="font-lore text-[#dfd4be] leading-relaxed mb-6 text-justify text-sm sm:text-base">
           {def.text}
         </p>
-        <div className={`text-xs font-bold border py-2 px-4 rounded inline-block bg-slate-950 ${def.colorClass}`}>
-          COR DA CARTA: {def.colorName}
+        <div className={`text-[11px] font-cinzel font-bold tracking-[0.16em] border py-1.5 px-3.5 rounded-[2px] inline-block bg-[#0b090e]/90 ${def.colorClass}`}>
+          MOLDURA: {def.colorName}
         </div>
       </div>
     </div>
@@ -248,35 +232,35 @@ const ManualModal = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
       <div className="w-full flex-1 flex flex-col relative overflow-hidden">
         
         {/* Header */}
-        <div className="bg-slate-900 border-b border-slate-800 p-4 flex justify-between items-center shrink-0">
-          <h2 className="text-2xl font-black text-white flex items-center gap-2">
-            <BookOpen className="text-purple-500" /> MANUAL DE REGRAS
+        <div className="bg-[#110d15]/95 border-b border-[#c8a252]/30 p-4 flex justify-between items-center shrink-0">
+          <h2 className="text-xl sm:text-2xl font-cinzel font-black text-[#f5ecda] flex items-center gap-2.5 tracking-wider">
+            <BookOpen className="text-[#d4af37]" /> MANUAL DE REGRAS
           </h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-white hover:bg-slate-800 p-2 rounded-full transition">
-            <X size={24} />
+          <button onClick={onClose} className="text-[#b4a792] hover:text-[#f5ecda] hover:bg-[#1f1926] p-2 rounded-[3px] border border-[#c8a252]/25 transition cursor-pointer">
+            <X size={22} />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex bg-slate-950 border-b border-slate-800 shrink-0 w-full">
+        <div className="flex bg-[#0d0a11]/95 border-b border-[#c8a252]/25 shrink-0 w-full">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`flex-1 flex items-center justify-center gap-1 md:gap-2 px-1 md:px-6 py-4 font-bold text-[10px] md:text-sm uppercase tracking-wider transition whitespace-nowrap border-b-2 ${
+              className={`flex-1 flex items-center justify-center gap-1 md:gap-2 px-1 md:px-6 py-3.5 font-cinzel font-bold text-[10px] md:text-xs uppercase tracking-[0.14em] transition whitespace-nowrap border-b-2 cursor-pointer ${
                 activeTab === tab.id 
-                  ? (tab.id === 'advanced' ? 'border-yellow-500 text-yellow-500 bg-slate-900' : 'border-purple-500 text-white bg-slate-900') 
-                  : (tab.id === 'advanced' ? 'border-transparent text-yellow-500/70 hover:text-yellow-500 hover:bg-slate-900/50' : 'border-transparent text-slate-500 hover:text-slate-300 hover:bg-slate-900/50')
+                  ? 'border-[#d4af37] text-[#f5ecda] bg-[#1a1420]/80'
+                  : 'border-transparent text-[#9d907a] hover:text-[#e6decb] hover:bg-[#15111a]/60'
               }`}
             >
-              <tab.icon size={16} className="shrink-0" />
+              <tab.icon size={15} className="shrink-0 text-[#c8a252]" />
               <span>{tab.label}</span>
             </button>
           ))}
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 md:p-8 bg-[#0f0f13]">
+        <div className="flex-1 overflow-y-auto p-6 md:p-8 bg-transparent">
           <div className="max-w-4xl mx-auto space-y-8">
             
             {activeTab === 'intro' && (
@@ -1105,23 +1089,23 @@ const CatalogModal = ({
       {/* Easter Egg Modal */}
       {showEasterEgg && (
         <div className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in zoom-in duration-300">
-          <div className="bg-slate-900 border-2 border-purple-500 rounded-2xl p-8 max-w-md w-full text-center shadow-[0_0_30px_rgba(168,85,247,0.4)]">
-            <h3 className="text-2xl font-black text-white mb-4 animate-pulse">O Caminho foi Revelado</h3>
-            <p className="text-slate-300 mb-8 text-lg">
+          <div className="cyber-arcane-box p-8 max-w-md w-full text-center border-[#c8a252]/65">
+            <h3 className="text-2xl font-cinzel font-black text-[#e8c367] mb-4">O Caminho foi Revelado</h3>
+            <p className="text-[#dfd4be] font-lore mb-8 text-lg">
               Parabéns, você está no caminho certo, pegue seu prêmio!
             </p>
             <a 
               href="https://drive.google.com/file/d/1gB661Rzj3zvXfD9-5NeIDq2acyPniU1x/view?usp=sharing"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-block bg-purple-600 hover:bg-purple-500 text-white font-bold py-3 px-8 rounded-full transition-all hover:scale-105 hover:shadow-[0_0_15px_rgba(168,85,247,0.6)]"
+              className="arena-btn ld-forged-cta inline-block py-3 px-8 transition-all"
               onClick={() => setShowEasterEgg(false)}
             >
               Resgatar Prêmio
             </a>
             <button 
               onClick={() => setShowEasterEgg(false)}
-              className="block w-full mt-4 text-slate-500 hover:text-slate-400 text-sm"
+              className="block w-full mt-4 text-[#a89b85] hover:text-[#f5ecda] text-sm cursor-pointer"
             >
               Fechar
             </button>
@@ -1130,57 +1114,57 @@ const CatalogModal = ({
       )}
 
       {isTopBarMinimized ? (
-        <div className="bg-[#070510]/95 border-b border-amber-500/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-20 shadow-md">
+        <div className="bg-[#0d0a12]/95 border-b border-[#c8a252]/30 px-3 py-1 flex items-center justify-center shrink-0 relative z-20 shadow-md">
           <button
             type="button"
             onClick={() => setIsTopBarMinimized(false)}
-            className="px-4 py-0.5 rounded-full bg-purple-950/80 hover:bg-purple-900 border border-amber-500/45 text-amber-300 hover:text-white transition flex items-center gap-1.5 text-[10px] font-cyber font-bold uppercase tracking-wider shadow cursor-pointer"
+            className="arena-btn px-4 py-0.5 rounded-[2px] bg-[#16121c] hover:bg-[#221a26] border border-[#c8a252]/45 text-[#e8c367] hover:text-[#fdf4df] transition flex items-center gap-1.5 text-[10px] font-cinzel font-bold uppercase tracking-wider shadow cursor-pointer"
             title="Expandir barra superior do Catálogo"
           >
-            <ChevronDown size={15} className="text-amber-400 animate-bounce" />
+            <ChevronDown size={15} className="text-[#e8c367]" />
           </button>
         </div>
       ) : (
         <>
-          <div className="bg-[#070510]/95 border-b border-amber-500/35 p-4 flex flex-wrap justify-between items-center gap-3 shadow-[0_10px_30px_rgba(0,0,0,0.85)] z-20 relative">
+          <div className="bg-[#0d0a12]/96 border-b border-[#c8a252]/30 p-4 flex flex-wrap justify-between items-center gap-3 shadow-[0_12px_32px_rgba(0,0,0,0.8)] z-20 relative">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="p-2 bg-purple-950/80 border border-amber-500/45 text-amber-300 shadow-[0_0_12px_rgba(212,175,55,0.25)]">
+              <div className="p-2 bg-[#1a1410] border border-[#c8a252]/45 text-[#e8c367] rounded-[2px] shadow-[inset_0_1px_0_rgba(232,195,103,0.2)]">
                 <BookOpen size={20} className="shrink-0" />
               </div>
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-[0.24em] text-cyan-400">
-                  MATRIZ DE DADOS // GRIMÓRIO DE CARTAS
+                <div className="text-[10px] font-cinzel uppercase tracking-[0.22em] text-[#c8a252]">
+                  Acervo Oficial · Grimório de Cartas
                 </div>
-                <h2 className="text-xl sm:text-2xl font-cinzel font-black text-amber-50 flex flex-wrap items-center gap-2.5">
+                <h2 className="text-xl sm:text-2xl font-cinzel font-black text-[#f5ecda] flex flex-wrap items-center gap-2.5">
                   <span>Catálogo de Cartas</span>
-                  <span className="text-amber-300 text-xs font-mono font-bold bg-purple-950/80 border border-amber-500/40 px-2.5 py-0.5">
-                    {totalVariationsCount} REGISTROS
+                  <span className="text-[#e8c367] text-xs font-mono font-bold tabular-nums">
+                    · {totalVariationsCount} registros
                   </span>
                   {isAdmin && !expandVariations && totalVariationsCount !== filteredCards.length && (
-                    <span className="text-slate-500 text-xs font-mono font-normal">
+                    <span className="text-[#9b8e78] text-xs font-mono font-normal">
                       ({filteredCards.length} cartas base agrupadas)
                     </span>
                   )}
                 </h2>
               </div>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-2.5">
               <button
                 onClick={() => setExpandVariations(prev => !prev)}
-                className={`cyber-arcane-btn px-3.5 py-1.5 text-xs font-cyber font-bold uppercase tracking-wider border transition flex items-center gap-1.5 ${
+                className={`arena-btn px-3.5 py-1.5 text-xs font-cinzel font-bold uppercase tracking-wider border rounded-[3px] transition flex items-center gap-1.5 cursor-pointer ${
                   expandVariations
-                    ? 'bg-purple-900/60 border-amber-400 text-amber-200 shadow-[0_0_15px_rgba(212,175,55,0.3)]'
-                    : 'bg-[#0c0a18] border-purple-500/35 text-slate-300 hover:text-white hover:border-amber-400/60'
+                    ? 'ld-forged-cta'
+                    : 'bg-[#16121c] border-[#c8a252]/35 text-[#e6decb] hover:text-[#fdf4df] hover:border-[#e8c367]/70'
                 }`}
                 title={expandVariations ? 'Agrupar variações na mesma carta' : 'Mostrar todas as variações individualmente na grade'}
               >
-                <Layers size={14} className={expandVariations ? 'text-amber-400' : 'text-cyan-400'} />
-                {expandVariations ? 'Agrupar Variações' : 'Mostrar Todas as Variações'}
+                <Layers size={14} className={expandVariations ? 'text-[#161006]' : 'text-[#c8a252]'} />
+                {expandVariations ? 'Agrupar Variações' : 'Mostrar Variações'}
               </button>
               {isAdmin && (
                 <button 
                   onClick={onOpenAdmin} 
-                  className="p-2 bg-[#0c0a18] border border-purple-500/35 hover:border-amber-400/60 text-slate-400 hover:text-amber-200 transition"
+                  className="arena-btn p-2 bg-[#16121c] border border-[#c8a252]/35 hover:border-[#e8c367]/70 text-[#cfc3ab] hover:text-[#e8c367] rounded-[3px] transition cursor-pointer"
                   title="Admin do Catálogo"
                 >
                   <Settings size={18} />
@@ -1189,75 +1173,75 @@ const CatalogModal = ({
               <button
                 type="button"
                 onClick={() => setIsTopBarMinimized(true)}
-                className="p-2 bg-[#0c0a18] border border-purple-500/35 hover:border-amber-400/60 text-slate-400 hover:text-amber-200 transition"
+                className="arena-btn p-2 bg-[#16121c] border border-[#c8a252]/35 hover:border-[#e8c367]/70 text-[#cfc3ab] hover:text-[#e8c367] rounded-[3px] transition cursor-pointer"
                 title="Minimizar barra superior"
               >
                 <ChevronUp size={18} />
               </button>
-              <button onClick={onClose} className="p-2 bg-[#0c0a18] border border-amber-500/35 hover:border-rose-500/60 text-slate-300 hover:text-white transition">
+              <button onClick={onClose} className="arena-btn p-2 bg-[#16121c] border border-[#c8a252]/35 hover:border-[#b33840] text-[#e6decb] hover:text-[#f5ecda] rounded-[3px] transition cursor-pointer">
                 <X size={20} />
               </button>
             </div>
           </div>
 
-      <div className="bg-[#080612]/90 border-b border-purple-500/25 p-4 flex flex-col xl:flex-row gap-4 z-10">
-        <div className="flex items-center bg-[#05040a] border border-amber-500/35 overflow-hidden w-full xl:w-80 shrink-0">
-          <Search className="ml-3 text-amber-400/80 shrink-0" size={18} />
+      <div className="bg-[#0e0b13]/94 border-b border-[#c8a252]/20 p-3.5 sm:p-4 flex flex-col xl:flex-row gap-3 z-10">
+        <div className="flex items-center bg-[#0a080d] border border-[#c8a252]/35 focus-within:border-[#e8c367] rounded-[3px] overflow-hidden w-full xl:w-80 shrink-0">
+          <Search className="ml-3 text-[#c8a252]/80 shrink-0" size={16} />
           <input 
             type="text" 
             placeholder="Nome, Código ou Palavra Chave..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-transparent py-2 pl-2 pr-4 text-white focus:outline-none transition"
+            className="w-full bg-transparent py-2 pl-2 pr-4 text-sm text-[#f5ecda] placeholder-[#7e7260] focus:outline-none transition !border-0 !shadow-none"
           />
         </div>
 
         <div className="flex flex-col md:flex-row flex-wrap gap-2 items-start md:items-center flex-1">
           {/* Row 1 Mobile: Collection / Type */}
-          <div className="flex w-full md:w-auto gap-2">
-            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex-1 md:flex-none">
-              <span className="text-xs text-slate-500 uppercase font-bold"><Box size={14}/></span>
+          <div className="flex w-full md:w-auto gap-2 flex-wrap">
+            <div className="flex items-center gap-2 bg-[#100d15] border border-[#c8a252]/28 rounded-[3px] px-2.5 py-1.5 flex-1 md:flex-none">
+              <span className="text-[#c8a252]"><Box size={13}/></span>
               <select 
-                className="bg-purple-950 text-sm text-white outline-none cursor-pointer rounded px-2 w-full md:w-40"
+                className="bg-transparent text-xs font-semibold text-[#f5ecda] outline-none cursor-pointer w-full md:w-40 !border-0 !shadow-none"
                 value={filters.collection}
                 onChange={(e) => setFilters({...filters, collection: e.target.value})}
               >
-                <option className="bg-purple-950" value="Todos">Todas as Coleções</option>
-                {collections.map(c => <option className="bg-purple-950" key={c} value={c}>{c}</option>)}
+                <option value="Todos">Todas as Coleções</option>
+                {collections.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
 
-            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex-1 md:flex-none">
-              <span className="text-xs text-slate-500 uppercase font-bold">Frame</span>
+            <div className="flex items-center gap-2 bg-[#100d15] border border-[#c8a252]/28 rounded-[3px] px-2.5 py-1.5 flex-1 md:flex-none">
+              <span className="text-[10px] font-cinzel text-[#c8a252] uppercase font-bold tracking-wider">Frame</span>
               <select 
-                className="bg-purple-950 text-sm text-white outline-none cursor-pointer rounded px-2 w-full md:w-32"
+                className="bg-transparent text-xs font-semibold text-[#f5ecda] outline-none cursor-pointer w-full md:w-28 !border-0 !shadow-none"
                 value={filters.frame}
                 onChange={(e) => setFilters({...filters, frame: e.target.value})}
               >
-                <option className="bg-purple-950" value="Todos">Todos</option>
-                <option className="bg-purple-950" value="Legado">Legado</option>
-                <option className="bg-purple-950" value="Moderno">Moderno</option>
+                <option value="Todos">Todos</option>
+                <option value="Legado">Legado</option>
+                <option value="Moderno">Moderno</option>
               </select>
             </div>
 
-            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex-1 md:flex-none">
-              <span className="text-xs text-slate-500 uppercase font-bold">Raridade</span>
+            <div className="flex items-center gap-2 bg-[#100d15] border border-[#c8a252]/28 rounded-[3px] px-2.5 py-1.5 flex-1 md:flex-none">
+              <span className="text-[10px] font-cinzel text-[#c8a252] uppercase font-bold tracking-wider">Raridade</span>
               <select 
-                className="bg-purple-950 text-sm text-white outline-none cursor-pointer rounded px-2 w-full md:w-44"
+                className="bg-transparent text-xs font-semibold text-[#f5ecda] outline-none cursor-pointer w-full md:w-44 !border-0 !shadow-none"
                 value={filters.rarity}
                 onChange={(e) => setFilters({...filters, rarity: e.target.value})}
               >
-                <option className="bg-purple-950" value="Todos">Todas as Raridades</option>
-                <optgroup label="Frame Moderno" className="bg-purple-950 font-bold text-amber-300">
+                <option value="Todos">Todas as Raridades</option>
+                <optgroup label="Frame Moderno">
                   {MODERNO_RARITIES.map(r => (
-                    <option key={r} value={r} className="bg-purple-950 text-white font-normal">
+                    <option key={r} value={r}>
                       {r} {r === 'Moderno Macroversal' ? '★ (1/ano)' : ''}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Frame Legado" className="bg-purple-950 font-bold text-cyan-300">
+                <optgroup label="Frame Legado">
                   {LEGADO_RARITIES.map(r => (
-                    <option key={r} value={r} className="bg-purple-950 text-white font-normal">
+                    <option key={r} value={r}>
                       {r}
                     </option>
                   ))}
@@ -1265,77 +1249,77 @@ const CatalogModal = ({
               </select>
             </div>
 
-            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex-1 md:flex-none">
-              <Filter size={14} className="text-slate-500" />
+            <div className="flex items-center gap-2 bg-[#100d15] border border-[#c8a252]/28 rounded-[3px] px-2.5 py-1.5 flex-1 md:flex-none">
+              <Filter size={13} className="text-[#c8a252]" />
               <select 
-                className="bg-purple-950 text-sm text-white outline-none cursor-pointer rounded px-2 w-full"
+                className="bg-transparent text-xs font-semibold text-[#f5ecda] outline-none cursor-pointer w-full !border-0 !shadow-none"
                 value={filters.type}
                 onChange={(e) => setFilters({...filters, type: e.target.value})}
               >
-                <option className="bg-purple-950" value="Todos">Todos os Tipos</option>
-                <option className="bg-purple-950" value="Herói">Herói</option>
-                <option className="bg-purple-950" value="Combatente">Combatente</option>
-                <option className="bg-purple-950" value="Equipamento">Equipamento</option>
-                <option className="bg-purple-950" value="Efeito">Efeito</option>
-                <option className="bg-purple-950" value="Token">Token</option>
+                <option value="Todos">Todos os Tipos</option>
+                <option value="Herói">Herói</option>
+                <option value="Combatente">Combatente</option>
+                <option value="Equipamento">Equipamento</option>
+                <option value="Efeito">Efeito</option>
+                <option value="Token">Token</option>
               </select>
             </div>
           </div>
 
           {/* Row 2 Mobile: Archetype / Stats / Clear */}
           <div className="flex w-full md:w-auto gap-2 flex-wrap items-center">
-            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex-1 md:flex-none min-w-[120px]">
-              <span className="text-xs text-slate-500 uppercase font-bold">Arquétipo</span>
+            <div className="flex items-center gap-2 bg-[#100d15] border border-[#c8a252]/28 rounded-[3px] px-2.5 py-1.5 flex-1 md:flex-none min-w-[120px]">
+              <span className="text-[10px] font-cinzel text-[#c8a252] uppercase font-bold tracking-wider">Arquétipo</span>
               <select 
-                className="bg-purple-950 text-sm text-white outline-none cursor-pointer w-full md:w-32 rounded px-2"
+                className="bg-transparent text-xs font-semibold text-[#f5ecda] outline-none cursor-pointer w-full md:w-32 !border-0 !shadow-none"
                 value={filters.archetype}
                 onChange={(e) => setFilters({...filters, archetype: e.target.value})}
               >
-                <option className="bg-purple-950" value="Todos">Todos</option>
-                {archetypes.map(a => <option className="bg-purple-950" key={a.name} value={a.name}>{a.name}</option>)}
+                <option value="Todos">Todos</option>
+                {archetypes.map(a => <option key={a.name} value={a.name}>{a.name}</option>)}
               </select>
             </div>
 
-            <div className="flex items-center gap-2 flex-1 md:flex-none">
+            <div className="flex items-center gap-1.5 flex-1 md:flex-none">
               <input 
                 type="number" 
                 placeholder="CT" 
-                className="w-full md:w-16 bg-slate-950 border border-slate-800 rounded-lg py-2 px-3 text-sm text-white focus:border-purple-500 outline-none"
+                className="w-full md:w-16 bg-[#100d15] border border-[#c8a252]/28 rounded-[3px] py-1.5 px-2.5 text-xs text-[#f5ecda] outline-none"
                 value={filters.minCt}
                 onChange={(e) => setFilters({...filters, minCt: e.target.value})}
               />
               <input 
                 type="number" 
                 placeholder="ATK" 
-                className="w-full md:w-16 bg-slate-950 border border-slate-800 rounded-lg py-2 px-3 text-sm text-white focus:border-red-500 outline-none"
+                className="w-full md:w-16 bg-[#100d15] border border-[#c8a252]/28 rounded-[3px] py-1.5 px-2.5 text-xs text-[#f5ecda] outline-none"
                 value={filters.minAtk}
                 onChange={(e) => setFilters({...filters, minAtk: e.target.value})}
               />
               <input 
                 type="number" 
                 placeholder="VIDA" 
-                className="w-full md:w-16 bg-slate-950 border border-slate-800 rounded-lg py-2 px-3 text-sm text-white focus:border-blue-500 outline-none"
+                className="w-full md:w-16 bg-[#100d15] border border-[#c8a252]/28 rounded-[3px] py-1.5 px-2.5 text-xs text-[#f5ecda] outline-none"
                 value={filters.minDef}
                 onChange={(e) => setFilters({...filters, minDef: e.target.value})}
               />
             </div>
           
-            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex-1 md:flex-none">
-              <ArrowDownAZ size={14} className="text-purple-400 shrink-0" />
-              <span className="text-xs text-slate-500 uppercase font-bold shrink-0">Ordem</span>
+            <div className="flex items-center gap-2 bg-[#100d15] border border-[#c8a252]/28 rounded-[3px] px-2.5 py-1.5 flex-1 md:flex-none">
+              <ArrowDownAZ size={13} className="text-[#c8a252] shrink-0" />
+              <span className="text-[10px] font-cinzel text-[#c8a252] uppercase font-bold tracking-wider shrink-0">Ordem</span>
               <select 
-                className="bg-purple-950 text-sm text-white outline-none cursor-pointer rounded px-2 w-full md:w-44"
+                className="bg-transparent text-xs font-semibold text-[#f5ecda] outline-none cursor-pointer w-full md:w-44 !border-0 !shadow-none"
                 value={filters.sortBy}
                 onChange={(e) => setFilters({...filters, sortBy: e.target.value})}
               >
-                <option className="bg-purple-950" value="code-asc">Código (Crescente)</option>
-                <option className="bg-purple-950" value="code-desc">Código (Decrescente)</option>
-                <option className="bg-purple-950" value="name-asc">Nome (A - Z)</option>
-                <option className="bg-purple-950" value="name-desc">Nome (Z - A)</option>
-                <option className="bg-purple-950" value="ct-asc">CT (Menor &gt; Maior)</option>
-                <option className="bg-purple-950" value="ct-desc">CT (Maior &gt; Menor)</option>
-                <option className="bg-purple-950" value="atk-desc">ATK (Maior)</option>
-                <option className="bg-purple-950" value="def-desc">VIDA (Maior)</option>
+                <option value="code-asc">Código (Crescente)</option>
+                <option value="code-desc">Código (Decrescente)</option>
+                <option value="name-asc">Nome (A - Z)</option>
+                <option value="name-desc">Nome (Z - A)</option>
+                <option value="ct-asc">CT (Menor &gt; Maior)</option>
+                <option value="ct-desc">CT (Maior &gt; Menor)</option>
+                <option value="atk-desc">ATK (Maior)</option>
+                <option value="def-desc">VIDA (Maior)</option>
               </select>
             </div>
           
@@ -1344,7 +1328,7 @@ const CatalogModal = ({
                 setFilters({ type: "Todos", archetype: "Todos", collection: "Todos", frame: "Todos", rarity: "Todos", minCt: "", minAtk: "", minDef: "", sortBy: "code-asc" });
                 setSearchTerm("");
               }}
-              className="text-xs text-slate-400 hover:text-white underline ml-auto md:ml-2 whitespace-nowrap"
+              className="text-xs font-cinzel font-bold uppercase tracking-wider text-[#c8a252] hover:text-[#f0d592] underline ml-auto md:ml-2 whitespace-nowrap cursor-pointer"
             >
               Limpar Filtros
             </button>
@@ -1357,7 +1341,7 @@ const CatalogModal = ({
       <div
         ref={scrollContainerRef}
         onScroll={handleCatalogScroll}
-        className="flex-1 overflow-y-auto p-4 md:p-8 bg-[#0a0a0c]"
+        className="flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar"
       >
         {activeGridCards.length > 0 ? (
           <>
@@ -1379,19 +1363,18 @@ const CatalogModal = ({
                 <button
                   type="button"
                   onClick={() => setVisibleCount(activeGridCards.length)}
-                  className="flex items-center gap-2 text-xs font-mono text-purple-300 hover:text-white bg-slate-900/90 hover:bg-purple-950/80 px-4 py-2 rounded-full border border-purple-700/40 transition cursor-pointer"
+                  className="arena-btn flex items-center gap-2 text-xs font-cinzel font-bold uppercase tracking-wider text-[#e8c367] hover:text-[#fdf4df] bg-[#16121d] hover:bg-[#221b2b] px-5 py-2.5 rounded-[3px] border border-[#c8a252]/45 transition cursor-pointer"
                 >
-                  <div className="w-2 h-2 rounded-full bg-purple-500 animate-ping" />
-                  Carregando mais cartas ({displayedCards.length} de {activeGridCards.length}) — Clique para mostrar todas
+                  Mostrar todas as cartas ({displayedCards.length} de {activeGridCards.length})
                 </button>
               </div>
             )}
           </>
         ) : (
-          <div className="h-full flex flex-col items-center justify-center text-slate-500">
-            <Ghost size={64} className="mb-4 opacity-50" />
-            <p className="text-xl font-bold">Nenhuma carta encontrada</p>
-            <p className="text-sm">Tente ajustar seus filtros de busca.</p>
+          <div className="h-full flex flex-col items-center justify-center text-[#9b8e78]">
+            <Ghost size={58} className="mb-4 opacity-50 text-[#c8a252]" />
+            <p className="text-xl font-cinzel font-bold text-[#f5ecda]">Nenhuma carta encontrada</p>
+            <p className="text-sm font-lore mt-1">Tente ajustar seus filtros de busca.</p>
           </div>
         )}
       </div>
@@ -1517,6 +1500,12 @@ export default function App() {
   });
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [isLoreOpen, setIsLoreOpen] = useState(false);
+  const [isLorePortalActive, setIsLorePortalActive] = useState(false);
+
+  const openLoreWithPortal = () => {
+    if (isLoreOpen || isLorePortalActive) return;
+    setIsLorePortalActive(true);
+  };
   const [isDeckBuilderOpen, setIsDeckBuilderOpen] = useState(false);
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
   const [isSavedDecksOpen, setIsSavedDecksOpen] = useState(false);
@@ -1524,7 +1513,29 @@ export default function App() {
   const [isCollectorsRankingOpen, setIsCollectorsRankingOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
+  const [openRaffleSignal, setOpenRaffleSignal] = useState(0);
   const [isGameOpen, setIsGameOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isUserMenuOpen) return;
+    const handleOutside = (event: PointerEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isUserMenuOpen]);
   const [isTournamentOpen, setIsTournamentOpen] = useState(false);
   const [activeTournamentId, setActiveTournamentId] = useState<string | undefined>(undefined);
   const [isChampionshipHistoryOpen, setIsChampionshipHistoryOpen] = useState(false);
@@ -1768,6 +1779,7 @@ export default function App() {
   // Check for game mode in URL
   const [isGameMode, setIsGameMode] = useState(false);
   const [isDuelBotOpen, setIsDuelBotOpen] = useState(false);
+  const [isTutorialMatchOpen, setIsTutorialMatchOpen] = useState(false);
   const { textures, saveTextureSlot, showPlaceholdersUI, setShowPlaceholdersUI, isChristmasTheme } = useThemeTextures();
   const [isTextureModalOpen, setIsTextureModalOpen] = useState(false);
   const [textureModalSlotId, setTextureModalSlotId] = useState<string | null>(null);
@@ -1792,6 +1804,33 @@ export default function App() {
 
   // Configuração pública do Sorteio Oficial (armazenada em homeSettings/rafflePublic)
   const [raffleConfig, setRaffleConfig] = useState<RafflePublicConfig>(() => readCachedRafflePublicConfig());
+
+  // Indicadores sutis de novidades ("leve brilho") em Mercado, Sorteio, Torneio, Lore e Catálogo
+  const { hasNew: sectionHasNew, markSectionSeen } = useSectionNewIndicators({
+    products: homeSettings?.exclusiveProducts || [],
+    raffleConfig,
+    allCards
+  });
+
+  useEffect(() => {
+    if (isBuyModalOpen) markSectionSeen('mercado');
+  }, [isBuyModalOpen, markSectionSeen]);
+
+  useEffect(() => {
+    if (openRaffleSignal > 0) markSectionSeen('sorteio');
+  }, [openRaffleSignal, markSectionSeen]);
+
+  useEffect(() => {
+    if (isTournamentOpen) markSectionSeen('torneio');
+  }, [isTournamentOpen, markSectionSeen]);
+
+  useEffect(() => {
+    if (isLoreOpen || isLorePortalActive) markSectionSeen('lore');
+  }, [isLoreOpen, isLorePortalActive, markSectionSeen]);
+
+  useEffect(() => {
+    if (isCatalogOpen) markSectionSeen('catalogo');
+  }, [isCatalogOpen, markSectionSeen]);
 
   useEffect(() => {
     const syncCartCount = () => {
@@ -1890,12 +1929,16 @@ export default function App() {
       } else if (path === '/duelo-ia' || path === '/bot') {
         clearAllActiveModals();
         setIsDuelBotOpen(true);
+      } else if (path === '/tutorial') {
+        clearAllActiveModals();
+        setIsTutorialMatchOpen(true);
       } else if (path === '/manual') {
         clearAllActiveModals();
         setIsManualOpen(true);
       } else if (path === '/') {
         clearAllActiveModals();
         setIsDuelBotOpen(false);
+        setIsTutorialMatchOpen(false);
       }
     };
 
@@ -2040,6 +2083,8 @@ export default function App() {
       targetUrl = '/duelo';
     } else if (isDuelBotOpen) {
       targetUrl = '/duelo-ia';
+    } else if (isTutorialMatchOpen) {
+      targetUrl = '/tutorial';
     } else if (isManualOpen) {
       targetUrl = '/manual';
     }
@@ -2064,6 +2109,7 @@ export default function App() {
     isCollectorsRankingOpen,
     isGameOpen,
     isDuelBotOpen,
+    isTutorialMatchOpen,
     isManualOpen,
     pendingProductSlug
   ]);
@@ -2289,6 +2335,7 @@ export default function App() {
     isCollectorsRankingOpen ||
     isGameOpen ||
     isDuelBotOpen ||
+    isTutorialMatchOpen ||
     isTournamentOpen ||
     isChampionshipHistoryOpen ||
     isUserProfileOpen ||
@@ -2373,6 +2420,11 @@ export default function App() {
           }
         }}
         onOpenAuth={() => setIsAuthModalOpen(true)}
+      />
+      <LorePortalTransition
+        active={isLorePortalActive}
+        onPortalPeak={() => setIsLoreOpen(true)}
+        onComplete={() => setIsLorePortalActive(false)}
       />
       {isLoreOpen && (
         <LoreView
@@ -2526,6 +2578,14 @@ export default function App() {
         />
       )}
       <DuelBotModal isOpen={isDuelBotOpen} onClose={() => setIsDuelBotOpen(false)} />
+      <GuidedTutorialMatchModal
+        isOpen={isTutorialMatchOpen}
+        onClose={() => setIsTutorialMatchOpen(false)}
+        allCards={allCards}
+        archetypes={archetypes}
+        isAdmin={isAdmin}
+        onOpenDuelBot={() => setIsDuelBotOpen(true)}
+      />
       {adminMode !== 'none' && isAdmin && <AdminPanel adminType={adminMode} onClose={closeCurrentModal} />}
 
       {/* Camada Global de Textura / Placeholder para as Abas Secundárias (TEX-08 a TEX-11) — oculta no celular para máxima fluidez */}
@@ -2580,11 +2640,18 @@ export default function App() {
         onTogglePlaceholdersUI={setShowPlaceholdersUI}
       />
 
-      {/* Navbar Cyber-Arcana (Dark Magic x High Magic x Cyberpunk) - Oculta quando outra janela está aberta */}
-      <nav className={`${isOnHomePage ? 'fixed' : 'hidden'} w-full z-50 transition-all duration-300 border-b ${scrolled ? (isChristmasTheme ? 'bg-[#0b0305]/95 border-red-500/45 py-2.5 shadow-[0_10px_35px_rgba(220,38,38,0.22)] backdrop-blur-xl' : 'bg-[#05040a]/95 border-amber-500/30 py-2.5 shadow-[0_10px_35px_rgba(0,0,0,0.85)] backdrop-blur-xl') : (isChristmasTheme ? 'bg-gradient-to-b from-[#0b0305]/95 via-[#0b0305]/75 to-transparent border-red-500/25 py-3.5' : 'bg-gradient-to-b from-[#05040a]/95 via-[#05040a]/75 to-transparent border-amber-500/15 py-3.5')}`}>
+      {/* Mini player discreto e compacto visível nas outras abas (sem tocar automaticamente — apenas se o usuário clicar) */}
+      {!isOnHomePage && !isTutorialMatchOpen && !isTourModalOpen && !isWelcomePromptOpen && (
+        <div className="fixed bottom-3 right-3 z-[160]">
+          <NavbarSpotifyMicroPlayer floatingMini isHomePage={false} />
+        </div>
+      )}
+
+      {/* Navbar Medieval Pedra & Latão Forjado - Oculta quando outra janela está aberta */}
+      <nav className={`${isOnHomePage ? 'fixed' : 'hidden'} w-full z-50 transition-all duration-300 border-b ${scrolled ? (isChristmasTheme ? 'bg-[#0b0305]/95 border-red-500/45 py-2 shadow-[0_10px_35px_rgba(220,38,38,0.22)] backdrop-blur-xl' : 'bg-[#0c0910]/95 border-[#c8a252]/35 py-2 shadow-[0_10px_35px_rgba(0,0,0,0.85)] backdrop-blur-xl') : (isChristmasTheme ? 'bg-gradient-to-b from-[#0b0305]/95 via-[#0b0305]/80 to-transparent border-red-500/25 py-3' : 'bg-gradient-to-b from-[#0b090e]/95 via-[#0b090e]/75 to-transparent border-[#c8a252]/20 py-3')}`}>
         <ArcaneCyberTextureLayer
           slot={textures.navbar_hud_texture}
-          variant="cyber-grid"
+          variant="navbar"
           showPlaceholderBadge={showPlaceholdersUI}
           onOpenConfig={handleOpenTextureSlotConfig}
         />
@@ -2597,182 +2664,227 @@ export default function App() {
             <img 
               src="https://i.imgur.com/cDLxOtO.png" 
               alt="Light Dark TCG" 
-              className="h-11 sm:h-13 w-auto object-contain drop-shadow-[0_0_12px_rgba(212,175,55,0.3)] group-hover:scale-105 transition-transform"
+              className="h-11 sm:h-13 w-auto object-contain drop-shadow-[0_2px_14px_rgba(200,162,82,0.3)] group-hover:scale-105 transition-transform"
             />
           </div>
 
-          {/* Desktop / Laptop Navigation - Wrap responsivo sem sobrepor botões */}
-          <div className="hidden md:flex items-center justify-end flex-wrap gap-1.5 lg:gap-2 flex-1 min-w-0">
-            <ConhecaOSiteNavbarButton onClick={() => openTourAtSlide(0)} />
-            <SiteEffectsToggleButton />
-            <NavbarSpotifyMicroPlayer isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen} />
-            <button 
-              type="button"
-              data-tour-id="tour-btn-manual"
-              onClick={() => {
-                document.getElementById('manual-regras')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="cyber-arcane-btn bg-purple-950/90 hover:bg-purple-900 text-amber-200 border border-amber-500/45 px-2.5 py-1.5 text-[11px] font-cinzel font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 shadow-sm shadow-purple-950/60 active:scale-95 whitespace-nowrap"
-            >
-              <BookOpen size={13} className="text-amber-400" /> Manual
-            </button>
-            <button 
-              data-tour-id="tour-btn-catalog"
-              onClick={() => setIsCatalogOpen(true)}
-              className="cyber-arcane-btn bg-[#0d0b18]/90 hover:bg-[#17132b] text-slate-100 border border-purple-500/35 hover:border-amber-400/60 px-2.5 py-1.5 text-[11px] font-cyber font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 active:scale-95 whitespace-nowrap"
-            >
-              <Search size={13} className="text-purple-400" /> Catálogo
-            </button>
-            <button 
-              data-tour-id="tour-btn-lore"
-              onClick={() => setIsLoreOpen(true)}
-              className="cyber-arcane-btn bg-[#0d0b18]/90 hover:bg-[#17132b] text-slate-100 border border-cyan-500/35 hover:border-cyan-400/70 px-2.5 py-1.5 text-[11px] font-cyber font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 active:scale-95 whitespace-nowrap"
-            >
-              <BookOpen size={13} className="text-cyan-400" /> Lore
-            </button>
-            <button 
-              data-tour-id="tour-btn-duelo"
-              onClick={() => setIsGameOpen(true)}
-              className="cyber-arcane-btn bg-[#0d0b18]/90 hover:bg-[#17132b] text-slate-100 border border-purple-500/35 hover:border-purple-400/70 px-2.5 py-1.5 text-[11px] font-cyber font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 active:scale-95 whitespace-nowrap"
-            >
-              <Zap size={13} className="text-purple-400" /> App Duelo
-            </button>
-            <button 
-              data-tour-id="tour-btn-duel-ia"
-              onClick={() => setIsDuelBotOpen(true)}
-              className="cyber-arcane-btn bg-gradient-to-r from-purple-950 via-indigo-950 to-cyan-950 hover:from-purple-900 hover:to-cyan-900 text-cyan-200 px-2.5 py-1.5 text-[11px] font-cyber font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 active:scale-95 whitespace-nowrap border border-cyan-400/45 shadow-[0_0_12px_rgba(6,182,212,0.2)]"
-              title="Simulador de Duelo contra IA (Deck Insanis)"
-            >
-              <Sword size={13} className="text-amber-300" /> Duelo vs IA
-            </button>
-            <button 
-              data-tour-id="tour-btn-torneio"
-              onClick={() => setIsTournamentOpen(true)}
-              className="cyber-arcane-btn bg-[#0d0b18]/90 hover:bg-[#17132b] text-slate-100 border border-amber-500/35 hover:border-amber-400/70 px-2.5 py-1.5 text-[11px] font-cyber font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 active:scale-95 whitespace-nowrap"
-            >
-              <Crown size={13} className="text-amber-400" /> Torneio
-            </button>
-            <button 
-              data-tour-id="tour-btn-deckbuilder"
-              onClick={() => setIsDeckBuilderOpen(true)} 
-              className="cyber-arcane-btn bg-[#0d0b18]/90 hover:bg-[#17132b] text-slate-100 border border-purple-500/35 hover:border-amber-400/60 px-2.5 py-1.5 text-[11px] font-cyber font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 active:scale-95 whitespace-nowrap"
-            >
-              <Layers size={13} className="text-purple-400" /> DeckBuilder
-            </button>
-            <button 
-              data-tour-id="tour-btn-populares"
-              onClick={() => setIsPopularCardsOpen(true)} 
-              className="cyber-arcane-btn bg-[#0d0b18]/90 hover:bg-[#17132b] text-slate-100 border border-rose-500/35 hover:border-rose-400/70 px-2.5 py-1.5 text-[11px] font-cyber font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 active:scale-95 whitespace-nowrap"
-              title="Cartas Populares da Comunidade (Meta)"
-            >
-              <Flame size={13} className="text-rose-400" /> Populares
-            </button>
-            <div data-tour-id="tour-btn-mercado" className="flex items-center gap-1">
-              <button 
-                onClick={() => {
-                  setStoreInitialOrderId(null);
-                  setStoreInitialTab('vitrine');
-                  setIsBuyModalOpen(true);
-                }}
-                className="cyber-arcane-btn relative bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 px-3 py-1.5 text-[11px] font-cyber font-black uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.25)] active:scale-95 whitespace-nowrap"
-              >
-                <Package size={13} className="text-slate-950" /> Mercado
-              </button>
-              <button
-                onClick={() => {
-                  setStoreInitialOrderId(null);
-                  setStoreInitialTab('carrinho');
-                  setIsBuyModalOpen(true);
-                }}
-                title="Abrir Carrinho & Calcular Frete"
-                className="relative p-1.5 bg-[#0d0b18]/90 hover:bg-slate-800 border border-emerald-500/45 text-emerald-400 transition-all active:scale-95 flex items-center justify-center"
-              >
-                <ShoppingCart size={15} />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">
-                    {cartCount}
-                  </span>
-                )}
-              </button>
+          {/* Desktop / Laptop Navigation — Duas linhas organizadas */}
+          <div className="hidden md:flex items-center justify-end gap-3 flex-1 min-w-0">
+            <div className="flex flex-col items-end gap-1 min-w-0">
+              {/* LINHA DE CIMA: Mercado, App Duelo, Sorteio, Torneio, Deck Builder */}
+              <div className="flex items-center justify-end gap-1.5 lg:gap-2 flex-wrap">
+                <div data-tour-id="tour-btn-mercado" className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markSectionSeen('mercado');
+                      setStoreInitialOrderId(null);
+                      setStoreInitialTab('vitrine');
+                      setIsBuyModalOpen(true);
+                    }}
+                    title={sectionHasNew.mercado ? 'Novidades disponíveis no Mercado' : 'Abrir Mercado Oficial'}
+                    className={`arena-btn ld-forged-cta relative px-3.5 py-1 text-[11px] flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      sectionHasNew.mercado ? 'ld-nav-new-glow-cta' : ''
+                    }`}
+                  >
+                    <Package size={13} className="text-[#161006]" /> Mercado
+                    {sectionHasNew.mercado && (
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-[#fff6d6] shadow-[0_0_6px_rgba(255,248,220,0.95)]"
+                      />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markSectionSeen('mercado');
+                      setStoreInitialOrderId(null);
+                      setStoreInitialTab('carrinho');
+                      setIsBuyModalOpen(true);
+                    }}
+                    title="Abrir Carrinho & Calcular Frete"
+                    aria-label="Abrir Carrinho"
+                    className="arena-btn relative p-1.5 bg-[#15111a]/95 hover:bg-[#221a14] border border-[#c8a252]/40 text-[#e8c367] rounded-[3px] transition-all flex items-center justify-center cursor-pointer"
+                  >
+                    <ShoppingCart size={14} />
+                    {cartCount > 0 && (
+                      <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-[2px] bg-[#d4af37] text-[#161006] text-[10px] font-black font-mono flex items-center justify-center shadow">
+                        {cartCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  data-tour-id="tour-btn-duelo"
+                  onClick={() => setIsGameOpen(true)}
+                  className="px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] text-[#e6decb] hover:text-[#f0d27a] border-b-2 border-transparent hover:border-[#c8a252]/75 transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Sword size={13} className="text-[#c8a252]" /> App Duelo
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    markSectionSeen('sorteio');
+                    setOpenRaffleSignal((n) => n + 1);
+                  }}
+                  className={`px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] border-b-2 border-transparent hover:border-[#e8c367]/80 transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    sectionHasNew.sorteio
+                      ? 'ld-nav-new-glow text-[#fff0be] hover:text-[#fff7d9]'
+                      : 'text-[#f5dc93] hover:text-[#fff1c2]'
+                  }`}
+                  title={
+                    sectionHasNew.sorteio
+                      ? 'Novidade no Sorteio Oficial — clique para ver detalhes'
+                      : 'Ver detalhes, prêmio e produtos participantes do Sorteio Oficial'
+                  }
+                >
+                  <Ticket size={13} className="text-[#e8c367]" /> Sorteio
+                  {sectionHasNew.sorteio && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-[#f5dc93] shadow-[0_0_7px_rgba(232,195,103,0.95)]"
+                    />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  data-tour-id="tour-btn-torneio"
+                  onClick={() => {
+                    markSectionSeen('torneio');
+                    setIsTournamentOpen(true);
+                  }}
+                  title={sectionHasNew.torneio ? 'Novidades em Torneios' : 'Abrir Torneios'}
+                  className={`px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] border-b-2 border-transparent hover:border-[#c8a252]/75 transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    sectionHasNew.torneio
+                      ? 'ld-nav-new-glow text-[#f7e1a0] hover:text-[#fff2c6]'
+                      : 'text-[#e6decb] hover:text-[#f0d27a]'
+                  }`}
+                >
+                  <Crown size={13} className={sectionHasNew.torneio ? 'text-[#f0d27a]' : 'text-[#c8a252]'} /> Torneio
+                  {sectionHasNew.torneio && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-[#f5dc93] shadow-[0_0_7px_rgba(232,195,103,0.95)]"
+                    />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  data-tour-id="tour-btn-deckbuilder"
+                  onClick={() => setIsDeckBuilderOpen(true)}
+                  className="px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] text-[#e6decb] hover:text-[#f0d27a] border-b-2 border-transparent hover:border-[#c8a252]/75 transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Layers size={13} className="text-[#c8a252]" /> Deck Builder
+                </button>
+              </div>
+
+              {/* LINHA DE BAIXO: Tutorial, Catálogo, Lore, Efeito (só raio), Música (Play/Pause + segurar) */}
+              <div className="flex items-center justify-end gap-1.5 lg:gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsTutorialMatchOpen(true)}
+                  className="px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] text-[#f5dc93] hover:text-[#fff1c2] border-b-2 border-[#c8a252]/70 hover:border-[#f0d27a] transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  title="Partida Tutorial Guiada para Novatos (Tipos de Cartas, Campo e Combate)"
+                >
+                  <GraduationCap size={13} className="text-[#e8c367]" /> Tutorial
+                </button>
+
+                <button
+                  type="button"
+                  data-tour-id="tour-btn-catalog"
+                  onClick={() => {
+                    markSectionSeen('catalogo');
+                    setIsCatalogOpen(true);
+                  }}
+                  title={sectionHasNew.catalogo ? 'Novas cartas ou atualizações no Catálogo' : 'Abrir Catálogo de Cartas'}
+                  className={`px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] border-b-2 border-transparent hover:border-[#c8a252]/75 transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    sectionHasNew.catalogo
+                      ? 'ld-nav-new-glow text-[#f7e1a0] hover:text-[#fff2c6]'
+                      : 'text-[#e6decb] hover:text-[#f0d27a]'
+                  }`}
+                >
+                  <Search size={13} className={sectionHasNew.catalogo ? 'text-[#f0d27a]' : 'text-[#c8a252]'} /> Catálogo
+                  {sectionHasNew.catalogo && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-[#f5dc93] shadow-[0_0_7px_rgba(232,195,103,0.95)]"
+                    />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  data-tour-id="tour-btn-lore"
+                  onClick={() => {
+                    markSectionSeen('lore');
+                    openLoreWithPortal();
+                  }}
+                  title={sectionHasNew.lore ? 'Novidades na Lore do Macroverso' : 'Explorar Lore & Mapa 3D'}
+                  className={`px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] border-b-2 border-transparent hover:border-[#c8a252]/75 transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    sectionHasNew.lore
+                      ? 'ld-nav-new-glow text-[#f7e1a0] hover:text-[#fff2c6]'
+                      : 'text-[#e6decb] hover:text-[#f0d27a]'
+                  }`}
+                >
+                  <BookOpen size={13} className={sectionHasNew.lore ? 'text-[#f0d27a]' : 'text-[#c8a252]'} /> Lore
+                  {sectionHasNew.lore && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-[#f5dc93] shadow-[0_0_7px_rgba(232,195,103,0.95)]"
+                    />
+                  )}
+                </button>
+
+                <div className="h-4 w-px bg-[#c8a252]/25 mx-0.5" />
+
+                <SiteEffectsToggleButton iconOnly />
+
+                <NavbarSpotifyMicroPlayer isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen} />
+              </div>
             </div>
 
-            {isAdmin && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigateToModal(() => {
-                      setAdminMode('raffle');
-                    });
-                  }}
-                  className="cyber-arcane-btn px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 transition flex items-center gap-1 whitespace-nowrap shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-pointer"
-                  title="Abrir Painel do Sorteio Oficial (09/01/2027): Produtos, Tickets Retroativos, Participantes Externos e Roleta"
-                >
-                  <Ticket size={12} className="text-amber-300" />
-                  <span>Sorteio 09/01</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTextureModalSlotId(null);
-                    setIsTextureModalOpen(true);
-                  }}
-                  className={`cyber-arcane-btn px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider border transition flex items-center gap-1 whitespace-nowrap ${
-                    isChristmasTheme
-                      ? 'bg-red-600/30 border-red-400 text-red-100 shadow-[0_0_14px_rgba(239,68,68,0.45)]'
-                      : showPlaceholdersUI
-                      ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
-                      : 'bg-[#0d0b18]/90 border-amber-500/40 text-amber-300 hover:bg-amber-950/50'
-                  }`}
-                  title="Gerenciar Temas Animados & Texturas (TEX-01..11)"
-                >
-                  <Sparkles size={12} className={isChristmasTheme ? 'text-red-300' : 'text-amber-400'} />
-                  <span>{isChristmasTheme ? '🎄 Tema Natalino' : 'Temas & Texturas'}</span>
-                </button>
-              </>
-            )}
-
-            {/* Conta / Perfil */}
-            {!user && activeTourEnvView !== 'home_account' ? (
-              <button 
-                data-tour-id="tour-btn-conta"
-                onClick={() => setIsAuthModalOpen(true)}
-                className="cyber-arcane-btn bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-600 hover:to-indigo-600 text-white border border-purple-400/40 px-3 py-1.5 text-[11px] font-cyber font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 shadow-md shadow-purple-900/40 active:scale-95 whitespace-nowrap"
+            {/* Menu de Usuário à extrema direita (inclui Cartas Populares, Conta e opções de perfil/admin) */}
+            <div ref={userMenuRef} data-tour-id="tour-btn-conta" className="relative pl-3 border-l border-[#c8a252]/25 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsUserMenuOpen((prev) => !prev)}
+                className="arena-btn bg-[#16121b] hover:bg-[#211b29] text-[#f0e5d1] border border-[#c8a252]/45 hover:border-[#e8c367]/80 rounded-[3px] px-2.5 py-1.5 text-xs font-cinzel font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
+                aria-expanded={isUserMenuOpen}
+                title="Menu do Usuário"
               >
-                <LogIn size={13} /> Entrar
+                {user?.photoURL ? (
+                  <img src={user.photoURL} alt={user.displayName || 'Jogador'} className="w-6 h-6 rounded-full border border-[#e8c367]" />
+                ) : user ? (
+                  <div className="w-6 h-6 rounded-full bg-[#2b171f] border border-[#c8a252]/60 flex items-center justify-center text-[10px] text-[#e8c367] font-bold">
+                    {(user.displayName || 'J')[0]}
+                  </div>
+                ) : (
+                  <div className="w-6 h-6 rounded-full bg-[#241219] border border-[#c8a252]/50 flex items-center justify-center text-[#e8c367]">
+                    <UserIcon size={13} />
+                  </div>
+                )}
+                <span className="max-w-[96px] truncate hidden lg:inline text-[11px] uppercase tracking-wider">
+                  {user ? (user.displayName || 'Sua Conta') : 'Entrar'}
+                </span>
+                <ChevronDown size={13} className={`text-[#c8a252] transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
               </button>
-            ) : (
-              <div data-tour-id="tour-btn-conta" className="relative">
-                <button
-                  onClick={() => {
-                    if (!user) {
-                      setIsAuthModalOpen(true);
-                    } else {
-                      setIsUserMenuOpen(prev => !prev);
-                    }
-                  }}
-                  className="bg-[#0d0b18]/95 hover:bg-[#17132b] text-amber-100 border border-amber-500/40 px-2.5 py-1 text-xs font-cyber font-bold transition flex items-center gap-2 shadow-sm"
-                >
-                  {user?.photoURL ? (
-                    <img src={user.photoURL} alt={user.displayName || 'Jogador'} className="w-5 h-5 rounded-full border border-amber-400" />
-                  ) : (
-                    <div className="w-5 h-5 rounded-full bg-purple-800 border border-amber-400/50 flex items-center justify-center text-[10px] text-amber-200 font-bold">
-                      {(user?.displayName || 'J')[0]}
-                    </div>
-                  )}
-                  <span className="max-w-[95px] truncate hidden xl:inline">{user?.displayName || 'Sua Conta'}</span>
-                  <ChevronDown size={13} className="text-amber-400" />
-                </button>
 
-                {(isUserMenuOpen || activeTourEnvView === 'home_account') && (
-                  <div
-                    data-tour-id="tour-account-menu-dropdown"
-                    className="absolute right-0 mt-2 w-64 bg-[#07060e] border border-amber-500/40 shadow-2xl py-2 z-50 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-150"
-                  >
-                    <div className="px-3 py-2 border-b border-slate-800/80 mb-1">
-                      {user && isEditingDisplayName ? (
+              {(isUserMenuOpen || activeTourEnvView === 'home_account') && (
+                <div
+                  data-tour-id="tour-account-menu-dropdown"
+                  className="cyber-arcane-box-sm absolute right-0 mt-2 w-64 border-[#c8a252]/45 shadow-2xl py-2 z-50 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150"
+                >
+                  {user ? (
+                    <div className="px-3 py-2 border-b border-[#c8a252]/20 mb-1">
+                      {isEditingDisplayName ? (
                         <div className="flex flex-col gap-1.5 py-1">
-                          <span className="text-[10px] text-purple-400 font-semibold uppercase tracking-wider">Mudar Nome de Exibição</span>
+                          <span className="text-[10px] text-[#e8c367] font-cinzel font-semibold uppercase tracking-wider">Mudar Nome de Exibição</span>
                           <div className="flex items-center gap-1.5">
                             <input
                               type="text"
@@ -2780,7 +2892,7 @@ export default function App() {
                               onChange={(e) => setTempDisplayName(e.target.value)}
                               maxLength={25}
                               placeholder="Novo apelido..."
-                              className="bg-slate-900 border border-purple-500 rounded-lg px-2.5 py-1 text-xs text-white outline-none w-full font-bold focus:ring-1 focus:ring-purple-400"
+                              className="bg-[#0b090e] border border-[#c8a252]/45 rounded-[2px] px-2.5 py-1 text-xs text-[#f5ecda] outline-none w-full font-bold focus:border-[#e8c367]"
                               autoFocus
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') handleSaveDisplayName();
@@ -2788,16 +2900,18 @@ export default function App() {
                               }}
                             />
                             <button
+                              type="button"
                               onClick={handleSaveDisplayName}
                               disabled={isSavingDisplayName || !tempDisplayName.trim()}
-                              className="p-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-lg transition shrink-0"
+                              className="p-1.5 ld-forged-cta disabled:opacity-50 rounded-[2px] transition shrink-0"
                               title="Salvar Nome"
                             >
                               <Check size={14} />
                             </button>
                             <button
+                              type="button"
                               onClick={() => setIsEditingDisplayName(false)}
-                              className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 rounded-lg transition shrink-0"
+                              className="p-1.5 bg-[#1a1521] hover:bg-[#251f2f] text-[#b5a78e] rounded-[2px] transition shrink-0"
                               title="Cancelar"
                             >
                               <X size={14} />
@@ -2807,164 +2921,237 @@ export default function App() {
                       ) : (
                         <div className="flex items-center justify-between gap-1">
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-white truncate" title={user?.displayName || 'Duelista'}>
-                              {user?.displayName || 'Sua Conta de Duelista'}
+                            <div className="text-xs font-cinzel font-bold text-[#f5ecda] truncate" title={user.displayName || 'Duelista'}>
+                              {user.displayName || 'Sua Conta de Duelista'}
                             </div>
-                            <div className="text-[10px] text-slate-400 truncate">{user?.email || 'Perfil, Álbum & Coleção'}</div>
+                            <div className="text-[10px] text-[#9b8e78] truncate">{user.email || 'Perfil, Álbum & Coleção'}</div>
                           </div>
-                          {user && (
-                            <button
-                              onClick={() => {
-                                setTempDisplayName(user.displayName || '');
-                                setIsEditingDisplayName(true);
-                              }}
-                              className="p-1.5 text-slate-400 hover:text-purple-300 hover:bg-purple-950/50 rounded-lg transition shrink-0"
-                              title="Alterar nome de usuário"
-                            >
-                              <Edit2 size={13} />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTempDisplayName(user.displayName || '');
+                              setIsEditingDisplayName(true);
+                            }}
+                            className="p-1.5 text-[#a89b85] hover:text-[#e8c367] hover:bg-[#c8a252]/15 rounded-[2px] transition shrink-0 cursor-pointer"
+                            title="Alterar nome de usuário"
+                          >
+                            <Edit2 size={13} />
+                          </button>
                         </div>
                       )}
                     </div>
-
-                    <button
-                      onClick={() => {
-                        if (!user) {
+                  ) : (
+                    <div className="px-3 pb-2 mb-1 border-b border-[#c8a252]/20">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
                           setIsAuthModalOpen(true);
-                          return;
-                        }
-                        setTempDisplayName(user.displayName || '');
-                        setIsEditingDisplayName(true);
-                      }}
-                      className="px-3 py-2 text-left text-xs text-slate-300 hover:text-white hover:bg-purple-900/30 flex items-center gap-2 transition"
-                    >
-                      <Edit2 size={14} className="text-purple-400" />
-                      <span>Mudar Nome de Usuário</span>
-                    </button>
+                        }}
+                        className="w-full ld-forged-cta py-2 px-3 text-xs font-cinzel font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <LogIn size={14} />
+                        <span>Entrar / Criar Conta</span>
+                      </button>
+                    </div>
+                  )}
 
-                    <button
-                      onClick={() => { openUserProfile(null, 'wishlist'); setIsUserMenuOpen(false); }}
-                      className="px-3 py-2 text-left text-xs text-slate-300 hover:text-white hover:bg-purple-900/30 flex items-center gap-2 transition"
-                    >
-                      <Heart size={14} className="text-pink-400 fill-pink-400/20" />
-                      <span>Meu Perfil & Cartas que Procuro</span>
-                    </button>
+                  {/* Cartas Populares — agora dentro do menu de usuário */}
+                  <button
+                    type="button"
+                    data-tour-id="tour-btn-populares"
+                    onClick={() => {
+                      setIsPopularCardsOpen(true);
+                      setIsUserMenuOpen(false);
+                    }}
+                    className="px-3 py-2 text-left text-xs text-[#f5dc93] hover:text-[#fff1c2] hover:bg-[#c8a252]/15 flex items-center gap-2 transition font-bold cursor-pointer"
+                  >
+                    <Flame size={14} className="text-[#e8c367]" />
+                    <span>Cartas Populares (Meta)</span>
+                  </button>
 
-                    <button
-                      onClick={() => { openUserProfile(null, 'most_wanted'); setIsUserMenuOpen(false); }}
-                      className="px-3 py-2 text-left text-xs text-slate-300 hover:text-white hover:bg-purple-900/30 flex items-center gap-2 transition"
-                    >
-                      <Flame size={14} className="text-amber-400 fill-amber-400/20" />
-                      <span>Cartas Mais Procuradas</span>
-                    </button>
+                  {user && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTempDisplayName(user.displayName || '');
+                          setIsEditingDisplayName(true);
+                        }}
+                        className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <Edit2 size={14} className="text-[#c8a252]" />
+                        <span>Mudar Nome de Usuário</span>
+                      </button>
 
-                    <button
-                      onClick={() => { setIsAlbumOpen(true); setIsUserMenuOpen(false); }}
-                      className="px-3 py-2 text-left text-xs text-slate-300 hover:text-white hover:bg-purple-900/30 flex items-center gap-2 transition"
-                    >
-                      <BookmarkCheck size={14} className="text-purple-400" />
-                      <span>Meu Álbum de Coleção</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => { openUserProfile(null, 'wishlist'); setIsUserMenuOpen(false); }}
+                        className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <Heart size={14} className="text-[#d47a84]" />
+                        <span>Meu Perfil &amp; Cartas que Procuro</span>
+                      </button>
 
-                    <button
-                      onClick={() => { setIsCollectorsRankingOpen(true); setIsUserMenuOpen(false); }}
-                      className="px-3 py-2 text-left text-xs text-slate-300 hover:text-white hover:bg-purple-900/30 flex items-center gap-2 transition"
-                    >
-                      <Trophy size={14} className="text-amber-400" />
-                      <span>Hall da Fama</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => { openUserProfile(null, 'most_wanted'); setIsUserMenuOpen(false); }}
+                        className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <Flame size={14} className="text-[#e8c367]" />
+                        <span>Cartas Mais Procuradas</span>
+                      </button>
 
-                    <button
-                      onClick={() => { setIsSavedDecksOpen(true); setIsUserMenuOpen(false); }}
-                      className="px-3 py-2 text-left text-xs text-slate-300 hover:text-white hover:bg-purple-900/30 flex items-center gap-2 transition"
-                    >
-                      <Cloud size={14} className="text-purple-400" />
-                      <span>Meus Decks Salvos</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => { setIsAlbumOpen(true); setIsUserMenuOpen(false); }}
+                        className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <BookmarkCheck size={14} className="text-[#c8a252]" />
+                        <span>Meu Álbum de Coleção</span>
+                      </button>
 
-                    <button
-                      onClick={() => { setIsChampionshipHistoryOpen(true); setIsUserMenuOpen(false); }}
-                      className="px-3 py-2 text-left text-xs text-slate-300 hover:text-white hover:bg-purple-900/30 flex items-center gap-2 transition"
-                    >
-                      <Award size={14} className="text-amber-400" />
-                      <span>Histórico de Campeonatos</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => { setIsCollectorsRankingOpen(true); setIsUserMenuOpen(false); }}
+                        className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <Trophy size={14} className="text-[#e8c367]" />
+                        <span>Hall da Fama</span>
+                      </button>
 
-                    <button
-                      onClick={() => {
-                        openUserProfile(null, 'orders');
-                        setIsUserMenuOpen(false);
-                      }}
-                      className="px-3 py-2 text-left text-xs text-emerald-300 hover:text-white hover:bg-emerald-900/30 flex items-center gap-2 transition font-bold"
-                    >
-                      <Truck size={14} className="text-emerald-400" />
-                      <span>Meus Pedidos & Rastreio</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => { setIsSavedDecksOpen(true); setIsUserMenuOpen(false); }}
+                        className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <Cloud size={14} className="text-[#c8a252]" />
+                        <span>Meus Decks Salvos</span>
+                      </button>
 
-                    {isAdmin && (
-                      <>
-                        <button
-                          onClick={() => {
-                            setTextureModalSlotId(null);
-                            setIsTextureModalOpen(true);
-                            setIsUserMenuOpen(false);
-                          }}
-                          className="px-3 py-2 text-left text-xs text-cyan-300 hover:text-white hover:bg-cyan-900/30 flex items-center gap-2 transition font-bold"
-                        >
-                          <Sparkles size={14} className="text-cyan-400" />
-                          <span>Texturas & Placeholders (TEX-01..07)</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            setAdminMode('store');
-                            setIsUserMenuOpen(false);
-                          }}
-                          className="px-3 py-2 text-left text-xs text-amber-300 hover:text-white hover:bg-amber-900/30 flex items-center gap-2 transition font-bold"
-                        >
-                          <Package size={14} className="text-amber-400" />
-                          <span>Painel de Vendas & Frete (Admin)</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            setAdminMode('raffle');
-                            setIsUserMenuOpen(false);
-                          }}
-                          className="px-3 py-2 text-left text-xs text-amber-200 hover:text-white hover:bg-amber-900/40 flex items-center gap-2 transition font-bold"
-                        >
-                          <Ticket size={14} className="text-amber-400" />
-                          <span>Painel do Sorteio 09/01/2027 (Admin)</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            downloadPresentationGuidePdf();
-                            setIsUserMenuOpen(false);
-                          }}
-                          className="px-3 py-2 text-left text-xs text-purple-300 hover:text-white hover:bg-purple-900/40 flex items-center gap-2 transition font-bold"
-                        >
-                          <FileText size={14} className="text-purple-400" />
-                          <span>Baixar PDF de Apresentação (Vídeo)</span>
-                        </button>
-                      </>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => { setIsChampionshipHistoryOpen(true); setIsUserMenuOpen(false); }}
+                        className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <Award size={14} className="text-[#e8c367]" />
+                        <span>Histórico de Campeonatos</span>
+                      </button>
 
-                    <div className="border-t border-slate-800/80 my-1"></div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openUserProfile(null, 'orders');
+                          setIsUserMenuOpen(false);
+                        }}
+                        className="px-3 py-2 text-left text-xs text-[#9be0bc] hover:text-[#fdf4df] hover:bg-[#1a3c2d]/50 flex items-center gap-2 transition font-bold cursor-pointer"
+                      >
+                        <Truck size={14} className="text-[#69c293]" />
+                        <span>Meus Pedidos &amp; Rastreio</span>
+                      </button>
+                    </>
+                  )}
 
-                    <button
-                      onClick={() => { logout(); setIsUserMenuOpen(false); }}
-                      className="px-3 py-2 text-left text-xs text-red-400 hover:text-white hover:bg-red-950/50 flex items-center gap-2 transition"
-                    >
-                      <LogOut size={14} />
-                      <span>Sair da Conta</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+                  <div className="border-t border-[#c8a252]/20 my-1" />
+
+                  <button
+                    type="button"
+                    data-tour-id="tour-btn-manual"
+                    onClick={() => {
+                      setIsUserMenuOpen(false);
+                      document.getElementById('manual-regras')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
+                  >
+                    <BookOpen size={14} className="text-[#c8a252]" />
+                    <span>Manual de Regras</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-tour-id="tour-btn-conheca"
+                    onClick={() => {
+                      setIsUserMenuOpen(false);
+                      openTourAtSlide(0);
+                    }}
+                    className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
+                  >
+                    <Compass size={14} className="text-[#e8c367]" />
+                    <span>Conheça o Site (Tour Blair)</span>
+                  </button>
+
+                  {isAdmin && (
+                    <>
+                      <div className="border-t border-[#c8a252]/20 my-1" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTextureModalSlotId(null);
+                          setIsTextureModalOpen(true);
+                          setIsUserMenuOpen(false);
+                        }}
+                        className="px-3 py-2 text-left text-xs text-[#e8c367] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition font-bold cursor-pointer"
+                      >
+                        <Sparkles size={14} className="text-[#c8a252]" />
+                        <span>{isChristmasTheme ? '🎄 Tema Natalino' : 'Temas & Texturas'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMode('store');
+                          setIsUserMenuOpen(false);
+                        }}
+                        className="px-3 py-2 text-left text-xs text-[#e8c367] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition font-bold cursor-pointer"
+                      >
+                        <Package size={14} className="text-[#c8a252]" />
+                        <span>Painel de Vendas &amp; Frete (Admin)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMode('raffle');
+                          setIsUserMenuOpen(false);
+                        }}
+                        className="px-3 py-2 text-left text-xs text-[#f0d592] hover:text-[#fdf4df] hover:bg-[#c8a252]/20 flex items-center gap-2 transition font-bold cursor-pointer"
+                      >
+                        <Ticket size={14} className="text-[#e8c367]" />
+                        <span>Painel do Sorteio 09/01/2027 (Admin)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadPresentationGuidePdf();
+                          setIsUserMenuOpen(false);
+                        }}
+                        className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition font-bold cursor-pointer"
+                      >
+                        <FileText size={14} className="text-[#c8a252]" />
+                        <span>Baixar PDF de Apresentação</span>
+                      </button>
+                    </>
+                  )}
+
+                  {user && (
+                    <>
+                      <div className="border-t border-[#c8a252]/20 my-1" />
+                      <button
+                        type="button"
+                        onClick={() => { logout(); setIsUserMenuOpen(false); }}
+                        className="px-3 py-2 text-left text-xs text-[#e88a8a] hover:text-[#fdf4df] hover:bg-[#4d141a]/50 flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <LogOut size={14} />
+                        <span>Sair da Conta</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Controles rápidos no topo do Celular: Música (1 toque), Carrinho e Menu */}
+          {/* Controles rápidos no topo do Celular: Efeito (raio), Música (Play/Pause + segurar), Carrinho e Menu */}
           <div className="flex md:hidden items-center gap-1.5 shrink-0">
+            <SiteEffectsToggleButton iconOnly className="w-[34px] h-[34px]" />
             <NavbarSpotifyMicroPlayer
               compact
               isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen}
@@ -2979,11 +3166,11 @@ export default function App() {
               }}
               title="Abrir Carrinho"
               aria-label="Abrir Carrinho"
-              className="relative p-2 bg-[#0d0b18]/90 border border-emerald-500/40 text-emerald-400 active:scale-95 transition touch-manipulation"
+              className="arena-btn relative p-2 bg-[#16121b] border border-[#c8a252]/40 text-[#e8c367] rounded-[3px] transition touch-manipulation"
             >
               <ShoppingCart size={18} />
               {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-[2px] bg-[#d4af37] text-[#161006] text-[10px] font-black font-mono flex items-center justify-center shadow">
                   {cartCount}
                 </span>
               )}
@@ -2991,120 +3178,220 @@ export default function App() {
             <button
               type="button"
               aria-label={isMenuOpen ? 'Fechar Menu' : 'Abrir Menu'}
-              className="text-amber-200 p-2 border border-amber-500/35 bg-[#0d0b18]/90 active:scale-95 transition touch-manipulation"
+              className="arena-btn text-[#e8c367] p-2 border border-[#c8a252]/40 bg-[#16121b] rounded-[3px] transition touch-manipulation"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
             >
               {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
-        {/* Mobile Menu */}
+        {/* Mobile Menu — Grimório Medieval em Pedra Esculpida */}
         {isMenuOpen && (
           <>
             <div
-              className="md:hidden fixed inset-0 top-14 bg-black/65 z-40"
+              className="md:hidden fixed inset-0 top-14 bg-black/75 z-40"
               onClick={() => setIsMenuOpen(false)}
             />
-            <div className="md:hidden absolute top-full left-0 w-full max-h-[calc(100dvh-64px)] overflow-y-auto overscroll-contain bg-[#0a0a0c] border-b border-slate-800 p-4 pb-8 flex flex-col gap-2.5 shadow-2xl z-50">
-                <ConhecaOSiteNavbarButton
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    openTourAtSlide(0);
-                  }}
-                  className="w-full justify-center py-2.5"
-                />
-                <div className="flex items-center gap-2 flex-wrap">
-                  <SiteEffectsToggleButton className="flex-1 justify-between" />
-                  <NavbarSpotifyMicroPlayer isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen} />
-                </div>
-                <button 
-                  type="button"
-                  className="bg-purple-600 hover:bg-purple-500 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm shadow-purple-900/40" 
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    document.getElementById('manual-regras')?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                >
-                  <BookOpen size={15} /> Ler Manual Completo
-                </button>
-                <button 
-                  onClick={() => { setIsCatalogOpen(true); setIsMenuOpen(false); }}
-                  className="bg-slate-100 hover:bg-white text-slate-950 px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm"
-                >
-                  <Search size={15} className="text-purple-600" /> Catálogo de Cartas
-                </button>
-                <button 
-                  onClick={() => { setIsLoreOpen(true); setIsMenuOpen(false); }}
-                  className="bg-slate-100 hover:bg-white text-slate-950 px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm"
-                >
-                  <BookOpen size={15} className="text-blue-600" /> Lore & Universo
-                </button>
-                <button 
-                  onClick={() => { setIsGameOpen(true); setIsMenuOpen(false); }}
-                  className="bg-slate-100 hover:bg-white text-slate-950 px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm"
-                >
-                  <Zap size={15} className="text-purple-600 fill-purple-600/30" /> App Duelo
-                </button>
-                <button 
-                  onClick={() => { setIsDuelBotOpen(true); setIsMenuOpen(false); }}
-                  className="bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-600 hover:to-indigo-600 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm border border-purple-400/30"
-                >
-                  <Sword size={15} className="text-amber-300" /> Duelo vs IA (Insanis)
-                </button>
-                <button 
-                  onClick={() => { setIsTournamentOpen(true); setIsMenuOpen(false); }}
-                  className="bg-slate-100 hover:bg-white text-slate-950 px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm"
-                >
-                  <Crown size={15} className="text-amber-500 fill-amber-500/30" /> Torneio
-                </button>
-                <button 
-                  onClick={() => { setIsDeckBuilderOpen(true); setIsMenuOpen(false); }} 
-                  className="bg-slate-100 hover:bg-white text-slate-950 px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm text-left"
-                >
-                  <Layers size={15} className="text-purple-600" /> Monte seu Deck
-                </button>
-                <button 
-                  onClick={() => { setIsPopularCardsOpen(true); setIsMenuOpen(false); }} 
-                  className="bg-slate-100 hover:bg-white text-slate-950 px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm text-left"
-                >
-                  <Flame size={15} className="text-red-500 fill-red-500/20" /> Cartas Populares (Meta)
-                </button>
-                <div className="flex items-center gap-2">
-                  <button 
+            <div className="md:hidden absolute top-full left-0 w-full max-h-[calc(100dvh-64px)] overflow-y-auto overscroll-contain bg-[#0e0b13] border-b border-[#c8a252]/35 p-4 pb-8 flex flex-col gap-2 shadow-2xl z-50">
+                <div className="flex items-center gap-2 pb-2 border-b border-[#c8a252]/20">
+                  <button
+                    type="button"
                     onClick={() => {
+                      markSectionSeen('mercado');
                       setStoreInitialOrderId(null);
                       setStoreInitialTab('vitrine');
                       setIsBuyModalOpen(true);
                       setIsMenuOpen(false);
                     }}
-                    className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3.5 py-2 rounded-lg text-xs font-black transition flex items-center justify-center gap-2 shadow-sm"
+                    className={`arena-btn ld-forged-cta flex-1 px-3.5 py-2.5 text-xs flex items-center justify-center gap-2 ${
+                      sectionHasNew.mercado ? 'ld-nav-new-glow-cta' : ''
+                    }`}
                   >
-                    <Package size={15} className="text-slate-950" /> Mercado
+                    <Package size={15} className="text-[#161006]" /> Mercado
+                    {sectionHasNew.mercado && (
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-[#fff6d6] shadow-[0_0_6px_rgba(255,248,220,0.95)]"
+                      />
+                    )}
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
+                      markSectionSeen('mercado');
                       setStoreInitialOrderId(null);
                       setStoreInitialTab('carrinho');
                       setIsBuyModalOpen(true);
                       setIsMenuOpen(false);
                     }}
-                    className="relative px-3.5 py-2 rounded-lg bg-slate-900 border border-emerald-500/40 text-emerald-400 text-xs font-black flex items-center gap-1.5"
+                    className="arena-btn relative px-3.5 py-2.5 rounded-[3px] bg-[#16121b] border border-[#c8a252]/40 text-[#e8c367] text-xs font-black flex items-center gap-1.5"
                   >
                     <ShoppingCart size={15} />
                     {cartCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black">
+                      <span className="px-1.5 py-0.5 rounded-[2px] bg-[#d4af37] text-[#161006] text-[10px] font-black font-mono">
                         {cartCount}
                       </span>
                     )}
                   </button>
                 </div>
 
+                <div className="divide-y divide-[#c8a252]/15">
+                  <button
+                    type="button"
+                    onClick={() => { setIsGameOpen(true); setIsMenuOpen(false); }}
+                    className="w-full py-2.5 px-2 text-[#f5ecda] hover:text-[#e8c367] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2.5 text-left"
+                  >
+                    <Sword size={15} className="text-[#c8a252]" /> App Duelo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markSectionSeen('sorteio');
+                      setOpenRaffleSignal((n) => n + 1);
+                      setIsMenuOpen(false);
+                    }}
+                    className={`w-full py-2.5 px-2 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-between gap-2 text-left ${
+                      sectionHasNew.sorteio
+                        ? 'ld-nav-new-glow text-[#fff0be]'
+                        : 'text-[#f5dc93] hover:text-[#fff1c2]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Ticket size={15} className="text-[#e8c367]" /> Sorteio
+                    </span>
+                    {sectionHasNew.sorteio && (
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-[#f5dc93] shadow-[0_0_7px_rgba(232,195,103,0.95)]"
+                      />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markSectionSeen('torneio');
+                      setIsTournamentOpen(true);
+                      setIsMenuOpen(false);
+                    }}
+                    className={`w-full py-2.5 px-2 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-between gap-2 text-left ${
+                      sectionHasNew.torneio
+                        ? 'ld-nav-new-glow text-[#f7e1a0]'
+                        : 'text-[#f5ecda] hover:text-[#e8c367]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Crown size={15} className={sectionHasNew.torneio ? 'text-[#f0d27a]' : 'text-[#c8a252]'} /> Torneio
+                    </span>
+                    {sectionHasNew.torneio && (
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-[#f5dc93] shadow-[0_0_7px_rgba(232,195,103,0.95)]"
+                      />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setIsDeckBuilderOpen(true); setIsMenuOpen(false); }}
+                    className="w-full py-2.5 px-2 text-[#f5ecda] hover:text-[#e8c367] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2.5 text-left"
+                  >
+                    <Layers size={15} className="text-[#c8a252]" /> Deck Builder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setIsTutorialMatchOpen(true); setIsMenuOpen(false); }}
+                    className="w-full py-2.5 px-2 text-[#f5dc93] hover:text-[#fff1c2] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2.5 text-left"
+                  >
+                    <GraduationCap size={15} className="text-[#e8c367]" /> Tutorial
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markSectionSeen('catalogo');
+                      setIsCatalogOpen(true);
+                      setIsMenuOpen(false);
+                    }}
+                    className={`w-full py-2.5 px-2 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-between gap-2 text-left ${
+                      sectionHasNew.catalogo
+                        ? 'ld-nav-new-glow text-[#f7e1a0]'
+                        : 'text-[#f5ecda] hover:text-[#e8c367]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Search size={15} className={sectionHasNew.catalogo ? 'text-[#f0d27a]' : 'text-[#c8a252]'} /> Catálogo
+                    </span>
+                    {sectionHasNew.catalogo && (
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-[#f5dc93] shadow-[0_0_7px_rgba(232,195,103,0.95)]"
+                      />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markSectionSeen('lore');
+                      setIsMenuOpen(false);
+                      openLoreWithPortal();
+                    }}
+                    className={`w-full py-2.5 px-2 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-between gap-2 text-left ${
+                      sectionHasNew.lore
+                        ? 'ld-nav-new-glow text-[#f7e1a0]'
+                        : 'text-[#f5ecda] hover:text-[#e8c367]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <BookOpen size={15} className={sectionHasNew.lore ? 'text-[#f0d27a]' : 'text-[#c8a252]'} /> Lore
+                    </span>
+                    {sectionHasNew.lore && (
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-[#f5dc93] shadow-[0_0_7px_rgba(232,195,103,0.95)]"
+                      />
+                    )}
+                  </button>
+                </div>
+
+                {/* Seção do Usuário no Mobile (inclui Cartas Populares) */}
+                <div className="pt-2 border-t border-[#c8a252]/20 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setIsPopularCardsOpen(true); setIsMenuOpen(false); }}
+                    className="bg-[#16121b] hover:bg-[#221b2b] text-[#f5dc93] px-3.5 py-2.5 rounded-[3px] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2 border border-[#c8a252]/35"
+                  >
+                    <Flame size={14} className="text-[#e8c367]" /> Cartas Populares (Meta)
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      className="bg-[#141019] hover:bg-[#1e1826] text-[#dfd4be] px-3 py-2 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 border border-[#c8a252]/25"
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        document.getElementById('manual-regras')?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                    >
+                      <BookOpen size={13} className="text-[#c8a252]" /> Manual
+                    </button>
+                    <button
+                      type="button"
+                      className="bg-[#141019] hover:bg-[#1e1826] text-[#f0d592] px-3 py-2 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 border border-[#c8a252]/30"
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        openTourAtSlide(0);
+                      }}
+                    >
+                      <Compass size={13} className="text-[#e8c367]" /> Tour Blair
+                    </button>
+                  </div>
+                </div>
+
                 {!user ? (
                   <button 
+                    type="button"
                     onClick={() => { setIsAuthModalOpen(true); setIsMenuOpen(false); }}
-                    className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm"
+                    className="arena-btn bg-[#2b141c] hover:bg-[#3d1c27] text-[#f5ecda] border border-[#c8a252]/45 px-3.5 py-2.5 rounded-[3px] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-2"
                   >
-                    <LogIn size={15} /> Entrar na Conta
+                    <LogIn size={15} className="text-[#e8c367]" /> Entrar na Conta
                   </button>
                 ) : (
                   <div className="pt-2 border-t border-slate-800/80 flex flex-col gap-2">
@@ -3273,9 +3560,9 @@ export default function App() {
         )}
       </nav>
 
-      {/* 1. Hero Section — Dark Magic x High Magic x Cyberpunk */}
-      <header className="relative pt-28 pb-24 lg:pt-36 lg:pb-32 overflow-hidden min-h-[70vh] lg:min-h-[78vh] flex items-center">
-        <div className="absolute top-0 left-0 w-full h-full z-0 overflow-hidden bg-[#05040a]">
+      {/* 1. Hero Section — Medieval Stone & Forged Brass */}
+      <header className="relative pt-32 pb-24 lg:pt-40 lg:pb-32 overflow-hidden min-h-[70vh] lg:min-h-[78vh] flex items-center">
+        <div className="absolute top-0 left-0 w-full h-full z-0 overflow-hidden bg-[#0b090e]">
           {siteEffectsEnabled && isOnHomePage && backgroundVideos.length > 0 && (() => {
             const activeVid = backgroundVideos[currentVideoIndex] || backgroundVideos[0];
             if (!activeVid?.url) return null;
@@ -3298,7 +3585,7 @@ export default function App() {
                     setCurrentVideoIndex((prev) => (prev + 1) % backgroundVideos.length);
                   }
                 }}
-                className="absolute top-0 left-0 w-full h-full object-cover pointer-events-none opacity-50"
+                className="absolute top-0 left-0 w-full h-full object-cover pointer-events-none opacity-55"
                 style={{ objectPosition: resolvedPosition }}
               />
             );
@@ -3310,31 +3597,36 @@ export default function App() {
             showPlaceholderBadge={showPlaceholdersUI}
             onOpenConfig={handleOpenTextureSlotConfig}
           />
-          {/* Suave escurecimento no topo para leitura da navbar e gradiente intenso na base para não dar corte abrupto */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#05040a]/80 via-[#05040a]/25 to-[#05040a] pointer-events-none"></div>
-          <div className="absolute bottom-0 left-0 right-0 h-48 sm:h-64 md:h-72 bg-gradient-to-t from-[#05040a] via-[#05040a]/90 to-transparent pointer-events-none z-10"></div>
+          {/* Vinheta atmosférica quente mesclando o vídeo com o chão de pedra */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0b090e]/80 via-[#0b090e]/28 to-[#0b090e] pointer-events-none" />
+          <div className="absolute bottom-0 left-0 right-0 h-48 sm:h-64 md:h-72 bg-gradient-to-t from-[#0b090e] via-[#0b090e]/90 to-transparent pointer-events-none z-10" />
         </div>
 
         <div data-tour-id="tour-hero-main" className="container mx-auto px-4 sm:px-6 relative z-20 text-center">
           {homeSettings ? (
             <div className="max-w-4xl mx-auto relative py-6 px-4 sm:px-8">
-              <div className={`inline-flex items-center gap-2.5 px-3.5 py-1 mb-5 bg-[#090714]/85 border ${isChristmasTheme ? 'border-red-500/50 shadow-[0_0_25px_rgba(239,68,68,0.3)]' : 'border-amber-500/35 shadow-[0_0_25px_rgba(168,85,247,0.2)]'}`}>
-                <span className={`w-1.5 h-1.5 rotate-45 ${isChristmasTheme ? 'bg-red-500' : 'bg-cyan-400'} ${siteEffectsEnabled ? 'animate-pulse' : ''}`} />
-                <h2 className="font-mono text-[11px] sm:text-xs tracking-[0.28em] uppercase drop-shadow-md" style={{ color: isChristmasTheme ? '#fca5a5' : (homeSettings.primaryColor || '#e2c15a') }}>
-                  {homeSettings.topSubtitle ?? ''}
-                </h2>
-                <span className={`w-1.5 h-1.5 rotate-45 ${isChristmasTheme ? 'bg-amber-400' : 'bg-amber-400'} ${siteEffectsEnabled ? 'animate-pulse' : ''}`} />
-              </div>
+              {homeSettings.topSubtitle && (
+                <div className="inline-flex items-center justify-center gap-3.5 mb-5">
+                  <span className={`h-[1px] w-10 sm:w-16 bg-gradient-to-r from-transparent ${isChristmasTheme ? 'to-red-500/75' : 'to-[#c8a252]/75'}`} />
+                  <h2
+                    className="font-cinzel text-[11px] sm:text-xs font-bold tracking-[0.32em] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+                    style={{ color: isChristmasTheme ? '#fca5a5' : (homeSettings.primaryColor || '#e8c367') }}
+                  >
+                    {homeSettings.topSubtitle}
+                  </h2>
+                  <span className={`h-[1px] w-10 sm:w-16 bg-gradient-to-l from-transparent ${isChristmasTheme ? 'to-red-500/75' : 'to-[#c8a252]/75'}`} />
+                </div>
+              )}
 
-              {/* Título Principal + SideText em layout flexível responsivo (sem estourar nem sobrepor) */}
+              {/* Título Principal + SideText */}
               <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-2 mb-6">
                 <h1 
                   className={`font-cinzel text-4xl sm:text-6xl md:text-8xl font-black tracking-tight ${siteEffectsEnabled ? (homeSettings.titleEffect === 'glitch' ? 'glitch-text' : homeSettings.titleEffect === 'pulse' ? 'animate-pulse' : '') : ''}`} 
                   data-text={homeSettings.title ?? ''}
                   style={{
-                    color: isChristmasTheme ? '#ef4444' : (homeSettings.primaryColor || '#d4af37'),
+                    color: isChristmasTheme ? '#ef4444' : (homeSettings.primaryColor || '#e8c367'),
                     filter: siteEffectsEnabled
-                      ? `drop-shadow(0 0 ${homeSettings.titleShadowIntensity ?? 18}px ${isChristmasTheme ? '#dc2626' : (homeSettings.titleShadowColor || homeSettings.primaryColor || '#9333ea')})`
+                      ? `drop-shadow(0 4px ${homeSettings.titleShadowIntensity ?? 20}px ${isChristmasTheme ? '#dc2626' : (homeSettings.titleShadowColor || 'rgba(200,162,82,0.45)')})`
                       : 'none'
                   }}
                 >
@@ -3342,12 +3634,12 @@ export default function App() {
                 </h1>
                 {homeSettings.sideText && (
                   <span 
-                    className={`text-2xl sm:text-4xl md:text-6xl font-cyber font-bold tracking-wider pointer-events-none ${siteEffectsEnabled ? (homeSettings.sideTextEffect === 'flicker' ? 'animate-flicker-rare' : homeSettings.sideTextEffect === 'pulse' ? 'animate-pulse' : homeSettings.sideTextEffect === 'glitch' ? 'glitch-text' : '') : ''}`} 
+                    className={`text-2xl sm:text-4xl md:text-6xl font-cinzel font-bold tracking-wider pointer-events-none ${siteEffectsEnabled ? (homeSettings.sideTextEffect === 'flicker' ? 'animate-flicker-rare' : homeSettings.sideTextEffect === 'pulse' ? 'animate-pulse' : homeSettings.sideTextEffect === 'glitch' ? 'glitch-text' : '') : ''}`} 
                     data-text={homeSettings.sideText}
                     style={{ 
-                      color: isChristmasTheme ? '#fbbf24' : (homeSettings.sideTextColor || '#22d3ee'),
+                      color: isChristmasTheme ? '#fbbf24' : (homeSettings.sideTextColor || '#f3ead8'),
                       filter: siteEffectsEnabled
-                        ? `drop-shadow(0 0 ${homeSettings.sideTextShadowIntensity ?? 12}px ${isChristmasTheme ? '#ef4444' : (homeSettings.sideTextShadowColor || homeSettings.sideTextColor || '#06b6d4')})`
+                        ? `drop-shadow(0 2px ${homeSettings.sideTextShadowIntensity ?? 12}px ${isChristmasTheme ? '#ef4444' : (homeSettings.sideTextShadowColor || 'rgba(200,162,82,0.4)')})`
                         : 'none'
                     }}
                   >
@@ -3356,15 +3648,15 @@ export default function App() {
                 )}
               </div>
 
-              <p className="text-base sm:text-lg md:text-xl text-slate-200 max-w-2xl mx-auto drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] font-medium leading-relaxed">
+              <p className="font-lore text-base sm:text-lg md:text-xl text-[#e6decb] max-w-2xl mx-auto drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] leading-relaxed">
                 {homeSettings.synopsis ?? ''}
               </p>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center gap-5 py-6 animate-pulse">
-              <div className="h-4 w-56 bg-slate-800/70" />
-              <div className="h-16 sm:h-20 w-72 sm:w-96 bg-slate-800/60" />
-              <div className="h-4 w-80 sm:w-[28rem] bg-slate-800/50" />
+              <div className="h-4 w-56 bg-[#1e1924]" />
+              <div className="h-16 sm:h-20 w-72 sm:w-96 bg-[#1a1520]" />
+              <div className="h-4 w-80 sm:w-[28rem] bg-[#16121c]" />
             </div>
           )}
         </div>
@@ -3392,6 +3684,7 @@ export default function App() {
           onConfigureTexture={handleOpenTextureSlotConfig}
           rareCardsConfig={featuredRareCardsConfig || homeSettings?.featuredRareCardsConfig}
           raffleConfig={raffleConfig}
+          externalOpenRaffleSignal={openRaffleSignal}
           isAdmin={isAdmin}
           onOpenCatalog={() => {
             navigateToModal(() => {
@@ -3463,24 +3756,20 @@ export default function App() {
         showPlaceholderBadge={showPlaceholdersUI}
         onConfigureTexture={handleOpenTextureSlotConfig}
         tourOpenManualSection={activeTourSlide?.manualSection || null}
+        onOpenTutorialMatch={() => setIsTutorialMatchOpen(true)}
         cardTypesShowcase={
-          <div id="cartas" data-tour-id="tour-sec-cartas" className="py-10 px-4 sm:px-8 cyber-arcane-box relative overflow-hidden">
-            <ArcaneCyberTextureLayer
-              slot={textures.card_altar_texture}
-              variant="high-magic"
-              showPlaceholderBadge={showPlaceholdersUI}
-              onOpenConfig={handleOpenTextureSlotConfig}
-            />
-            <CyberArcaneCornerFrame accent="gold" />
+          <div id="cartas" data-tour-id="tour-sec-cartas" className="py-10 relative">
             <div className="text-center mb-10 relative z-10">
-              <div className="inline-flex items-center gap-2 px-3 py-0.5 mb-2 bg-purple-950/70 border border-amber-500/35 text-[10px] font-mono uppercase tracking-[0.25em] text-amber-300">
-                <span>ALTAR DE INVOCAÇÃO // MATRIZ DE CARTAS</span>
-              </div>
-              <h3 className="text-2xl sm:text-4xl font-cinzel font-black text-amber-50 uppercase tracking-wider">Tipos de Cartas</h3>
-              <div className="flex items-center justify-center gap-2 mt-3">
-                <div className="w-12 h-[1px] bg-amber-500/60"></div>
-                <div className="w-2 h-2 rotate-45 bg-cyan-400"></div>
-                <div className="w-12 h-[1px] bg-cyan-400/60"></div>
+              <span className="block text-[11px] font-cinzel uppercase tracking-[0.28em] text-[#c8a252]/85 mb-2">
+                Os Cinco Pilares do Grimório
+              </span>
+              <h3 className="text-2xl sm:text-4xl font-cinzel font-black text-[#f5ecda] uppercase tracking-[0.09em]">
+                Tipos de Cartas
+              </h3>
+              <div className="flex items-center justify-center gap-3 mt-3">
+                <div className="w-16 h-[1px] bg-gradient-to-r from-transparent to-[#c8a252]/70" />
+                <div className="w-2 h-2 rotate-45 border border-[#e8c367] bg-[#6b1419]" />
+                <div className="w-16 h-[1px] bg-gradient-to-l from-transparent to-[#c8a252]/70" />
               </div>
             </div>
 
@@ -3491,39 +3780,41 @@ export default function App() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: idx * 0.06 }}
-                  className="group cursor-pointer w-full max-w-[175px] sm:max-w-[220px] md:max-w-none mx-auto hover:scale-105 transition-transform flex flex-col items-center gap-2.5"
+                  className="group cursor-pointer w-full max-w-[175px] sm:max-w-[220px] md:max-w-none mx-auto hover:-translate-y-1.5 transition-transform duration-200 flex flex-col items-center gap-3"
                   onClick={() => setSelectedType(card.type)}
                   title={`Clique para inspecionar a classe ${card.type}`}
                 >
-                  <div className="w-full relative">
+                  <div className="w-full relative drop-shadow-[0_14px_24px_rgba(0,0,0,0.85)]">
                     <Card {...card} priority={true} />
                   </div>
-                  <div className="w-full py-1.5 px-3 bg-[#090414]/90 border border-amber-500/35 group-hover:border-cyan-400/70 transition-colors text-center shadow-[0_0_15px_rgba(0,0,0,0.6)]">
-                    <span className="text-[11px] sm:text-xs font-cinzel font-bold uppercase tracking-[0.2em] text-amber-200 group-hover:text-cyan-300 transition-colors">
+                  <div className="w-full py-1.5 px-3 bg-[#110d15]/92 border-y border-[#c8a252]/35 group-hover:border-[#e8c367]/85 transition-colors text-center">
+                    <span className="text-[11px] sm:text-xs font-cinzel font-bold uppercase tracking-[0.2em] text-[#e6decb] group-hover:text-[#f0d27a] transition-colors">
                       {card.type}
                     </span>
                   </div>
                 </motion.div>
               ))}
             </div>
+            <div className="arcane-divider mt-12 opacity-45" />
           </div>
         }
       />
       </div>
 
-      {/* Footer */}
-      <footer className="bg-black py-12 border-t border-slate-900">
+      {/* Footer Medieval Pedra & Latão */}
+      <footer className="bg-[#09070c]/95 py-12 border-t border-[#c8a252]/25 relative">
+        <div className="arcane-divider top-0 left-0 right-0 absolute opacity-60" />
         <div className="container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="text-center md:text-left">
-            <h4 className="font-bold text-white mb-2">LIGHT DARK TCG</h4>
-            <p className="text-slate-500 text-sm mb-4">
+            <h4 className="font-cinzel font-bold text-[#e8c367] tracking-[0.14em] mb-2">LIGHT DARK TCG</h4>
+            <p className="text-[#9d907a] text-sm mb-4">
               &copy; 2024. Todos os direitos reservados.<br/>
               Os personagens, nomes, e jogo são marcas registradas.
             </p>
             {isAdmin && (
               <button 
                 onClick={() => setAdminMode('home')} 
-                className="text-slate-700 hover:text-slate-500 transition"
+                className="text-[#786b56] hover:text-[#e8c367] transition cursor-pointer"
                 title="Admin da Tela Inicial"
               >
                 <Settings size={14} />
@@ -3532,24 +3823,24 @@ export default function App() {
           </div>
 
           <div className="flex gap-6">
-            <a href="https://www.instagram.com/lightdarktcg/" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-purple-500 transition">
-              <Instagram size={24} />
+            <a href="https://www.instagram.com/lightdarktcg/" target="_blank" rel="noopener noreferrer" className="text-[#a79a84] hover:text-[#e8c367] transition">
+              <Instagram size={22} />
               <span className="sr-only">Instagram</span>
             </a>
-            <a href="https://www.youtube.com/@LightDarkCardGame" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-red-600 transition">
-              <Youtube size={24} />
+            <a href="https://www.youtube.com/@LightDarkCardGame" target="_blank" rel="noopener noreferrer" className="text-[#a79a84] hover:text-[#e8c367] transition">
+              <Youtube size={22} />
               <span className="sr-only">YouTube</span>
             </a>
-            <a href="https://chat.whatsapp.com/LbCUjK7svXzEnc5UGNE9ZC" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-green-500 transition">
-              <MessageCircle size={24} />
+            <a href="https://chat.whatsapp.com/LbCUjK7svXzEnc5UGNE9ZC" target="_blank" rel="noopener noreferrer" className="text-[#a79a84] hover:text-[#e8c367] transition">
+              <MessageCircle size={22} />
               <span className="sr-only">WhatsApp</span>
             </a>
-            <a href="mailto:lightdarktcg@gmail.com" className="text-slate-400 hover:text-blue-500 transition">
-              <Mail size={24} />
+            <a href="mailto:lightdarktcg@gmail.com" className="text-[#a79a84] hover:text-[#e8c367] transition">
+              <Mail size={22} />
               <span className="sr-only">Email</span>
             </a>
-            <a href="https://open.spotify.com/intl-pt/artist/07k0ysslV4dERl0GGaFaji?si=Lou5gJwLT96skytMqWVokw" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-green-400 transition">
-              <Music size={24} />
+            <a href="https://open.spotify.com/intl-pt/artist/07k0ysslV4dERl0GGaFaji?si=Lou5gJwLT96skytMqWVokw" target="_blank" rel="noopener noreferrer" className="text-[#a79a84] hover:text-[#e8c367] transition">
+              <Music size={22} />
               <span className="sr-only">Spotify</span>
             </a>
           </div>
@@ -3564,11 +3855,11 @@ export default function App() {
           onClose={closeCurrentModal}
           allCards={allCards}
           onSelectCard={(c) => setInspectedDeckCard(c)}
-          onAddToCart={(prod, varIdx) => {
-            addToCart(prod, varIdx, 1);
+          onAddToCart={(prod, varIdx, qty = 1) => {
+            addToCart(prod, varIdx, qty);
           }}
-          onBuyNow={(prod, varIdx) => {
-            addToCart(prod, varIdx, 1);
+          onBuyNow={(prod, varIdx, qty = 1) => {
+            addToCart(prod, varIdx, qty);
             navigateToModal(() => {
               setStoreInitialTab('carrinho');
               setIsBuyModalOpen(true);
@@ -3593,6 +3884,10 @@ export default function App() {
         isOpen={isWelcomePromptOpen}
         onAccept={handleAcceptWelcomePrompt}
         onDecline={handleDeclineWelcomePrompt}
+        onPlayTutorial={() => {
+          handleDeclineWelcomePrompt();
+          setIsTutorialMatchOpen(true);
+        }}
         blairPngUrl={
           tourSettings.welcomePromptPngUrl ||
           tourSettings.stepBlairPngUrls?.['step_01_welcome'] ||

@@ -392,32 +392,36 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
   return (
     <div
       data-tour-id="tour-tournament-main"
-      className="fixed inset-0 z-[100] flex flex-col bg-[#05030a] text-slate-200 font-sans overflow-hidden"
+      className="fixed inset-0 z-[100] flex flex-col bg-[#09070c] text-[#ece2ce] font-sans overflow-hidden"
+      style={{ backgroundImage: 'var(--ld-tex-stone)', backgroundSize: '360px' }}
     >
       {/* HEADER */}
-      <div className="p-4 sm:px-6 bg-gradient-to-r from-[#0e071f] via-[#090614] to-[#05030a] border-b border-purple-500/35 shrink-0">
+      <div
+        className="p-4 sm:px-6 bg-gradient-to-r from-[#1a131f] via-[#130f18] to-[#0b080e] border-b border-[#c8a252]/40 shrink-0 shadow-[0_10px_28px_rgba(0,0,0,0.75)]"
+        style={{ backgroundImage: 'var(--ld-tex-marble-dark)', backgroundSize: 'cover' }}
+      >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-yellow-600 text-slate-950 flex items-center justify-center shrink-0 shadow-lg shadow-amber-950/50 border border-amber-300">
-              <Trophy size={22} className="fill-slate-950" />
+            <div className="w-11 h-11 rounded-[3px] bg-gradient-to-br from-[#e2be67] to-[#b88b32] text-[#140e07] flex items-center justify-center shrink-0 shadow-lg shadow-black/60 border border-[#f5dfa0]/70">
+              <Trophy size={22} className="fill-[#140e07]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-xl font-cinzel font-black text-white tracking-wider truncate">
+                <h2 className="text-base sm:text-xl font-cinzel font-bold text-[#f5ecda] tracking-wider truncate">
                   Central de Torneios & Ligas
                 </h2>
                 {isAdmin && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                    <Crown size={11} className="fill-slate-950" /> Admin Oficial
+                  <span className="px-2 py-0.5 rounded-[2px] bg-gradient-to-r from-[#e2be67] to-[#b88b32] text-[#140e07] text-[10px] font-cinzel font-black uppercase tracking-wider flex items-center gap-1">
+                    <Crown size={11} className="fill-[#140e07]" /> Admin Oficial
                   </span>
                 )}
                 {!isAdmin && isJudge && (
-                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                    <Gavel size={11} /> Juiz Oficial (Acesso Total)
+                  <span className="px-2 py-0.5 rounded-[2px] bg-[#2a131a] border border-[#c8a252]/50 text-[#f3d997] text-[10px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1">
+                    <Gavel size={11} className="text-[#e8c367]" /> Juiz Oficial
                   </span>
                 )}
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+              <p className="text-[11px] sm:text-xs text-[#b8aa93] truncate font-lore">
                 {canManageTournaments
                   ? 'Visualize, arbitre e gerencie todos os campeonatos, pontuações e transmissões ao vivo.'
                   : 'Acompanhe torneios e ligas abertas, tabelas, pontuações e assista jogos ao vivo.'}
@@ -431,17 +435,17 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleCreateClick(true)}
-                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-950/40 transition flex items-center gap-1.5 cursor-pointer"
+                  className="ld-forged-cta px-3.5 py-2 rounded-[2px] font-cinzel font-black text-xs uppercase tracking-wider shadow-lg transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Crown size={14} className="fill-slate-950" />
+                  <Crown size={14} />
                   <span>Criar Oficial</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleCreateClick(false)}
-                  className="px-3 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
+                  className="arena-btn px-3 py-2 rounded-[2px] bg-[#3b151e] hover:bg-[#4e1c28] border border-[#c8a252]/45 text-[#f5ecda] font-cinzel font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Plus size={14} />
+                  <Plus size={14} className="text-[#e8c367]" />
                   <span className="hidden sm:inline">Comunitário</span>
                 </button>
               </>
@@ -449,9 +453,9 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleCreateClick(false)}
-                className="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 shadow-md cursor-pointer"
+                className="arena-btn px-3.5 py-2 rounded-[2px] bg-[#3b151e] hover:bg-[#4e1c28] border border-[#c8a252]/45 text-[#f5ecda] font-cinzel font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 shadow-md cursor-pointer"
               >
-                <Plus size={14} />
+                <Plus size={14} className="text-[#e8c367]" />
                 <span>{user ? 'Criar Torneio Comunitário' : 'Entrar p/ Criar Torneio'}</span>
               </button>
             )}
@@ -460,7 +464,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenBroadcastSandbox}
-                className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#241c13] via-[#1c1610] to-[#17121b] hover:from-[#332719] hover:to-[#241c29] border border-[#d4af37]/60 text-[#f5dfa0] font-bold text-xs transition flex items-center gap-1.5 shadow-md cursor-pointer"
+                className="arena-btn px-3 py-2 rounded-[2px] bg-gradient-to-r from-[#241c13] via-[#1c1610] to-[#17121b] hover:from-[#332719] hover:to-[#241c29] border border-[#d4af37]/60 text-[#f5dfa0] font-cinzel font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 shadow-md cursor-pointer"
                 title="Abrir o Estúdio de Transmissão em modo teste para experimentar a estética, animações e ferramentas do juiz sem precisar de partida"
               >
                 <Tv size={14} className="text-[#e2be67]" />
@@ -471,10 +475,10 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
             <button
               type="button"
               onClick={onOpenHistory}
-              className="px-3 py-2 rounded-xl bg-[#0d0a1a] hover:bg-purple-950/60 border border-amber-500/35 text-slate-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+              className="arena-btn px-3 py-2 rounded-[2px] bg-[#14101a] hover:bg-[#221a28] border border-[#c8a252]/40 text-[#e8dec9] font-cinzel font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
               title="Meu Histórico de Campeonatos"
             >
-              <History size={14} className="text-amber-400" />
+              <History size={14} className="text-[#d4af37]" />
               <span className="hidden md:inline">Histórico</span>
             </button>
 
@@ -482,9 +486,9 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="px-3 py-2 rounded-xl bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+                className="arena-btn px-3 py-2 rounded-[2px] bg-[#14101a] hover:bg-[#221a28] border border-[#c8a252]/45 text-[#f3d997] font-cinzel font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
               >
-                <LogIn size={14} />
+                <LogIn size={14} className="text-[#d4af37]" />
                 <span>Entrar</span>
               </button>
             )}
@@ -492,7 +496,7 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-[#0d0a1a] hover:bg-red-950/60 border border-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+              className="arena-btn p-2 rounded-[2px] bg-[#14101a] hover:bg-[#3b151e] border border-[#c8a252]/35 text-[#b8aa93] hover:text-[#f5ecda] transition cursor-pointer"
               aria-label="Fechar Central de Torneios"
             >
               <X size={20} />
@@ -502,20 +506,20 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
       </div>
 
       {/* HUB TABS */}
-      <div className="bg-[#090614] border-b border-purple-500/25 shrink-0">
+      <div className="bg-[#110d16] border-b border-[#c8a252]/30 shrink-0">
         <div className="max-w-7xl mx-auto flex overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setHubTab('tournaments')}
-            className={`flex-1 sm:flex-none px-5 py-3.5 font-cyber font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
+            className={`flex-1 sm:flex-none px-5 py-3.5 font-cinzel font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
               hubTab === 'tournaments'
-                ? 'border-amber-400 text-amber-300 bg-[#05030a]'
-                : 'border-transparent text-slate-400 hover:text-white'
+                ? 'border-[#d4af37] text-[#f3d997] bg-[#1b1522]'
+                : 'border-transparent text-[#b8aa93] hover:text-[#f5ecda]'
             }`}
           >
             <Trophy size={15} />
             <span>Torneios & Ligas</span>
-            <span className="px-2 py-0.5 rounded-full bg-purple-950 border border-purple-500/40 text-amber-300 font-mono text-[11px]">
+            <span className="px-2 py-0.5 rounded-[2px] bg-[#1f1826] border border-[#c8a252]/40 text-[#e8c367] font-mono text-[11px]">
               {counts.active}
             </span>
           </button>
@@ -523,19 +527,19 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
           <button
             type="button"
             onClick={() => setHubTab('live')}
-            className={`flex-1 sm:flex-none px-5 py-3.5 font-cyber font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
+            className={`flex-1 sm:flex-none px-5 py-3.5 font-cinzel font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
               hubTab === 'live'
-                ? 'border-red-500 text-red-300 bg-[#05030a]'
-                : 'border-transparent text-slate-400 hover:text-white'
+                ? 'border-[#c83e4d] text-[#f4b0b8] bg-[#1b1522]'
+                : 'border-transparent text-[#b8aa93] hover:text-[#f5ecda]'
             }`}
           >
-            <Radio size={15} className={liveNowItems.length > 0 ? 'text-red-500 animate-pulse' : ''} />
+            <Radio size={15} className={liveNowItems.length > 0 ? 'text-[#e04856]' : ''} />
             <span>Jogos Ao Vivo</span>
             <span
-              className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-black ${
+              className={`px-2 py-0.5 rounded-[2px] font-mono text-[11px] font-black ${
                 liveNowItems.length > 0
-                  ? 'bg-red-600 text-white'
-                  : 'bg-slate-800 text-slate-400'
+                  ? 'bg-[#6b1a24] border border-[#c83e4d]/60 text-[#fff0f2]'
+                  : 'bg-[#1a1520] border border-[#c8a252]/20 text-[#9c8e78]'
               }`}
             >
               {liveNowItems.length}
@@ -546,15 +550,15 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
             <button
               type="button"
               onClick={() => setHubTab('judges')}
-              className={`flex-1 sm:flex-none px-5 py-3.5 font-cyber font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
+              className={`flex-1 sm:flex-none px-5 py-3.5 font-cinzel font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
                 hubTab === 'judges'
-                  ? 'border-cyan-400 text-cyan-300 bg-[#05030a]'
-                  : 'border-transparent text-slate-400 hover:text-white'
+                  ? 'border-[#d4af37] text-[#f3d997] bg-[#1b1522]'
+                  : 'border-transparent text-[#b8aa93] hover:text-[#f5ecda]'
               }`}
             >
               <Gavel size={15} />
               <span>Gerenciar Juízes</span>
-              <span className="px-2 py-0.5 rounded-full bg-cyan-950 border border-cyan-500/40 text-cyan-300 font-mono text-[11px]">
+              <span className="px-2 py-0.5 rounded-[2px] bg-[#1f1826] border border-[#c8a252]/40 text-[#e8c367] font-mono text-[11px]">
                 {judges.length}
               </span>
             </button>
@@ -571,13 +575,13 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
             <>
               {/* Live Banner Shortcut if there are live matches */}
               {liveNowItems.length > 0 && (
-                <div className="p-4 rounded-2xl bg-gradient-to-r from-red-950/70 via-[#1b0918] to-amber-950/40 border border-red-500/50 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+                <div className="p-4 rounded-[3px] bg-gradient-to-r from-[#3a1219] via-[#1c1018] to-[#261a0e] border border-[#c83e4d]/60 flex flex-wrap items-center justify-between gap-3 shadow-lg">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-3 h-3 rounded-full bg-red-500 animate-ping shrink-0" />
+                    <span className="w-2.5 h-2.5 rounded-[1px] rotate-45 bg-[#e04856] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-black text-white flex items-center gap-2 flex-wrap">
+                      <div className="text-xs sm:text-sm font-cinzel font-bold text-[#f5ecda] flex items-center gap-2 flex-wrap">
                         <span>{liveNowItems.length} {liveNowItems.length === 1 ? 'Jogo Ao Vivo Agora!' : 'Jogos Ao Vivo Agora!'}</span>
-                        <span className="text-[11px] font-normal text-red-200 truncate">
+                        <span className="text-[11px] font-lore font-normal text-[#f2c4c9] truncate">
                           {liveNowItems[0].match.player1?.name} vs {liveNowItems[0].match.player2?.name} ({liveNowItems[0].tournament.name})
                         </span>
                       </div>
@@ -586,16 +590,16 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setHubTab('live')}
-                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow cursor-pointer"
+                    className="arena-btn px-4 py-2 rounded-[2px] bg-[#6b1a24] hover:bg-[#82212d] border border-[#d4af37]/50 text-[#f5ecda] font-cinzel font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow cursor-pointer"
                   >
-                    <Tv size={14} />
+                    <Tv size={14} className="text-[#e8c367]" />
                     <span>Assistir Ao Vivo</span>
                   </button>
                 </div>
               )}
 
               {/* Filters & Search */}
-              <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between bg-[#0c0918] border border-purple-500/25 rounded-2xl p-3.5">
+              <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-3.5">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {[
                     { id: 'active', label: `Abertos & Ativos (${counts.active})` },
@@ -609,12 +613,12 @@ export const TournamentHubView: React.FC<TournamentHubViewProps> = ({
                       key={f.id}
                       type="button"
                       onClick={() => setStatusFilter(f.id as any)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition cursor-pointer border ${
                         statusFilter === f.id
                           ? f.id === 'official'
-                            ? 'bg-amber-500 text-slate-950 font-black'
-                            : 'bg-purple-600 text-white'
-                          : 'bg-slate-900/90 text-slate-400 hover:text-white border border-slate-800'
+                            ? 'bg-gradient-to-r from-[#e2be67] to-[#b88b32] text-[#140e07] border-[#f4dc9b] font-black'
+                            : 'bg-[#3b151e] text-[#f5ecda] border-[#d4af37]/65'
+                          : 'bg-[#17121e] text-[#b8aa93] hover:text-[#f5ecda] border-[#c8a252]/20 hover:border-[#c8a252]/40'
                       }`}
                     >
                       {f.label}

@@ -455,8 +455,40 @@ export const useSiteEffects = () => {
   };
 };
 
-export const SiteEffectsToggleButton: React.FC<{ className?: string }> = ({ className = '' }) => {
+export const SiteEffectsToggleButton: React.FC<{ className?: string; iconOnly?: boolean }> = ({
+  className = '',
+  iconOnly = false
+}) => {
   const { siteEffectsEnabled, toggleSiteEffects } = useSiteEffects();
+
+  if (iconOnly) {
+    return (
+      <button
+        type="button"
+        data-tour-id="tour-btn-effects"
+        onClick={toggleSiteEffects}
+        title={
+          siteEffectsEnabled
+            ? 'Efeitos visuais: LIGADOS — Clique para desativar e deixar o site mais leve'
+            : 'Efeitos visuais: DESLIGADOS — Clique para ativar luzes e animações'
+        }
+        aria-label={siteEffectsEnabled ? 'Desativar efeitos visuais' : 'Ativar efeitos visuais'}
+        aria-pressed={siteEffectsEnabled}
+        className={`arena-btn w-[30px] h-[30px] flex items-center justify-center rounded-[3px] border shrink-0 transition-all duration-150 cursor-pointer ${
+          siteEffectsEnabled
+            ? 'bg-[#1a1412] border-[#c8a252]/65 hover:border-[#e8c367] text-[#e8c367] shadow-[0_2px_10px_rgba(200,162,82,0.22),inset_0_1px_0_rgba(232,195,103,0.2)]'
+            : 'bg-[#0e0b12] border-[#6e6354]/40 hover:border-[#c8a252]/50 text-[#7c705e] hover:text-[#b5a78e]'
+        } ${className}`}
+      >
+        <Zap
+          size={14}
+          className={`shrink-0 transition-all ${
+            siteEffectsEnabled ? 'text-[#e8c367] fill-[#e8c367]/25' : 'text-[#7c705e] opacity-60'
+          }`}
+        />
+      </button>
+    );
+  }
 
   return (
     <button
@@ -468,25 +500,25 @@ export const SiteEffectsToggleButton: React.FC<{ className?: string }> = ({ clas
           ? 'Desativar efeitos de luz, animação e interação com o mouse para deixar o site bem leve'
           : 'Ativar efeitos visuais de luz, animação e interação com o mouse'
       }
-      className={`flex items-center gap-2 bg-[#0c0918]/90 border px-2.5 py-1.5 cyber-arcane-btn shrink-0 transition ${
+      className={`arena-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border shrink-0 transition cursor-pointer ${
         siteEffectsEnabled
-          ? 'border-[#d4af37]/45 hover:border-cyan-400/70 text-slate-100 shadow-[0_0_12px_rgba(212,175,55,0.15)]'
-          : 'border-slate-700/80 hover:border-slate-500 text-slate-400 bg-[#080610]'
+          ? 'bg-[#16121b]/95 border-[#c8a252]/45 hover:border-[#e8c367]/80 text-[#efe4ce] shadow-[0_3px_12px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(232,195,103,0.16)]'
+          : 'bg-[#0e0b12]/90 border-[#6e6354]/40 hover:border-[#c8a252]/45 text-[#9a8e7a]'
       } ${className}`}
     >
       {siteEffectsEnabled ? (
-        <Zap size={13} className="text-amber-400 shrink-0" />
+        <Zap size={12} className="text-[#e8c367] shrink-0" />
       ) : (
-        <ZapOff size={13} className="text-slate-500 shrink-0" />
+        <ZapOff size={12} className="text-[#7c705e] shrink-0" />
       )}
-      <span className="text-[11px] font-bold tracking-wide whitespace-nowrap">
-        Efeitos do Site
+      <span className="text-[11px] font-cinzel font-bold uppercase tracking-[0.07em] whitespace-nowrap">
+        Efeitos
       </span>
       <span
-        className={`inline-flex items-center px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-wider rounded-sm border transition ${
+        className={`text-[9px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 rounded-[2px] border transition ${
           siteEffectsEnabled
-            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
-            : 'bg-slate-800 text-slate-400 border-slate-600/60'
+            ? 'bg-[#261d12] text-[#e8c367] border-[#c8a252]/50'
+            : 'bg-[#141018] text-[#8a7d68] border-[#52493d]/50'
         }`}
       >
         {siteEffectsEnabled ? 'ON' : 'OFF'}
@@ -712,7 +744,7 @@ const ProceduralAnimatedCanvas: React.FC<{
       const palette =
         effect === 'christmas_festive'
           ? ['#ef4444', '#ffffff', '#fbbf24', '#f43f5e']
-          : ['#d4af37', '#06b6d4', '#a855f7', '#f43f5e'];
+          : ['#e8c367', '#c8a252', '#f3ead8', '#9f2b31'];
       trailSparks.push({
         x: x + (Math.random() - 0.5) * 10,
         y: y + (Math.random() - 0.5) * 10,
@@ -888,9 +920,9 @@ const ProceduralAnimatedCanvas: React.FC<{
       x: Math.random() * width,
       y: Math.floor(Math.random() * 10) * (height / 10) + 16,
       len: 35 + Math.random() * 65,
-      v: (1.5 + Math.random() * 2.0) * (i % 2 === 0 ? 1 : -1),
+      v: (1.1 + Math.random() * 1.4) * (i % 2 === 0 ? 1 : -1),
       vertical: i % 3 === 0,
-      color: i % 2 === 0 ? '#06b6d4' : '#d4af37'
+      color: i % 2 === 0 ? '#c8a252' : '#e8c367'
     }));
 
     const startTime = performance.now();
@@ -933,18 +965,18 @@ const ProceduralAnimatedCanvas: React.FC<{
           spotGrad.addColorStop(0.8, 'rgba(255, 255, 255, 0.06)');
           spotGrad.addColorStop(1, 'rgba(5, 4, 10, 0)');
         } else if (mouseEffect === 'cyber_scanner_lock') {
-          spotGrad.addColorStop(0, 'rgba(6, 182, 212, 0.22)');
-          spotGrad.addColorStop(0.45, 'rgba(212, 175, 55, 0.09)');
-          spotGrad.addColorStop(1, 'rgba(5, 4, 10, 0)');
+          spotGrad.addColorStop(0, 'rgba(232, 195, 103, 0.16)');
+          spotGrad.addColorStop(0.5, 'rgba(200, 162, 82, 0.06)');
+          spotGrad.addColorStop(1, 'rgba(11, 9, 14, 0)');
         } else if (mouseEffect === 'repel_shockwave') {
-          spotGrad.addColorStop(0, 'rgba(225, 29, 72, 0.2)');
-          spotGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.11)');
-          spotGrad.addColorStop(1, 'rgba(5, 4, 10, 0)');
+          spotGrad.addColorStop(0, 'rgba(159, 43, 49, 0.16)');
+          spotGrad.addColorStop(0.5, 'rgba(200, 162, 82, 0.08)');
+          spotGrad.addColorStop(1, 'rgba(11, 9, 14, 0)');
         } else {
-          spotGrad.addColorStop(0, 'rgba(212, 175, 55, 0.22)');
-          spotGrad.addColorStop(0.45, 'rgba(168, 85, 247, 0.12)');
-          spotGrad.addColorStop(0.8, 'rgba(6, 182, 212, 0.05)');
-          spotGrad.addColorStop(1, 'rgba(5, 4, 10, 0)');
+          spotGrad.addColorStop(0, 'rgba(232, 195, 103, 0.16)');
+          spotGrad.addColorStop(0.45, 'rgba(200, 162, 82, 0.07)');
+          spotGrad.addColorStop(0.8, 'rgba(107, 20, 25, 0.04)');
+          spotGrad.addColorStop(1, 'rgba(11, 9, 14, 0)');
         }
         ctx.fillStyle = spotGrad;
         ctx.beginPath();
@@ -952,7 +984,7 @@ const ProceduralAnimatedCanvas: React.FC<{
         ctx.fill();
       }
 
-      // B. ABYSSAL MIASMA / ETHER WAVES / FESTIVE CRIMSON RIBBONS
+      // B. ATMOSPHERIC TORCHLIGHT MIST / FESTIVE CRIMSON RIBBONS
       if (
         effect === 'abyssal_embers' ||
         effect === 'ether_distortion' ||
@@ -987,12 +1019,12 @@ const ProceduralAnimatedCanvas: React.FC<{
           } else {
             ctx.strokeStyle =
               w === 0
-                ? 'rgba(168, 85, 247, 0.22)'
+                ? 'rgba(200, 162, 82, 0.09)'
                 : w === 1
-                ? 'rgba(6, 182, 212, 0.18)'
-                : 'rgba(225, 29, 72, 0.18)';
+                ? 'rgba(232, 195, 103, 0.06)'
+                : 'rgba(138, 32, 39, 0.08)';
           }
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.4;
           ctx.stroke();
         }
       }
@@ -1081,7 +1113,7 @@ const ProceduralAnimatedCanvas: React.FC<{
         });
       }
 
-      // C. CYBERPUNK CIRCUIT DATA PULSES
+      // C. SUBTLE GOLDEN RUNIC FILAMENTS (replaces harsh cyan cyberpunk circuit pulses)
       if (effect === 'cyber_circuit_pulse' || effect === 'arcane_matrix_hybrid') {
         circuitPulses.forEach((p) => {
           if (!p.vertical) {
@@ -1101,36 +1133,36 @@ const ProceduralAnimatedCanvas: React.FC<{
               p.y
             );
             if (p.v > 0) {
-              grad.addColorStop(0, 'rgba(6, 182, 212, 0)');
-              grad.addColorStop(1, p.color);
+              grad.addColorStop(0, 'rgba(200, 162, 82, 0)');
+              grad.addColorStop(1, 'rgba(232, 195, 103, 0.34)');
             } else {
-              grad.addColorStop(0, p.color);
-              grad.addColorStop(1, 'rgba(212, 175, 55, 0)');
+              grad.addColorStop(0, 'rgba(232, 195, 103, 0.34)');
+              grad.addColorStop(1, 'rgba(200, 162, 82, 0)');
             }
 
             ctx.beginPath();
             ctx.strokeStyle = grad;
-            ctx.lineWidth = 1.6;
+            ctx.lineWidth = 1.0;
             ctx.moveTo(p.x - (p.v > 0 ? p.len : 0), p.y);
             ctx.lineTo(p.x + (p.v < 0 ? p.len : 0), p.y);
             ctx.stroke();
 
             ctx.beginPath();
-            ctx.fillStyle = p.color;
-            ctx.arc(p.x, p.y, 2.3, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(240, 210, 122, 0.55)';
+            ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2);
             ctx.fill();
           } else {
-            p.y += Math.abs(p.v) * 0.75 * speed;
+            p.y += Math.abs(p.v) * 0.55 * speed;
             if (p.y - p.len > height) {
               p.y = -20;
               p.x = Math.floor(Math.random() * 16) * Math.max(32, width / 16) + 20;
             }
             const grad = ctx.createLinearGradient(p.x, p.y - p.len, p.x, p.y);
-            grad.addColorStop(0, 'rgba(168, 85, 247, 0)');
-            grad.addColorStop(1, '#06b6d4');
+            grad.addColorStop(0, 'rgba(200, 162, 82, 0)');
+            grad.addColorStop(1, 'rgba(200, 162, 82, 0.25)');
             ctx.beginPath();
             ctx.strokeStyle = grad;
-            ctx.lineWidth = 1.4;
+            ctx.lineWidth = 0.9;
             ctx.moveTo(p.x, p.y - p.len);
             ctx.lineTo(p.x, p.y);
             ctx.stroke();
@@ -1238,28 +1270,28 @@ const ProceduralAnimatedCanvas: React.FC<{
           return;
         }
 
-        let fill = `rgba(212, 175, 55, ${alpha})`;
+        let fill = `rgba(216, 178, 92, ${alpha * 0.78})`;
         if (nearMouseFactor > 0.45) {
-          fill = `rgba(34, 211, 238, ${alpha})`;
+          fill = `rgba(247, 224, 156, ${alpha})`;
         } else if (effect === 'abyssal_embers') {
           fill =
             pt.colorType === 0
-              ? `rgba(168, 85, 247, ${alpha})`
+              ? `rgba(232, 195, 103, ${alpha * 0.75})`
               : pt.colorType === 1
-              ? `rgba(225, 29, 72, ${alpha})`
-              : `rgba(212, 175, 55, ${alpha})`;
+              ? `rgba(176, 48, 56, ${alpha * 0.68})`
+              : `rgba(200, 162, 82, ${alpha * 0.7})`;
         } else if (effect === 'cyber_circuit_pulse') {
           fill =
             pt.colorType === 0
-              ? `rgba(6, 182, 212, ${alpha})`
-              : `rgba(168, 85, 247, ${alpha * 0.8})`;
+              ? `rgba(216, 178, 92, ${alpha * 0.65})`
+              : `rgba(240, 229, 209, ${alpha * 0.45})`;
         } else {
           fill =
             pt.colorType === 0
-              ? `rgba(212, 175, 55, ${alpha})`
+              ? `rgba(232, 195, 103, ${alpha * 0.75})`
               : pt.colorType === 1
-              ? `rgba(6, 182, 212, ${alpha})`
-              : `rgba(168, 85, 247, ${alpha})`;
+              ? `rgba(240, 229, 209, ${alpha * 0.48})`
+              : `rgba(159, 43, 49, ${alpha * 0.55})`;
         }
 
         ctx.beginPath();
@@ -1515,45 +1547,39 @@ export const ArcaneCyberTextureLayer: React.FC<{
                 : Math.min(0.96, (slot?.opacity ?? 0.55) * (0.65 + intensity * 0.5))
             }}
           >
-            {/* Base Pattern Grid (Cyber Hex / Runic Sigil / Festive Crimson Snowflake Grid) */}
+            {/* Base Atmospheric Pattern (Subtle Medieval Cathedral Diamond Filigree or Festive Crimson) */}
             <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
               <defs>
                 <pattern
                   id={`pat-hex-${slot?.id || variant}`}
-                  width="72"
-                  height="72"
+                  width="96"
+                  height="96"
                   patternUnits="userSpaceOnUse"
                 >
                   <path
-                    d="M36 0 L72 18 L72 54 L36 72 L0 54 L0 18 Z"
+                    d="M48 0 L96 48 L48 96 L0 48 Z"
                     fill="none"
-                    stroke={isChristmas ? 'rgba(239,68,68,0.18)' : 'rgba(212,175,55,0.13)'}
-                    strokeWidth="0.8"
-                  />
-                  <path
-                    d="M0 36 H22 L28 30 H44 L50 36 H72 M36 0 V20 M36 52 V72"
-                    fill="none"
-                    stroke={isChristmas ? 'rgba(251,191,36,0.16)' : 'rgba(6,182,212,0.14)'}
-                    strokeWidth="0.75"
+                    stroke={isChristmas ? 'rgba(239,68,68,0.16)' : 'rgba(200,162,82,0.045)'}
+                    strokeWidth="0.7"
                   />
                   <circle
-                    cx="36"
-                    cy="36"
-                    r="2.2"
-                    fill={isChristmas ? 'rgba(239,68,68,0.45)' : 'rgba(168,85,247,0.35)'}
+                    cx="48"
+                    cy="48"
+                    r="1.4"
+                    fill={isChristmas ? 'rgba(239,68,68,0.4)' : 'rgba(200,162,82,0.12)'}
                   />
                 </pattern>
 
-                <radialGradient id={`glow-${slot?.id || variant}`} cx="50%" cy="50%" r="55%">
+                <radialGradient id={`glow-${slot?.id || variant}`} cx="50%" cy="42%" r="58%">
                   <stop
                     offset="0%"
-                    stopColor={isChristmas ? 'rgba(220,38,38,0.28)' : 'rgba(147,51,234,0.22)'}
+                    stopColor={isChristmas ? 'rgba(220,38,38,0.28)' : 'rgba(200,162,82,0.1)'}
                   />
                   <stop
-                    offset="50%"
-                    stopColor={isChristmas ? 'rgba(185,28,28,0.12)' : 'rgba(6,182,212,0.09)'}
+                    offset="52%"
+                    stopColor={isChristmas ? 'rgba(185,28,28,0.12)' : 'rgba(107,20,25,0.06)'}
                   />
-                  <stop offset="100%" stopColor="rgba(5,4,10,0)" />
+                  <stop offset="100%" stopColor="rgba(11,9,14,0)" />
                 </radialGradient>
               </defs>
 
@@ -1561,7 +1587,7 @@ export const ArcaneCyberTextureLayer: React.FC<{
               <rect width="100%" height="100%" fill={`url(#glow-${slot?.id || variant})`} />
             </svg>
 
-            {/* Rotating High-Magic Astrolabe OR Festive Crimson Christmas Snowflake Mandala (hidden on mobile for silky performance) */}
+            {/* Rotating High-Magic Astrolabe OR Festive Crimson Christmas Snowflake Mandala */}
             {!isLightweightNavbarSlot &&
               (resolvedAnimEffect === 'runic_astrolabe' ||
                 resolvedAnimEffect === 'arcane_matrix_hybrid' ||
@@ -1572,7 +1598,7 @@ export const ArcaneCyberTextureLayer: React.FC<{
                 className="hidden md:flex absolute inset-0 items-center justify-center overflow-hidden transition-transform duration-300 ease-out"
               >
                 <svg
-                  className="w-[620px] h-[620px] sm:w-[820px] sm:h-[820px] opacity-40 shrink-0"
+                  className="w-[620px] h-[620px] sm:w-[820px] sm:h-[820px] opacity-25 shrink-0"
                   viewBox="0 0 600 600"
                   fill="none"
                 >
@@ -1582,16 +1608,16 @@ export const ArcaneCyberTextureLayer: React.FC<{
                       cx="300"
                       cy="300"
                       r="265"
-                      stroke={isChristmas ? 'rgba(239,68,68,0.45)' : 'rgba(212,175,55,0.34)'}
-                      strokeWidth="1.3"
+                      stroke={isChristmas ? 'rgba(239,68,68,0.45)' : 'rgba(200,162,82,0.34)'}
+                      strokeWidth="1.2"
                       strokeDasharray="10 8 2 8"
                     />
                     <circle
                       cx="300"
                       cy="300"
                       r="248"
-                      stroke={isChristmas ? 'rgba(251,191,36,0.34)' : 'rgba(6,182,212,0.26)'}
-                      strokeWidth="1"
+                      stroke={isChristmas ? 'rgba(251,191,36,0.34)' : 'rgba(232,195,103,0.18)'}
+                      strokeWidth="0.9"
                       strokeDasharray="36 14 6 14"
                     />
                     <rect
@@ -1699,46 +1725,42 @@ export const ArcaneCyberTextureLayer: React.FC<{
 };
 
 /**
- * Ornamental Corner Frame (Combines High-Magic Gold Rune Filigree + Cyberpunk Chamfered HUD Brackets)
+ * Medieval Forged-Brass Filigree Corner Frame (matches Online Duel Broadcast Arena)
  */
 export const CyberArcaneCornerFrame: React.FC<{
   accent?: 'gold' | 'cyan' | 'violet' | 'crimson';
   className?: string;
 }> = ({ accent = 'gold', className = '' }) => {
   const strokeColor =
-    accent === 'gold'
-      ? 'var(--ld-arcane-gold, #d4af37)'
-      : accent === 'cyan'
-      ? 'var(--ld-cyber-cyan, #06b6d4)'
-      : accent === 'crimson'
-      ? '#ef4444'
-      : 'var(--ld-dark-magic, #a855f7)';
+    accent === 'crimson'
+      ? '#9f2b31'
+      : 'var(--ld-arcane-gold, #c8a252)';
 
   return (
     <div className={`absolute inset-0 pointer-events-none overflow-hidden ${className}`}>
-      {/* Top-Left Corner Bracket */}
-      <svg className="absolute top-0 left-0 w-7 h-7 opacity-80" viewBox="0 0 28 28" fill="none">
-        <path d="M1 20 V6 L6 1 H20" stroke={strokeColor} strokeWidth="1.5" />
-        <path d="M4 14 V8 L8 4 H14" stroke={strokeColor} strokeWidth="0.75" strokeOpacity="0.6" />
-        <rect x="6" y="6" width="2.5" height="2.5" transform="rotate(45 7.25 7.25)" fill={strokeColor} />
+      {/* Top-Left Forged Brass Corner */}
+      <svg className="absolute top-0 left-0 w-6 h-6 opacity-75" viewBox="0 0 28 28" fill="none">
+        <path d="M1 18 V1 H18" stroke={strokeColor} strokeWidth="1.4" />
+        <path d="M4.5 13 V4.5 H13" stroke={strokeColor} strokeWidth="0.7" strokeOpacity="0.55" />
+        <rect x="6" y="6" width="2.2" height="2.2" transform="rotate(45 7.1 7.1)" fill={strokeColor} />
       </svg>
-      {/* Top-Right Corner Bracket */}
-      <svg className="absolute top-0 right-0 w-7 h-7 opacity-80" viewBox="0 0 28 28" fill="none">
-        <path d="M27 20 V6 L22 1 H8" stroke={strokeColor} strokeWidth="1.5" />
-        <path d="M24 14 V8 L20 4 H14" stroke={strokeColor} strokeWidth="0.75" strokeOpacity="0.6" />
-        <rect x="19.5" y="6" width="2.5" height="2.5" transform="rotate(45 20.75 7.25)" fill={strokeColor} />
+      {/* Top-Right Forged Brass Corner */}
+      <svg className="absolute top-0 right-0 w-6 h-6 opacity-75" viewBox="0 0 28 28" fill="none">
+        <path d="M27 18 V1 H10" stroke={strokeColor} strokeWidth="1.4" />
+        <path d="M23.5 13 V4.5 H15" stroke={strokeColor} strokeWidth="0.7" strokeOpacity="0.55" />
+        <rect x="19.8" y="6" width="2.2" height="2.2" transform="rotate(45 20.9 7.1)" fill={strokeColor} />
       </svg>
-      {/* Bottom-Left Corner Bracket */}
-      <svg className="absolute bottom-0 left-0 w-7 h-7 opacity-80" viewBox="0 0 28 28" fill="none">
-        <path d="M1 8 V22 L6 27 H20" stroke={strokeColor} strokeWidth="1.5" />
-        <path d="M4 14 V20 L8 24 H14" stroke={strokeColor} strokeWidth="0.75" strokeOpacity="0.6" />
-        <rect x="6" y="19.5" width="2.5" height="2.5" transform="rotate(45 7.25 20.75)" fill={strokeColor} />
+      {/* Bottom-Left Forged Brass Corner */}
+      <svg className="absolute bottom-0 left-0 w-6 h-6 opacity-75" viewBox="0 0 28 28" fill="none">
+        <path d="M1 10 V27 H18" stroke={strokeColor} strokeWidth="1.4" />
+        <path d="M4.5 15 V23.5 H13" stroke={strokeColor} strokeWidth="0.7" strokeOpacity="0.55" />
+        <rect x="6" y="19.8" width="2.2" height="2.2" transform="rotate(45 7.1 20.9)" fill={strokeColor} />
       </svg>
-      {/* Bottom-Right Corner Bracket */}
-      <svg className="absolute bottom-0 right-0 w-7 h-7 opacity-80" viewBox="0 0 28 28" fill="none">
-        <path d="M27 8 V22 L22 27 H8" stroke={strokeColor} strokeWidth="1.5" />
-        <path d="M24 14 V20 L20 24 H14" stroke={strokeColor} strokeWidth="0.75" strokeOpacity="0.6" />
-        <rect x="19.5" y="19.5" width="2.5" height="2.5" transform="rotate(45 20.75 20.75)" fill={strokeColor} />
+      {/* Bottom-Right Forged Brass Corner */}
+      <svg className="absolute bottom-0 right-0 w-6 h-6 opacity-75" viewBox="0 0 28 28" fill="none">
+        <path d="M27 10 V27 H10" stroke={strokeColor} strokeWidth="1.4" />
+        <path d="M23.5 15 V23.5 H15" stroke={strokeColor} strokeWidth="0.7" strokeOpacity="0.55" />
+        <rect x="19.8" y="19.8" width="2.2" height="2.2" transform="rotate(45 20.9 20.9)" fill={strokeColor} />
       </svg>
     </div>
   );

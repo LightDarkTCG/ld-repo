@@ -201,12 +201,12 @@ export const GameField: React.FC = () => {
   };
 
   // Common styles for slots
-  const slotBaseClass = "relative rounded-xl border-2 transition-all duration-300 cursor-pointer flex items-center justify-center group overflow-hidden shadow-lg backdrop-blur-sm";
-  const slotInactiveBase = "border-slate-700/60 bg-slate-800/50";
-  const slotInactiveCombatant = `${slotInactiveBase} hover:border-red-400/60 hover:bg-[linear-gradient(to_bottom,rgba(239,68,68,0.2)_50%,rgba(59,130,246,0.2)_50%)] hover:shadow-[0_-8px_20px_rgba(239,68,68,0.3),0_8px_20px_rgba(59,130,246,0.3)]`;
-  const slotInactiveEffect = `${slotInactiveBase} hover:border-purple-400/60 hover:bg-[linear-gradient(to_bottom,rgba(168,85,247,0.2)_50%,rgba(34,197,94,0.2)_50%)] hover:shadow-[0_-8px_20px_rgba(168,85,247,0.3),0_8px_20px_rgba(34,197,94,0.3)]`;
-  const slotInactiveDefault = `${slotInactiveBase} hover:bg-slate-700/60 hover:border-slate-500 hover:shadow-purple-500/20`;
-  const slotActiveClass = "border-yellow-400 bg-slate-700/90 shadow-[0_0_25px_rgba(250,204,21,0.35)] ring-2 ring-yellow-400/50 scale-[1.03] z-20";
+  const slotBaseClass = "relative rounded-[3px] border transition-all duration-300 cursor-pointer flex items-center justify-center group overflow-hidden shadow-md";
+  const slotInactiveBase = "border-[#c8a252]/28 bg-[#15111a]/88";
+  const slotInactiveCombatant = `${slotInactiveBase} hover:border-[#e8c367]/75 hover:bg-[#23151a]/90`;
+  const slotInactiveEffect = `${slotInactiveBase} hover:border-[#e8c367]/75 hover:bg-[#191426]/90`;
+  const slotInactiveDefault = `${slotInactiveBase} hover:bg-[#1d1724]/92 hover:border-[#c8a252]/60`;
+  const slotActiveClass = "border-[#e8c367] bg-[#241b12]/95 shadow-[0_0_20px_rgba(212,175,55,0.28)] ring-1 ring-[#e8c367]/60 scale-[1.02] z-20";
 
   // Calculate popover width and position clamped inside the board
   const CARD_WIDTH = Math.min(360, Math.max(280, boardWidth - 32));
@@ -220,17 +220,17 @@ export const GameField: React.FC = () => {
   return (
     <div className="w-full flex flex-col gap-3">
       {/* Interactive Helper Banner */}
-      <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-900/60 border border-purple-900/30 text-xs text-slate-400">
+      <div className="flex items-center justify-between px-3.5 py-2 rounded-[3px] bg-[#141019]/88 border border-[#c8a252]/28 text-xs font-lore text-[#cfc3ab]">
         <div className="flex items-center gap-2">
-          <Sparkles size={14} className="text-purple-400 animate-pulse" />
+          <Sparkles size={14} className="text-[#e8c367] shrink-0" />
           <span>Clique em qualquer área do campo para ver a explicação na hora com a seta indicativa.</span>
         </div>
         {activeTarget && (
           <button 
             onClick={() => setActiveTarget(null)}
-            className="text-purple-400 hover:text-white flex items-center gap-1 font-semibold text-[11px]"
+            className="text-[#e8c367] hover:text-[#f5ecda] flex items-center gap-1 font-cinzel font-bold uppercase tracking-wider text-[11px] cursor-pointer"
           >
-            <X size={13} /> Fechar aviso
+            <X size={13} /> Fechar
           </button>
         )}
       </div>
@@ -239,10 +239,10 @@ export const GameField: React.FC = () => {
       <div 
         ref={boardRef}
         onClick={() => setActiveTarget(null)}
-        className="relative w-full bg-[#0d0d10] rounded-2xl p-3 sm:p-5 md:p-7 shadow-2xl border-4 border-[#222228] select-none overflow-visible"
+        className="relative w-full bg-[#0b0810] rounded-[4px] p-3 sm:p-5 md:p-7 shadow-2xl border-2 border-[#c8a252]/40 select-none overflow-visible"
       >
-        {/* Decorative Grid Lines */}
-        <div className="absolute inset-0 pointer-events-none opacity-5 rounded-2xl bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:36px_36px]"></div>
+        {/* Subtle stone bevel inner rule */}
+        <div className="absolute inset-2 pointer-events-none border border-[#c8a252]/14 rounded-[2px]"></div>
 
         {/* Board Rows */}
         <div className="flex flex-col gap-3 sm:gap-4 max-w-6xl mx-auto relative z-10">
@@ -250,8 +250,8 @@ export const GameField: React.FC = () => {
           {/* ROW 1: COMBATANT ZONES */}
           <div>
             <div className="flex items-center justify-between mb-1.5 px-1">
-              <span className="text-[10px] sm:text-xs uppercase tracking-wider font-bold text-red-400/80 flex items-center gap-1.5">
-                <Sword size={12} /> Linha de Frente — Combatente / Herói (Máx. 6)
+              <span className="text-[10px] sm:text-xs font-cinzel uppercase tracking-[0.16em] font-bold text-[#e8c367] flex items-center gap-1.5">
+                <Sword size={12} className="text-[#c8a252]" /> Linha de Frente — Combatente / Herói (Máx. 6)
               </span>
             </div>
             <div className="grid grid-cols-6 gap-2 sm:gap-3 h-24 sm:h-32 md:h-40">
@@ -263,11 +263,8 @@ export const GameField: React.FC = () => {
                     onClick={(e) => handleSlotClick('combatant', e, i)}
                     className={`${slotBaseClass} ${isActive ? slotActiveClass : slotInactiveCombatant}`}
                   >
-                    <Sword className={`transition duration-300 ${isActive ? 'text-yellow-400 scale-110' : 'text-slate-600 group-hover:text-red-400 opacity-40 group-hover:opacity-100'}`} size={28} />
-                    <span className="absolute bottom-1.5 text-[9px] sm:text-[10px] uppercase font-bold text-slate-500 tracking-wider">Combat #{i + 1}</span>
-                    {isActive && (
-                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-yellow-400 animate-ping" />
-                    )}
+                    <Sword className={`transition duration-300 ${isActive ? 'text-[#e8c367] scale-110' : 'text-[#8c7f6b] group-hover:text-[#e8c367] opacity-55 group-hover:opacity-100'}`} size={26} />
+                    <span className="absolute bottom-1.5 text-[9px] sm:text-[10px] font-cinzel uppercase font-bold text-[#9c8e78] tracking-wider">Combat #{i + 1}</span>
                   </div>
                 );
               })}
@@ -277,8 +274,8 @@ export const GameField: React.FC = () => {
           {/* ROW 2: EFFECT ZONES */}
           <div>
             <div className="flex items-center justify-between mb-1.5 px-1">
-              <span className="text-[10px] sm:text-xs uppercase tracking-wider font-bold text-blue-400/80 flex items-center gap-1.5">
-                <Shield size={12} /> Retaguarda — Equipamentos & Efeitos (Máx. 6)
+              <span className="text-[10px] sm:text-xs font-cinzel uppercase tracking-[0.16em] font-bold text-[#c8a252] flex items-center gap-1.5">
+                <Shield size={12} className="text-[#c8a252]" /> Retaguarda — Equipamentos &amp; Efeitos (Máx. 6)
               </span>
             </div>
             <div className="grid grid-cols-6 gap-2 sm:gap-3 h-24 sm:h-32 md:h-40">
@@ -290,11 +287,8 @@ export const GameField: React.FC = () => {
                     onClick={(e) => handleSlotClick('effect', e, i)}
                     className={`${slotBaseClass} ${isActive ? slotActiveClass : slotInactiveEffect}`}
                   >
-                    <Shield className={`transition duration-300 ${isActive ? 'text-yellow-400 scale-110' : 'text-slate-600 group-hover:text-blue-400 opacity-40 group-hover:opacity-100'}`} size={28} />
-                    <span className="absolute bottom-1.5 text-[9px] sm:text-[10px] uppercase font-bold text-slate-500 tracking-wider">Efeito #{i + 1}</span>
-                    {isActive && (
-                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-yellow-400 animate-ping" />
-                    )}
+                    <Shield className={`transition duration-300 ${isActive ? 'text-[#e8c367] scale-110' : 'text-[#8c7f6b] group-hover:text-[#e8c367] opacity-55 group-hover:opacity-100'}`} size={26} />
+                    <span className="absolute bottom-1.5 text-[9px] sm:text-[10px] font-cinzel uppercase font-bold text-[#9c8e78] tracking-wider">Efeito #{i + 1}</span>
                   </div>
                 );
               })}
@@ -304,8 +298,8 @@ export const GameField: React.FC = () => {
           {/* ROW 3: UTILITY ZONES */}
           <div>
             <div className="flex items-center justify-between mb-1.5 px-1">
-              <span className="text-[10px] sm:text-xs uppercase tracking-wider font-bold text-slate-400/80 flex items-center gap-1.5">
-                <Layers size={12} /> Zonas de Suporte, Baralhos e Marcadores
+              <span className="text-[10px] sm:text-xs font-cinzel uppercase tracking-[0.16em] font-bold text-[#b8aa93] flex items-center gap-1.5">
+                <Layers size={12} className="text-[#c8a252]" /> Zonas de Suporte, Baralhos e Marcadores
               </span>
             </div>
             <div className="grid grid-cols-6 gap-2 sm:gap-3 h-28 sm:h-36 md:h-44">
@@ -472,7 +466,7 @@ export const GameField: React.FC = () => {
               }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="absolute z-50 bg-[#121217]/95 backdrop-blur-xl border border-purple-500/70 rounded-2xl p-4 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.85),0_0_35px_rgba(168,85,247,0.25)] text-white"
+              className="absolute z-50 bg-[#141019]/98 border border-[#c8a252]/70 rounded-[4px] p-4 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.9)] text-[#f5ecda]"
               style={{
                 left: `${cardLeft}px`,
                 ...(activeTarget.placement === 'top' 
@@ -483,15 +477,13 @@ export const GameField: React.FC = () => {
             >
               {/* Directional Arrow Pointing To The Clicked Spot */}
               {activeTarget.placement === 'top' ? (
-                // Points DOWN towards the target slot
                 <div 
-                  className="absolute -bottom-2 w-4 h-4 bg-[#121217] border-r border-b border-purple-500/70 rotate-45 shadow-lg pointer-events-none transform -translate-x-1/2"
+                  className="absolute -bottom-2 w-4 h-4 bg-[#141019] border-r border-b border-[#c8a252]/70 rotate-45 shadow-lg pointer-events-none transform -translate-x-1/2"
                   style={{ left: `${arrowOffset}px` }}
                 />
               ) : (
-                // Points UP towards the target slot
                 <div 
-                  className="absolute -top-2 w-4 h-4 bg-[#121217] border-l border-t border-purple-500/70 rotate-45 shadow-lg pointer-events-none transform -translate-x-1/2"
+                  className="absolute -top-2 w-4 h-4 bg-[#141019] border-l border-t border-[#c8a252]/70 rotate-45 shadow-lg pointer-events-none transform -translate-x-1/2"
                   style={{ left: `${arrowOffset}px` }}
                 />
               )}
@@ -499,14 +491,14 @@ export const GameField: React.FC = () => {
               {/* Card Content Header */}
               <div className="flex items-start justify-between gap-3 mb-2.5">
                 <div className="flex items-center gap-2.5">
-                  <div className={`p-2 rounded-xl shadow-md ${activeTarget.zone.color.includes('text-slate-900') ? activeTarget.zone.color : `${activeTarget.zone.color} text-white`}`}>
+                  <div className="p-2 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 text-[#e8c367]">
                     {activeTarget.zone.icon && React.createElement(activeTarget.zone.icon, { size: 18 })}
                   </div>
                   <div>
-                    <h3 className="text-sm sm:text-base font-bold text-white tracking-wide leading-tight">
+                    <h3 className="text-sm sm:text-base font-cinzel font-bold text-[#f5ecda] tracking-wide leading-tight">
                       {activeTarget.zone.title}
                     </h3>
-                    <span className="inline-block text-[10px] font-semibold text-purple-300 bg-purple-950/80 px-2 py-0.5 rounded-md border border-purple-800/50 mt-1">
+                    <span className="inline-block text-[10px] font-cinzel font-bold uppercase tracking-wider text-[#e8c367] mt-0.5">
                       {activeTarget.zone.tag}
                     </span>
                   </div>
@@ -514,7 +506,7 @@ export const GameField: React.FC = () => {
                 
                 <button 
                   onClick={() => setActiveTarget(null)}
-                  className="text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-700 p-1.5 rounded-lg transition-colors"
+                  className="text-[#b4a792] hover:text-[#f5ecda] bg-[#1c1623] hover:bg-[#282032] border border-[#c8a252]/25 p-1.5 rounded-[3px] transition-colors cursor-pointer"
                   aria-label="Fechar janela"
                   title="Fechar"
                 >
@@ -523,14 +515,14 @@ export const GameField: React.FC = () => {
               </div>
 
               {/* Card Description */}
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
+              <p className="text-xs sm:text-sm font-lore text-[#dfd4be] leading-relaxed font-normal">
                 {activeTarget.zone.description}
               </p>
 
               {/* Footer Tip */}
-              <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+              <div className="mt-3 pt-2.5 border-t border-[#c8a252]/20 flex items-center justify-between text-[10px] text-[#a79a84] font-mono">
                 <span>Clique fora para fechar</span>
-                <span className="text-purple-400 font-bold">LIGHT DARK TCG</span>
+                <span className="font-cinzel text-[#c8a252] font-bold tracking-wider">LIGHT DARK TCG</span>
               </div>
             </motion.div>
           )}

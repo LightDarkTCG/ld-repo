@@ -225,74 +225,80 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
   const renderMiniCardRow = (card: CardData, accentBorder: string) => {
     const typeBadgeColor =
       card.type === 'Herói'
-        ? 'text-red-400 bg-red-950/70 border-red-700/50'
+        ? 'text-[#f2a3a3] bg-[#2a1216] border-[#9b3a44]/60'
         : card.type === 'Combatente'
-        ? 'text-blue-400 bg-blue-950/70 border-blue-700/50'
+        ? 'text-[#a8c5eb] bg-[#131d2c] border-[#4b72a6]/50'
         : card.type === 'Equipamento'
-        ? 'text-green-400 bg-green-950/70 border-green-700/50'
+        ? 'text-[#86efac] bg-[#12261e] border-[#34d399]/40'
         : card.type === 'Token'
-        ? 'text-yellow-400 bg-yellow-950/70 border-yellow-600/50'
-        : 'text-purple-400 bg-purple-950/70 border-purple-700/50';
+        ? 'text-[#e8c367] bg-[#241b10] border-[#c8a252]/50'
+        : 'text-[#d8c4f2] bg-[#1e1529] border-[#8b6bbf]/45';
 
     return (
       <div
         key={`${card.code}_${card.name}`}
         onClick={() => onInspectCard(card)}
-        className={`p-2 rounded-xl bg-slate-900/90 border ${accentBorder} hover:brightness-110 transition cursor-pointer flex items-center justify-between gap-2 group`}
+        className={`p-2 rounded-[2px] bg-[#0c0910] border ${accentBorder} hover:border-[#e8c367]/65 hover:bg-[#17121e] transition cursor-pointer flex items-center justify-between gap-2 group`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-12 rounded-lg bg-slate-950 border border-slate-800 overflow-hidden shrink-0">
+          <div className="w-9 h-12 rounded-[2px] bg-[#09070c] border border-[#c8a252]/25 overflow-hidden shrink-0">
             {card.imageUrl ? (
               <img src={card.imageUrl} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-[8px] font-bold text-yellow-400">
+              <div className="w-full h-full flex items-center justify-center text-[8px] font-cinzel font-bold text-[#e8c367]">
                 {card.type.slice(0, 3)}
               </div>
             )}
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-bold text-white truncate group-hover:text-purple-300 transition">
+            <div className="text-xs font-cinzel font-bold text-[#f5ecda] truncate group-hover:text-[#e8c367] transition">
               {card.name}
             </div>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${typeBadgeColor}`}>
+              <span className={`text-[9px] font-cinzel font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[2px] border ${typeBadgeColor}`}>
                 {card.type}
               </span>
-              <span className="text-[10px] font-mono text-yellow-400 font-bold">CT {card.ct ?? 0}</span>
+              <span className="text-[10px] font-mono text-[#e8c367] font-bold">CT {card.ct ?? 0}</span>
             </div>
           </div>
         </div>
-        <Eye size={14} className="text-slate-500 group-hover:text-white shrink-0" />
+        <Eye size={14} className="text-[#8e8270] group-hover:text-[#e8c367] shrink-0 transition" />
       </div>
     );
   };
 
   return (
-    <div className="w-full h-full overflow-y-auto p-3 sm:p-6 bg-[#0a0a0f] space-y-6">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="w-full h-full min-w-0 overflow-y-auto p-3 sm:p-6 bg-[#09070c] space-y-5">
+      <div className="max-w-7xl mx-auto space-y-5 min-w-0">
         {/* Topo Explicativo */}
-        <div className="bg-gradient-to-r from-purple-950/60 via-slate-900 to-cyan-950/60 border border-purple-500/30 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-300">
-              <GitCompare size={24} />
+        <div className="bg-[#120e17] border border-[#c8a252]/35 rounded-[3px] p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="p-3 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 text-[#e8c367] shrink-0">
+              <GitCompare size={22} />
             </div>
-            <div>
-              <h3 className="text-lg sm:text-xl font-black text-white uppercase tracking-wider">
+            <div className="min-w-0">
+              <span className="block text-[9px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#c8a252]">
+                Análise Comparativa · Grimórios
+              </span>
+              <h3 className="text-base sm:text-xl font-cinzel font-black text-[#f5ecda] uppercase tracking-wider">
                 Comparador Oficial de Decks
               </h3>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs font-lore text-[#b8aa93] mt-0.5">
                 Compare dois decks lado a lado: analise cartas em comum, diferenças exclusivas, curva de CT e proporção de tipos.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 bg-slate-950/80 border border-slate-800 px-4 py-2.5 rounded-xl">
-            <div className="text-right">
-              <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+          <div className="flex items-center gap-3 bg-[#0c0910] border border-[#c8a252]/35 px-4 py-2.5 rounded-[3px] shrink-0">
+            <div className="text-left md:text-right">
+              <span className="text-[9px] font-cinzel uppercase tracking-[0.18em] text-[#b8aa93] font-bold block">
                 Semelhança entre as Listas
               </span>
-              <span className="text-lg font-black text-emerald-400 font-mono">
-                {analysis.similarityPct}% ({analysis.common.length} cartas em comum)
+              <span className="text-base sm:text-lg font-mono font-black text-[#6ee7b7]">
+                {analysis.similarityPct}%{' '}
+                <span className="text-xs font-lore font-normal text-[#dfd4be]">
+                  ({analysis.common.length} em comum)
+                </span>
               </span>
             </div>
           </div>
@@ -301,19 +307,19 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
         {/* Seletores Lado a Lado: Deck A vs Deck B */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* SELETOR DECK A */}
-          <div className="bg-slate-900/90 border border-purple-500/40 rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-md bg-purple-600 text-white text-xs font-black">
-                  DECK A
+          <div className="bg-[#120e17] border border-[#c8a252]/45 rounded-[3px] p-4 space-y-3 shadow-[0_8px_28px_rgba(0,0,0,0.55)]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#c8a252]/25 pb-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-2.5 py-0.5 rounded-[2px] bg-[#c8a252] text-[#0b090e] text-[10px] font-cinzel font-black uppercase tracking-wider shrink-0">
+                  Deck A
                 </span>
-                <h4 className="font-bold text-white text-sm truncate">{deckA.title}</h4>
+                <h4 className="font-cinzel font-bold text-[#f5ecda] text-sm truncate">{deckA.title}</h4>
               </div>
               <button
                 type="button"
                 disabled={deckA.main.length === 0}
                 onClick={() => onLoadDeckIntoBuilder(deckA.main, deckA.side)}
-                className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-purple-950 hover:bg-purple-800 text-purple-200 border border-purple-600/40 transition"
+                className="text-[10px] font-cinzel font-bold uppercase tracking-wider px-2.5 py-1 rounded-[2px] bg-[#1e170f] hover:bg-[#2c2114] disabled:opacity-40 text-[#e8c367] border border-[#c8a252]/45 transition cursor-pointer shrink-0"
               >
                 Editar no Construtor
               </button>
@@ -329,10 +335,10 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                     side: currentSideDeck
                   })
                 }
-                className="px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-purple-300 flex items-center justify-center gap-1.5 transition"
+                className="px-3 py-2 rounded-[2px] bg-[#0c0910] hover:bg-[#1e170f] border border-[#c8a252]/35 text-[11px] font-cinzel font-bold text-[#e8c367] flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 <Layers size={13} />
-                <span>Usar Deck Atual ({currentMainDeck.length})</span>
+                <span className="truncate">Deck Atual ({currentMainDeck.length})</span>
               </button>
 
               <select
@@ -346,7 +352,7 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                     setDeckA({ title: saved.name, main: rec.main, side: rec.side });
                   }
                 }}
-                className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
+                className="bg-[#0c0910] border border-[#c8a252]/30 rounded-[2px] px-2.5 py-2 text-xs font-lore text-[#f5ecda] outline-none focus:border-[#e8c367]"
               >
                 <option value="">Meus Decks na Nuvem...</option>
                 {cloudDecks.map((d) => (
@@ -364,7 +370,7 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                   const st = getStructuralDeck(val, allCards);
                   setDeckA({ title: `Estrutural: ${val}`, main: st.mainDeck, side: st.sideDeck });
                 }}
-                className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
+                className="bg-[#0c0910] border border-[#c8a252]/30 rounded-[2px] px-2.5 py-2 text-xs font-lore text-[#f5ecda] outline-none focus:border-[#e8c367]"
               >
                 <option value="">Deck Estrutural...</option>
                 {STRUCTURAL_OPTIONS.map((opt) => (
@@ -381,12 +387,12 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                 value={codeInputA}
                 onChange={(e) => setCodeInputA(e.target.value)}
                 placeholder="Ou cole um código LDT:... para o Deck A"
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white outline-none focus:border-purple-500"
+                className="flex-1 min-w-0 bg-[#09070c] border border-[#c8a252]/28 rounded-[2px] px-3 py-1.5 text-xs font-mono text-[#f5ecda] placeholder:text-[#7c7060] outline-none focus:border-[#e8c367]"
               />
               <button
                 type="button"
                 onClick={() => handleLoadCode('A')}
-                className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold"
+                className="px-3.5 py-1.5 rounded-[2px] ld-forged-cta text-[11px] font-cinzel font-bold uppercase tracking-wider cursor-pointer shrink-0"
               >
                 Carregar
               </button>
@@ -394,19 +400,19 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
           </div>
 
           {/* SELETOR DECK B */}
-          <div className="bg-slate-900/90 border border-cyan-500/40 rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-md bg-cyan-600 text-slate-950 text-xs font-black">
-                  DECK B
+          <div className="bg-[#120e17] border border-[#a84452]/50 rounded-[3px] p-4 space-y-3 shadow-[0_8px_28px_rgba(0,0,0,0.55)]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#a84452]/30 pb-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-2.5 py-0.5 rounded-[2px] bg-[#7f2634] border border-[#d97785]/45 text-[#f5ecda] text-[10px] font-cinzel font-black uppercase tracking-wider shrink-0">
+                  Deck B
                 </span>
-                <h4 className="font-bold text-white text-sm truncate">{deckB.title}</h4>
+                <h4 className="font-cinzel font-bold text-[#f5ecda] text-sm truncate">{deckB.title}</h4>
               </div>
               <button
                 type="button"
                 disabled={deckB.main.length === 0}
                 onClick={() => onLoadDeckIntoBuilder(deckB.main, deckB.side)}
-                className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-cyan-950 hover:bg-cyan-800 text-cyan-200 border border-cyan-600/40 transition"
+                className="text-[10px] font-cinzel font-bold uppercase tracking-wider px-2.5 py-1 rounded-[2px] bg-[#2a1218] hover:bg-[#3b1922] disabled:opacity-40 text-[#f2b3bc] border border-[#a84452]/50 transition cursor-pointer shrink-0"
               >
                 Editar no Construtor
               </button>
@@ -422,10 +428,10 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                     side: currentSideDeck
                   })
                 }
-                className="px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-cyan-300 flex items-center justify-center gap-1.5 transition"
+                className="px-3 py-2 rounded-[2px] bg-[#0c0910] hover:bg-[#2a1218] border border-[#a84452]/40 text-[11px] font-cinzel font-bold text-[#f2b3bc] flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 <Layers size={13} />
-                <span>Usar Deck Atual ({currentMainDeck.length})</span>
+                <span className="truncate">Deck Atual ({currentMainDeck.length})</span>
               </button>
 
               <select
@@ -439,7 +445,7 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                     setDeckB({ title: saved.name, main: rec.main, side: rec.side });
                   }
                 }}
-                className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
+                className="bg-[#0c0910] border border-[#a84452]/35 rounded-[2px] px-2.5 py-2 text-xs font-lore text-[#f5ecda] outline-none focus:border-[#d97785]"
               >
                 <option value="">Meus Decks na Nuvem...</option>
                 {cloudDecks.map((d) => (
@@ -457,7 +463,7 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                   const st = getStructuralDeck(val, allCards);
                   setDeckB({ title: `Estrutural: ${val}`, main: st.mainDeck, side: st.sideDeck });
                 }}
-                className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
+                className="bg-[#0c0910] border border-[#a84452]/35 rounded-[2px] px-2.5 py-2 text-xs font-lore text-[#f5ecda] outline-none focus:border-[#d97785]"
               >
                 <option value="">Deck Estrutural...</option>
                 {STRUCTURAL_OPTIONS.map((opt) => (
@@ -474,12 +480,12 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                 value={codeInputB}
                 onChange={(e) => setCodeInputB(e.target.value)}
                 placeholder="Ou cole um código LDT:... para o Deck B"
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white outline-none focus:border-cyan-500"
+                className="flex-1 min-w-0 bg-[#09070c] border border-[#a84452]/30 rounded-[2px] px-3 py-1.5 text-xs font-mono text-[#f5ecda] placeholder:text-[#7c7060] outline-none focus:border-[#d97785]"
               />
               <button
                 type="button"
                 onClick={() => handleLoadCode('B')}
-                className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 text-xs font-black"
+                className="px-3.5 py-1.5 rounded-[2px] bg-[#6e1f2c] hover:bg-[#8a2838] border border-[#d97785]/50 text-[#f5ecda] text-[11px] font-cinzel font-bold uppercase tracking-wider transition cursor-pointer shrink-0"
               >
                 Carregar
               </button>
@@ -490,13 +496,13 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
         {/* Painel de Métricas e Curva de CT Comparada */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Resumo Numérico */}
-          <div className="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-2">
-              <BarChart3 size={15} className="text-purple-400" />
+          <div className="lg:col-span-5 bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-4 space-y-3">
+            <h4 className="text-xs font-cinzel font-black uppercase tracking-[0.16em] text-[#e8c367] flex items-center gap-2 border-b border-[#c8a252]/20 pb-2.5">
+              <BarChart3 size={15} className="text-[#c8a252]" />
               <span>Comparativo de Estrutura</span>
             </h4>
 
-            <div className="space-y-2 text-xs">
+            <div className="space-y-1.5 text-xs">
               {[
                 {
                   label: 'Herói Principal',
@@ -504,7 +510,7 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                   valB: analysis.statsB.hero?.name || 'Nenhum'
                 },
                 {
-                  label: 'Total Principal / Side',
+                  label: 'Principal / Side',
                   valA: `${deckA.main.length} / ${deckA.side.length}`,
                   valB: `${deckB.main.length} / ${deckB.side.length}`
                 },
@@ -514,9 +520,9 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                   valB: analysis.statsB.avgCt
                 },
                 {
-                  label: 'Média ATK / VIDA (Unidades)',
-                  valA: `${analysis.statsA.avgAtk} ATK / ${analysis.statsA.avgDef} VIDA`,
-                  valB: `${analysis.statsB.avgAtk} ATK / ${analysis.statsB.avgDef} VIDA`
+                  label: 'Média ATK / VIDA',
+                  valA: `${analysis.statsA.avgAtk} / ${analysis.statsA.avgDef}`,
+                  valB: `${analysis.statsB.avgAtk} / ${analysis.statsB.avgDef}`
                 },
                 {
                   label: 'Combatentes',
@@ -541,35 +547,35 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
               ].map((row, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 items-center bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2"
+                  className="grid grid-cols-12 items-center bg-[#0c0910] border border-[#c8a252]/18 rounded-[2px] px-3 py-2"
                 >
-                  <span className="col-span-4 font-bold text-purple-300 truncate">{row.valA}</span>
-                  <span className="col-span-4 text-center text-[11px] text-slate-400 font-semibold">
+                  <span className="col-span-4 font-mono font-bold text-[#e8c367] truncate">{row.valA}</span>
+                  <span className="col-span-4 text-center text-[11px] font-lore text-[#b8aa93]">
                     {row.label}
                   </span>
-                  <span className="col-span-4 font-bold text-cyan-300 text-right truncate">{row.valB}</span>
+                  <span className="col-span-4 font-mono font-bold text-[#f2a3ae] text-right truncate">{row.valB}</span>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Curva de CT Dupla */}
-          <div className="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-4">
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-300">
+          <div className="lg:col-span-7 bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-4 flex flex-col justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-[#c8a252]/20 pb-2.5">
+              <h4 className="text-xs font-cinzel font-black uppercase tracking-[0.16em] text-[#e8c367]">
                 Curva de Custo (CT) Lado a Lado
               </h4>
-              <div className="flex items-center gap-4 text-xs font-bold">
-                <span className="flex items-center gap-1.5 text-purple-300">
-                  <span className="w-3 h-3 rounded-xs bg-purple-500 inline-block" /> Deck A
+              <div className="flex items-center gap-4 text-[11px] font-cinzel font-bold uppercase tracking-wider">
+                <span className="flex items-center gap-1.5 text-[#e8c367]">
+                  <span className="w-3 h-3 rounded-[2px] bg-[#c8a252] inline-block" /> Deck A
                 </span>
-                <span className="flex items-center gap-1.5 text-cyan-300">
-                  <span className="w-3 h-3 rounded-xs bg-cyan-400 inline-block" /> Deck B
+                <span className="flex items-center gap-1.5 text-[#f2a3ae]">
+                  <span className="w-3 h-3 rounded-[2px] bg-[#b44353] inline-block" /> Deck B
                 </span>
               </div>
             </div>
 
-            <div className="h-48 flex items-end gap-1.5 sm:gap-2 pt-6 pb-2 px-2">
+            <div className="h-52 flex items-end gap-1 sm:gap-2 pt-6 pb-2 px-1 sm:px-2">
               {[...Array(13)].map((_, ctIdx) => {
                 const cA = analysis.statsA.ctCurve[ctIdx] || 0;
                 const cB = analysis.statsB.ctCurve[ctIdx] || 0;
@@ -582,32 +588,32 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
                 const hB = (cB / maxVal) * 100;
 
                 return (
-                  <div key={ctIdx} className="flex-1 flex flex-col items-center h-full justify-end">
-                    <div className="w-full flex-1 flex items-end justify-center gap-0.5 bg-slate-950/60 rounded-t-md p-0.5">
+                  <div key={ctIdx} className="flex-1 flex flex-col items-center h-full justify-end min-w-0">
+                    <div className="w-full flex-1 flex items-end justify-center gap-0.5 bg-[#0c0910] border border-[#c8a252]/12 rounded-t-[2px] p-0.5">
                       <div className="flex-1 h-full flex flex-col justify-end items-center relative">
                         {cA > 0 && (
-                          <span className="text-[9px] font-mono font-bold text-purple-300 mb-0.5">
+                          <span className="text-[9px] font-mono font-bold text-[#e8c367] mb-0.5">
                             {cA}
                           </span>
                         )}
                         <div
-                          className="w-full bg-purple-500 rounded-t-xs transition-all"
+                          className="w-full bg-gradient-to-t from-[#9a7630] to-[#e8c367] rounded-t-[1px] transition-all"
                           style={{ height: `${Math.max(cA > 0 ? 6 : 0, hA)}%` }}
                         />
                       </div>
                       <div className="flex-1 h-full flex flex-col justify-end items-center relative">
                         {cB > 0 && (
-                          <span className="text-[9px] font-mono font-bold text-cyan-300 mb-0.5">
+                          <span className="text-[9px] font-mono font-bold text-[#f2a3ae] mb-0.5">
                             {cB}
                           </span>
                         )}
                         <div
-                          className="w-full bg-cyan-400 rounded-t-xs transition-all"
+                          className="w-full bg-gradient-to-t from-[#6e1f2c] to-[#d96a7a] rounded-t-[1px] transition-all"
                           style={{ height: `${Math.max(cB > 0 ? 6 : 0, hB)}%` }}
                         />
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-400 mt-1.5 border-t border-slate-800 w-full text-center pt-1">
+                    <span className="text-[10px] font-mono text-[#b8aa93] mt-1.5 border-t border-[#c8a252]/25 w-full text-center pt-1">
                       {ctIdx === 12 ? '12+' : ctIdx}
                     </span>
                   </div>
@@ -620,74 +626,74 @@ export const DeckComparatorView: React.FC<DeckComparatorProps> = ({
         {/* 3 Colunas de Cartas: Exclusivas Deck A | Núcleo em Comum | Exclusivas Deck B */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Exclusivas A */}
-          <div className="bg-slate-900/70 border border-purple-500/30 rounded-2xl p-4 flex flex-col max-h-[540px]">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+          <div className="bg-[#120e17] border border-[#c8a252]/40 rounded-[3px] p-4 flex flex-col max-h-[540px]">
+            <div className="flex items-center justify-between border-b border-[#c8a252]/25 pb-3 mb-3">
               <div>
-                <h4 className="text-sm font-black text-purple-300 uppercase">
+                <h4 className="text-xs sm:text-sm font-cinzel font-black text-[#e8c367] uppercase tracking-wider">
                   Exclusivas do Deck A
                 </h4>
-                <p className="text-[11px] text-slate-400">Cartas ausentes no Deck B</p>
+                <p className="text-[11px] font-lore text-[#b8aa93]">Cartas ausentes no Deck B</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-purple-950 border border-purple-500/40 text-purple-200 font-mono font-bold text-xs">
+              <span className="px-2.5 py-1 rounded-[2px] bg-[#1e170f] border border-[#c8a252]/45 text-[#e8c367] font-mono font-bold text-xs">
                 {analysis.onlyA.length}
               </span>
             </div>
             <div className="flex-1 overflow-y-auto space-y-2 pr-1">
               {analysis.onlyA.length === 0 ? (
-                <p className="text-xs text-slate-500 italic py-8 text-center">
+                <p className="text-xs font-lore text-[#8e8270] italic py-8 text-center">
                   Nenhuma carta exclusiva no Deck A.
                 </p>
               ) : (
-                analysis.onlyA.map((c) => renderMiniCardRow(c, 'border-purple-800/50'))
+                analysis.onlyA.map((c) => renderMiniCardRow(c, 'border-[#c8a252]/30'))
               )}
             </div>
           </div>
 
           {/* Em Comum */}
-          <div className="bg-slate-900/70 border border-emerald-500/30 rounded-2xl p-4 flex flex-col max-h-[540px]">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+          <div className="bg-[#120e17] border border-[#34d399]/35 rounded-[3px] p-4 flex flex-col max-h-[540px]">
+            <div className="flex items-center justify-between border-b border-[#34d399]/25 pb-3 mb-3">
               <div>
-                <h4 className="text-sm font-black text-emerald-300 uppercase flex items-center gap-1.5">
-                  <CheckCircle2 size={15} className="text-emerald-400" />
+                <h4 className="text-xs sm:text-sm font-cinzel font-black text-[#6ee7b7] uppercase tracking-wider flex items-center gap-1.5">
+                  <CheckCircle2 size={15} className="text-[#6ee7b7]" />
                   <span>Cartas em Comum</span>
                 </h4>
-                <p className="text-[11px] text-slate-400">Núcleo compartilhado pelos dois decks</p>
+                <p className="text-[11px] font-lore text-[#b8aa93]">Núcleo compartilhado pelos dois decks</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-500/40 text-emerald-200 font-mono font-bold text-xs">
+              <span className="px-2.5 py-1 rounded-[2px] bg-[#12261e] border border-[#34d399]/40 text-[#86efac] font-mono font-bold text-xs">
                 {analysis.common.length}
               </span>
             </div>
             <div className="flex-1 overflow-y-auto space-y-2 pr-1">
               {analysis.common.length === 0 ? (
-                <p className="text-xs text-slate-500 italic py-8 text-center">
+                <p className="text-xs font-lore text-[#8e8270] italic py-8 text-center">
                   Os dois decks não possuem cartas em comum.
                 </p>
               ) : (
-                analysis.common.map((c) => renderMiniCardRow(c, 'border-emerald-800/50'))
+                analysis.common.map((c) => renderMiniCardRow(c, 'border-[#34d399]/30'))
               )}
             </div>
           </div>
 
           {/* Exclusivas B */}
-          <div className="bg-slate-900/70 border border-cyan-500/30 rounded-2xl p-4 flex flex-col max-h-[540px]">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+          <div className="bg-[#120e17] border border-[#a84452]/45 rounded-[3px] p-4 flex flex-col max-h-[540px]">
+            <div className="flex items-center justify-between border-b border-[#a84452]/30 pb-3 mb-3">
               <div>
-                <h4 className="text-sm font-black text-cyan-300 uppercase">
+                <h4 className="text-xs sm:text-sm font-cinzel font-black text-[#f2a3ae] uppercase tracking-wider">
                   Exclusivas do Deck B
                 </h4>
-                <p className="text-[11px] text-slate-400">Cartas ausentes no Deck A</p>
+                <p className="text-[11px] font-lore text-[#b8aa93]">Cartas ausentes no Deck A</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-cyan-950 border border-cyan-500/40 text-cyan-200 font-mono font-bold text-xs">
+              <span className="px-2.5 py-1 rounded-[2px] bg-[#2a1218] border border-[#a84452]/45 text-[#f2b3bc] font-mono font-bold text-xs">
                 {analysis.onlyB.length}
               </span>
             </div>
             <div className="flex-1 overflow-y-auto space-y-2 pr-1">
               {analysis.onlyB.length === 0 ? (
-                <p className="text-xs text-slate-500 italic py-8 text-center">
+                <p className="text-xs font-lore text-[#8e8270] italic py-8 text-center">
                   Nenhuma carta exclusiva no Deck B.
                 </p>
               ) : (
-                analysis.onlyB.map((c) => renderMiniCardRow(c, 'border-cyan-800/50'))
+                analysis.onlyB.map((c) => renderMiniCardRow(c, 'border-[#a84452]/35'))
               )}
             </div>
           </div>

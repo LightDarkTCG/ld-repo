@@ -3860,26 +3860,34 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
   }
 
   return (
-    <div data-tour-id="tour-tournament-main" className="fixed inset-0 z-[100] flex flex-col bg-[#05030a] text-slate-200 font-sans animate-in fade-in duration-200 overflow-hidden">
+    <div
+      data-tour-id="tour-tournament-main"
+      className="fixed inset-0 z-[100] flex flex-col bg-[#09070c] text-[#ece2ce] font-sans animate-in fade-in duration-200 overflow-hidden"
+      style={{ backgroundImage: 'var(--ld-tex-stone)', backgroundSize: '360px' }}
+    >
       {isTopBarMinimized ? (
-        <div className="bg-[#080612] border-b border-amber-500/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-30 shadow-md">
+        <div className="bg-[#110d16] border-b border-[#c8a252]/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-30 shadow-md">
           <button
             type="button"
             onClick={() => setIsTopBarMinimized(false)}
-            className="px-4 py-0.5 rounded-full bg-purple-950/80 hover:bg-purple-900 border border-amber-500/45 text-amber-300 hover:text-white transition flex items-center gap-1.5 text-[10px] font-cyber font-bold uppercase tracking-wider shadow cursor-pointer"
+            className="arena-btn px-4 py-1 rounded-[2px] bg-[#1a1420] hover:bg-[#241c2c] border border-[#c8a252]/45 text-[#e8c367] hover:text-[#fff6dc] transition flex items-center gap-1.5 text-[10px] font-cinzel font-bold uppercase tracking-[0.16em] shadow cursor-pointer"
             title="Expandir barra superior de Torneios"
           >
-            <ChevronDown size={15} className="text-amber-400 animate-bounce" />
+            <ChevronDown size={14} className="text-[#d4af37]" />
+            <span>Expandir Barra</span>
           </button>
         </div>
       ) : (
         <>
           {/* HEADER */}
-          <div className={`p-4 flex flex-wrap justify-between items-center shadow-[0_10px_30px_rgba(0,0,0,0.85)] shrink-0 gap-3 border-b ${
-            isOfficial 
-              ? 'bg-gradient-to-r from-amber-950/60 via-[#090614] to-[#05030a] border-amber-500/50' 
-              : 'bg-[#080612] border-purple-500/35'
-          }`}>
+          <div
+            className={`p-4 flex flex-wrap justify-between items-center shadow-[0_10px_30px_rgba(0,0,0,0.85)] shrink-0 gap-3 border-b ${
+              isOfficial
+                ? 'bg-gradient-to-r from-[#261a0e]/95 via-[#140f19] to-[#0c0910] border-[#d4af37]/50'
+                : 'bg-gradient-to-r from-[#16111c] via-[#120e17] to-[#0c0910] border-[#c8a252]/35'
+            }`}
+            style={{ backgroundImage: 'var(--ld-tex-marble-dark)', backgroundSize: 'cover' }}
+          >
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -3887,49 +3895,49 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                   setIsInviteLinkMode(false);
                   setViewMode('hub');
                 }}
-                className="cyber-arcane-btn px-2.5 py-2 bg-[#0d0a1a] hover:bg-purple-950/70 border border-purple-500/40 text-slate-200 hover:text-amber-300 text-xs font-bold flex items-center gap-1 shrink-0 transition cursor-pointer"
+                className="arena-btn px-2.5 py-2 rounded-[2px] bg-[#14101a] hover:bg-[#221a28] border border-[#c8a252]/40 text-[#e8dec9] hover:text-[#f6dfa2] text-xs font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 shrink-0 transition cursor-pointer"
                 title="Voltar para Todos os Torneios, Ligas & Jogos Ao Vivo"
               >
                 <ChevronLeft size={16} />
                 <span className="hidden sm:inline">Torneios</span>
               </button>
-              <div className={`cyber-arcane-btn w-10 h-10 flex items-center justify-center shrink-0 border ${
-                isOfficial 
-                  ? 'bg-gradient-to-br from-amber-500 to-yellow-500 text-slate-950 border-amber-300 shadow-md shadow-amber-950/60' 
-                  : 'bg-purple-900/60 text-purple-300 border-purple-500/40'
+              <div className={`w-10 h-10 rounded-[2px] flex items-center justify-center shrink-0 border ${
+                isOfficial
+                  ? 'bg-gradient-to-br from-[#e2be67] to-[#b88b32] text-[#140e07] border-[#f4dc9b]/70 shadow-md shadow-black/60'
+                  : 'bg-[#1a1420] text-[#e2be67] border-[#c8a252]/45'
               }`}>
-                <Crown size={22} className={isOfficial ? 'fill-slate-950' : 'fill-purple-400'} />
+                <Crown size={20} className={isOfficial ? 'fill-[#140e07]' : ''} />
               </div>
               <div>
-                <span className="block text-[9px] font-mono uppercase tracking-[0.22em] text-cyan-400">
+                <span className="block text-[9px] font-cinzel uppercase tracking-[0.22em] text-[#d8b45c]">
                   {canConfigure
-                    ? 'COLISEU COMPETITIVO // PAINEL DO ORGANIZADOR'
-                    : 'COLISEU COMPETITIVO // INSCRIÇÃO & ACOMPANHAMENTO DE JOGADORES'}
+                    ? 'Coliseu Competitivo • Painel do Organizador'
+                    : 'Coliseu Competitivo • Inscrição & Acompanhamento'}
                 </span>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-lg sm:text-xl font-cinzel font-black text-white tracking-wider truncate max-w-[200px] sm:max-w-md">
+                  <h2 className="text-lg sm:text-xl font-cinzel font-bold text-[#f5ecda] tracking-wider truncate max-w-[200px] sm:max-w-md">
                     {name || 'Torneio Light Dark TCG'}
                   </h2>
                   {isOfficial ? (
-                    <span className="cyber-arcane-btn px-2 py-0.5 text-[10px] font-mono font-black uppercase tracking-wider bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-sm flex items-center gap-1">
-                      <Crown size={10} className="fill-slate-950" /> Oficial
+                    <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-cinzel font-black uppercase tracking-wider bg-gradient-to-r from-[#e2be67] to-[#b88b32] text-[#140e07] shadow-sm flex items-center gap-1">
+                      <Crown size={10} className="fill-[#140e07]" /> Oficial
                     </span>
                   ) : (
-                    <span className="cyber-arcane-btn px-2 py-0.5 text-[10px] font-mono font-bold bg-[#0d0a1a] text-slate-300 border border-purple-500/35">
+                    <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider bg-[#1a1420] text-[#d9ccb2] border border-[#c8a252]/35">
                       Comunitário
                     </span>
                   )}
                   {!canConfigure && (
-                    <span className="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 text-[10px] font-mono font-bold uppercase">
-                      Acesso Convidado / Jogador
+                    <span className="px-2 py-0.5 rounded-[2px] bg-[#2a131a] border border-[#c8a252]/40 text-[#f3d997] text-[10px] font-cinzel font-bold uppercase tracking-wider">
+                      Acesso Convidado
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5 flex-wrap">
-                  <span>Código: <b className="font-mono text-amber-300">{tournamentId.split('_').slice(-1)[0]}</b></span>
+                <div className="flex items-center gap-2 text-[11px] text-[#b8aa93] mt-0.5 flex-wrap font-lore">
+                  <span>Código: <b className="font-mono text-[#e8c367]">{tournamentId.split('_').slice(-1)[0]}</b></span>
                   <span>•</span>
-                  <span className="text-purple-300 font-semibold">{formatLabelMap[format] || format}</span>
-                  {isSavingCloud && <span className="text-amber-400 text-[10px] flex items-center gap-1">• Salvando na nuvem...</span>}
+                  <span className="text-[#dfd4be] font-semibold">{formatLabelMap[format] || format}</span>
+                  {isSavingCloud && <span className="text-[#e8c367] text-[10px] flex items-center gap-1">• Salvando na nuvem...</span>}
                 </div>
               </div>
             </div>
@@ -3946,10 +3954,10 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                       setActiveTab('participants');
                     }
                   }}
-                  className={`cyber-arcane-btn px-2.5 py-1.5 text-[11px] font-cyber font-bold uppercase tracking-wider transition flex items-center gap-1.5 border ${
+                  className={`arena-btn px-2.5 py-1.5 rounded-[2px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 border cursor-pointer ${
                     isInviteLinkMode
-                      ? 'bg-amber-500 text-slate-950 border-amber-300 font-black'
-                      : 'bg-[#0d0a1a] hover:bg-purple-950/60 text-cyan-300 border-cyan-500/40'
+                      ? 'bg-[#d4af37] text-[#140e07] border-[#f4dc9b] font-black'
+                      : 'bg-[#14101a] hover:bg-[#221a28] text-[#e8c367] border-[#c8a252]/40'
                   }`}
                   title={
                     isInviteLinkMode
@@ -3967,8 +3975,8 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
               {/* Botão / Status de Vincular Conta */}
               {user ? (
                 myLinkedParticipant ? (
-                  <div 
-                    className="cyber-arcane-btn hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 text-xs font-cyber font-bold uppercase tracking-wider"
+                  <div
+                    className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[#10241c] border border-emerald-500/45 text-emerald-300 text-xs font-cinzel font-bold uppercase tracking-wider"
                     title={`Inscrito e vinculado como ${myLinkedParticipant.name}. Resultados serão gravados no seu histórico!`}
                   >
                     <CheckCircle size={13} className="text-emerald-400" />
@@ -3977,7 +3985,7 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                 ) : (
                   <button
                     onClick={() => setShowPickParticipantModal(true)}
-                    className="cyber-arcane-btn px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-cyber font-bold uppercase tracking-wider text-xs transition flex items-center gap-1.5 shadow-md shadow-emerald-950/40 active:scale-95"
+                    className="arena-btn px-3 py-1.5 rounded-[2px] bg-[#163125] hover:bg-[#1e4232] border border-emerald-400/50 text-emerald-200 font-cinzel font-bold uppercase tracking-wider text-xs transition flex items-center gap-1.5 shadow-md active:scale-95 cursor-pointer"
                     title="Entrar no campeonato ou vincular sua conta a um participante"
                   >
                     <Link2 size={13} />
@@ -3987,10 +3995,10 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
               ) : (
                 <button
                   onClick={onOpenAuth}
-                  className="cyber-arcane-btn px-3 py-1.5 bg-[#0d0a1a] hover:bg-purple-950/60 text-purple-300 hover:text-white font-cyber font-bold uppercase tracking-wider text-xs transition flex items-center gap-1.5 border border-purple-500/40 active:scale-95"
+                  className="arena-btn px-3 py-1.5 rounded-[2px] bg-[#14101a] hover:bg-[#221a28] text-[#e8dec9] hover:text-[#f6dfa2] font-cinzel font-bold uppercase tracking-wider text-xs transition flex items-center gap-1.5 border border-[#c8a252]/40 active:scale-95 cursor-pointer"
                   title="Faça login com sua conta para entrar e salvar resultados no seu histórico"
                 >
-                  <LogIn size={13} />
+                  <LogIn size={13} className="text-[#d4af37]" />
                   <span className="hidden sm:inline">Entrar na Conta</span>
                 </button>
               )}
@@ -4003,20 +4011,20 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
                   }
                   setShowShareModal(true);
                 }}
-                className="cyber-arcane-btn px-3 py-1.5 bg-purple-700 hover:bg-purple-600 text-white border border-amber-400/40 font-cyber font-bold uppercase tracking-wider text-xs transition flex items-center gap-1.5 shadow-md shadow-purple-950/40 active:scale-95"
+                className="arena-btn px-3 py-1.5 rounded-[2px] bg-[#3b151e] hover:bg-[#4e1c28] text-[#f5ecda] border border-[#c8a252]/50 font-cinzel font-bold uppercase tracking-wider text-xs transition flex items-center gap-1.5 shadow-md active:scale-95 cursor-pointer"
                 title="Gerar link de convite para jogadores entrarem no campeonato"
               >
-                <Share2 size={14} />
+                <Share2 size={14} className="text-[#e8c367]" />
                 <span className="hidden sm:inline">Link de Convite</span>
               </button>
 
               {/* Botão Ver Meu Histórico de Campeonatos */}
               <button
                 onClick={() => setShowHistoryModal(true)}
-                className="cyber-arcane-btn px-3 py-1.5 bg-[#0d0a1a] hover:bg-purple-950/50 text-slate-300 hover:text-white font-cyber font-bold uppercase tracking-wider text-xs transition flex items-center gap-1.5 border border-amber-500/35 active:scale-95"
+                className="arena-btn px-3 py-1.5 rounded-[2px] bg-[#14101a] hover:bg-[#221a28] text-[#e8dec9] hover:text-[#f6dfa2] font-cinzel font-bold uppercase tracking-wider text-xs transition flex items-center gap-1.5 border border-[#c8a252]/35 active:scale-95 cursor-pointer"
                 title="Ver meus títulos e histórico de campeonatos"
               >
-                <History size={14} className="text-amber-400" />
+                <History size={14} className="text-[#d4af37]" />
                 <span className="hidden sm:inline">Histórico</span>
               </button>
 
@@ -4024,42 +4032,42 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
               <button
                 type="button"
                 onClick={() => setIsTopBarMinimized(true)}
-                className="cyber-arcane-btn p-2 bg-[#0d0a1a] hover:bg-purple-950/50 border border-purple-500/35 text-slate-400 hover:text-amber-300 transition"
+                className="arena-btn p-2 rounded-[2px] bg-[#14101a] hover:bg-[#221a28] border border-[#c8a252]/35 text-[#b8aa93] hover:text-[#f6dfa2] transition cursor-pointer"
                 title="Minimizar barra superior"
               >
                 <ChevronUp size={18} />
               </button>
 
               {/* Fechar */}
-              <button 
-                onClick={onClose} 
-                className="cyber-arcane-btn p-2 bg-[#0d0a1a] hover:bg-red-950/50 border border-amber-500/30 text-slate-400 hover:text-white transition"
+              <button
+                onClick={onClose}
+                className="arena-btn p-2 rounded-[2px] bg-[#14101a] hover:bg-[#3b151e] border border-[#c8a252]/35 text-[#b8aa93] hover:text-[#f5ecda] transition cursor-pointer"
               >
-                <X size={22} />
+                <X size={20} />
               </button>
             </div>
           </div>
 
           {/* TABS (Aba Configurações é EXCLUSIVA do Organizador — Convidados só veem Inscrição & Participantes e Chave & Partidas) */}
-          <div className="flex bg-[#090614] border-b border-purple-500/30 shrink-0 overflow-x-auto no-scrollbar">
+          <div className="flex bg-[#110d16] border-b border-[#c8a252]/30 shrink-0 overflow-x-auto no-scrollbar">
             {canConfigure && (
-              <button 
+              <button
                 onClick={() => setActiveTab('config')}
-                className={`flex-1 flex items-center justify-center gap-2 px-4 py-3.5 font-cyber font-bold text-xs sm:text-sm uppercase tracking-wider transition whitespace-nowrap border-b-2 ${activeTab === 'config' ? 'border-amber-400 text-amber-300 bg-[#05030a]' : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-purple-950/30'}`}
+                className={`flex-1 flex items-center justify-center gap-2 px-4 py-3.5 font-cinzel font-bold text-xs sm:text-sm uppercase tracking-wider transition whitespace-nowrap border-b-2 cursor-pointer ${activeTab === 'config' ? 'border-[#d4af37] text-[#f3d997] bg-[#1b1522]' : 'border-transparent text-[#b8aa93] hover:text-[#f5ecda] hover:bg-[#18121e]'}`}
               >
                 <Settings size={15} /> Configurações (Organizador)
               </button>
             )}
-            <button 
+            <button
               onClick={() => setActiveTab('participants')}
-              className={`flex-1 flex items-center justify-center gap-2 px-4 py-3.5 font-cyber font-bold text-xs sm:text-sm uppercase tracking-wider transition whitespace-nowrap border-b-2 ${activeTab === 'participants' ? 'border-amber-400 text-amber-300 bg-[#05030a]' : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-purple-950/30'}`}
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-3.5 font-cinzel font-bold text-xs sm:text-sm uppercase tracking-wider transition whitespace-nowrap border-b-2 cursor-pointer ${activeTab === 'participants' ? 'border-[#d4af37] text-[#f3d997] bg-[#1b1522]' : 'border-transparent text-[#b8aa93] hover:text-[#f5ecda] hover:bg-[#18121e]'}`}
             >
               <Users size={15} /> {canConfigure ? 'Participantes & Inscrições' : 'Entrar no Campeonato & Inscritos'}{' '}
-              <span className="bg-purple-950/90 border border-purple-500/40 text-amber-300 font-mono text-xs px-2 py-0.5">{participants.length}</span>
+              <span className="bg-[#1f1826] border border-[#c8a252]/40 text-[#e8c367] font-mono text-xs px-2 py-0.5 rounded-[2px]">{participants.length}</span>
             </button>
-            <button 
+            <button
               onClick={() => setActiveTab('bracket')}
-              className={`flex-1 flex items-center justify-center gap-2 px-4 py-3.5 font-cyber font-bold text-xs sm:text-sm uppercase tracking-wider transition whitespace-nowrap border-b-2 ${activeTab === 'bracket' ? 'border-amber-400 text-amber-300 bg-[#05030a]' : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-purple-950/30'}`}
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-3.5 font-cinzel font-bold text-xs sm:text-sm uppercase tracking-wider transition whitespace-nowrap border-b-2 cursor-pointer ${activeTab === 'bracket' ? 'border-[#d4af37] text-[#f3d997] bg-[#1b1522]' : 'border-transparent text-[#b8aa93] hover:text-[#f5ecda] hover:bg-[#18121e]'}`}
             >
               <Trophy size={15} /> {isLeagueMode ? 'Ranking, Desafios & Duelos' : 'Tabela & Agenda de Duelos'}
             </button>
@@ -4067,14 +4075,14 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
           {/* BANNER DE VINCULAÇÃO DE CONTA */}
           {!myLinkedParticipant ? (
-            <div className="bg-gradient-to-r from-purple-950/80 via-slate-900 to-indigo-950/80 border-b border-purple-500/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
-              <div className="flex items-center gap-2.5 text-slate-300 min-w-0">
-                <Sparkles size={16} className="text-amber-400 shrink-0" />
+            <div className="bg-gradient-to-r from-[#24161e] via-[#15101b] to-[#1a1520] border-b border-[#c8a252]/25 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+              <div className="flex items-center gap-2.5 text-[#dfd4be] min-w-0 font-lore">
+                <Sparkles size={15} className="text-[#d4af37] shrink-0" />
                 <span className="leading-snug">
                   {user ? (
-                    <>Você está conectado como <b className="text-white">{user.displayName || 'Jogador'}</b>. Inscreva-se ou vincule sua conta para disputar este campeonato!</>
+                    <>Você está conectado como <b className="text-[#f5ecda]">{user.displayName || 'Jogador'}</b>. Inscreva-se ou vincule sua conta para disputar este campeonato!</>
                   ) : (
-                    <>Conecte sua conta Google ou inscreva seu nome abaixo para participar deste campeonato e registrar seus títulos no <b className="text-amber-300">Histórico de Campeonatos</b>!</>
+                    <>Conecte sua conta Google ou inscreva seu nome abaixo para participar deste campeonato e registrar seus títulos no <b className="text-[#e8c367]">Histórico de Campeonatos</b>!</>
                   )}
                 </span>
               </div>
@@ -5034,16 +5042,16 @@ export const TournamentManager: React.FC<TournamentManagerProps> = ({
 
               {/* PAINEL DE INSCRIÇÃO DE CONVIDADO (QUANDO ABERTO PELO LINK DE CONVIDADOS) */}
               {!canConfigure && (
-                <div className="bg-gradient-to-r from-purple-950/70 via-[#151126] to-cyan-950/60 border-2 border-cyan-400/50 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl">
+                <div className="bg-gradient-to-r from-[#24141d] via-[#15101b] to-[#1a1520] border border-[#d4af37]/50 rounded-[3px] p-5 sm:p-6 space-y-4 shadow-2xl">
                   <div className="flex items-start justify-between gap-3 flex-wrap">
                     <div>
-                      <span className="text-[10px] font-mono font-black uppercase tracking-widest text-cyan-300 block">
-                        PORTAL DE ENTRADA DO JOGADOR // CONVITE OFICIAL
+                      <span className="text-[10px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#e8c367] block">
+                        Portal de Entrada • Convite Oficial
                       </span>
-                      <h4 className="text-lg sm:text-xl font-cinzel font-black text-white mt-0.5">
+                      <h4 className="text-lg sm:text-xl font-cinzel font-bold text-[#f5ecda] mt-0.5">
                         Entrar em: {name || 'Campeonato Light Dark TCG'}
                       </h4>
-                      <p className="text-xs text-slate-300 mt-1">
+                      <p className="text-xs text-[#cfc3ab] mt-1 font-lore">
                         {isLeagueMode
                           ? `Você iniciará na Liga Dinâmica com ${leagueInitialPoints} Pontos de Liga (PDL).`
                           : 'Confirme sua inscrição abaixo para garantir sua vaga na chave do campeonato.'}

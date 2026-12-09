@@ -103,41 +103,41 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
     <div className="fixed inset-0 z-[120] bg-black/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-200">
       <div 
         data-tour-id="tour-popular-modal"
-        className="cyber-arcane-box bg-[#070510]/95 border border-amber-500/40 w-full max-w-6xl max-h-[92vh] shadow-[0_0_60px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden text-white"
+        className="bg-[#110d15]/96 border border-[#c8a252]/40 rounded-[4px] w-full max-w-6xl max-h-[92vh] shadow-[0_0_60px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden text-[#f5ecda]"
         onClick={e => e.stopPropagation()}
       >
         {isTopBarMinimized ? (
-          <div className="bg-[#070510]/95 border-b border-amber-500/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-30 shadow-md">
+          <div className="bg-[#120e17]/95 border-b border-[#c8a252]/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-30 shadow-md">
             <button
               type="button"
               onClick={() => setIsTopBarMinimized(false)}
-              className="px-4 py-0.5 rounded-full bg-purple-950/80 hover:bg-purple-900 border border-amber-500/45 text-amber-300 hover:text-white transition flex items-center gap-1.5 text-[10px] font-cyber font-bold uppercase tracking-wider shadow cursor-pointer"
+              className="arena-btn px-4 py-0.5 rounded-[3px] bg-[#1a1410] hover:bg-[#2a2114] border border-[#c8a252]/45 text-[#e8c367] hover:text-[#f5ecda] transition flex items-center gap-1.5 text-[10px] font-cinzel font-bold uppercase tracking-wider shadow cursor-pointer"
               title="Expandir barra superior de Cartas Populares"
             >
-              <ChevronDown size={15} className="text-amber-400 animate-bounce" />
+              <ChevronDown size={15} className="text-[#e8c367]" />
             </button>
           </div>
         ) : (
           <>
             {/* CABEÇALHO */}
-            <div className="p-4 sm:p-6 border-b border-amber-500/30 bg-gradient-to-r from-[#070510] via-purple-950/40 to-[#070510] flex flex-wrap items-center justify-between gap-4 shrink-0">
+            <div className="p-4 sm:p-6 border-b border-[#c8a252]/28 bg-[#141019]/95 flex flex-wrap items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-3.5">
-                <div className="cyber-arcane-btn w-11 h-11 sm:w-12 sm:h-12 bg-gradient-to-br from-amber-500/30 to-red-600/30 border border-amber-500/50 flex items-center justify-center text-amber-300 shadow-lg shadow-red-950/60 shrink-0">
-                  <Flame size={26} className="animate-pulse" />
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-[3px] bg-[#2a1319] border border-[#c8a252]/50 flex items-center justify-center text-[#e8c367] shadow-lg shrink-0">
+                  <Flame size={24} />
                 </div>
                 <div>
-                  <span className="block text-[10px] font-mono uppercase tracking-[0.22em] text-cyan-400 mb-0.5">
-                    TELEMETRIA DO META // TOP 10 CARTAS
+                  <span className="block text-[10px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#c8a252] mb-0.5">
+                    Registros do Meta · Top 10 Cartas
                   </span>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-lg sm:text-2xl font-cinzel font-black tracking-wider text-white flex items-center gap-2">
+                    <h2 className="text-lg sm:text-2xl font-cinzel font-black tracking-wider text-[#f5ecda] flex items-center gap-2">
                       CARTAS POPULARES — {popularMode === 'mesao' ? 'MODO MESÃO' : 'MODO NORMAL'}
                     </h2>
-                    <span className="cyber-arcane-btn px-2.5 py-0.5 text-[10px] font-mono font-extrabold uppercase tracking-wider bg-red-950/80 border border-red-500/50 text-red-300">
+                    <span className="px-2.5 py-0.5 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider bg-[#2a1319] border border-[#c8a252]/40 text-[#e8c367]">
                       Últimos 30 Dias
                     </span>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+                  <p className="text-xs sm:text-sm font-lore text-[#b8aa93] mt-0.5">
                     Top 10 cartas dos decks {popularMode === 'mesao' ? 'de Mesão (35-40 cartas)' : 'Normais (30-35 cartas)'} nos últimos 30 dias
                   </p>
                 </div>
@@ -145,14 +145,14 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
 
               <div className="flex items-center gap-2 flex-wrap">
                 {/* Divisão: Cartas Populares Normais vs Mesão */}
-                <div className="flex bg-[#0d0a1a] p-1 border border-purple-500/35">
+                <div className="flex bg-[#0c0910] p-1 border border-[#c8a252]/32 rounded-[3px]">
                   <button
                     type="button"
                     onClick={() => setPopularMode('normal')}
-                    className={`cyber-arcane-btn px-3 py-1.5 text-xs font-cyber font-black uppercase tracking-wider transition whitespace-nowrap ${
+                    className={`arena-btn px-3 py-1.5 rounded-[2px] text-xs font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer ${
                       popularMode === 'normal'
-                        ? 'bg-purple-700 text-white border border-purple-400/50 shadow'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'ld-forged-cta'
+                        : 'text-[#b8aa93] hover:text-[#f5ecda]'
                     }`}
                   >
                     Modo Normal
@@ -160,10 +160,10 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPopularMode('mesao')}
-                    className={`cyber-arcane-btn px-3 py-1.5 text-xs font-cyber font-black uppercase tracking-wider transition whitespace-nowrap ${
+                    className={`arena-btn px-3 py-1.5 rounded-[2px] text-xs font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer ${
                       popularMode === 'mesao'
-                        ? 'bg-amber-500 text-slate-950 border border-amber-300 shadow'
-                        : 'text-amber-300/80 hover:text-amber-200'
+                        ? 'bg-[#1e5c42] text-[#ecfdf5] border border-[#6ee7b7]/50'
+                        : 'text-[#86efac]/85 hover:text-[#ecfdf5]'
                     }`}
                   >
                     Modo Mesão
@@ -173,23 +173,23 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
                 <button
                   onClick={loadData}
                   disabled={isLoading}
-                  className="cyber-arcane-btn p-2 sm:px-3 sm:py-2 bg-[#0d0a1a] hover:bg-purple-950/50 border border-purple-500/35 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-xs font-cyber font-bold uppercase tracking-wider disabled:opacity-50"
+                  className="arena-btn p-2 sm:px-3 sm:py-2 rounded-[3px] bg-[#16111c] hover:bg-[#231b2c] border border-[#c8a252]/35 text-[#dfd4be] hover:text-[#f5ecda] transition flex items-center gap-1.5 text-xs font-cinzel font-bold uppercase tracking-wider disabled:opacity-50 cursor-pointer"
                   title="Recarregar estatísticas da comunidade"
                 >
-                  <RefreshCw size={14} className={isLoading ? 'animate-spin text-purple-400' : ''} />
+                  <RefreshCw size={14} className={isLoading ? 'animate-spin text-[#e8c367]' : 'text-[#c8a252]'} />
                   <span className="hidden sm:inline">Atualizar</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsTopBarMinimized(true)}
-                  className="cyber-arcane-btn p-2 bg-[#0d0a1a] hover:bg-purple-950/50 border border-purple-500/35 text-slate-400 hover:text-amber-300 transition"
+                  className="arena-btn p-2 rounded-[3px] bg-[#16111c] hover:bg-[#231b2c] border border-[#c8a252]/35 text-[#b8aa93] hover:text-[#e8c367] transition cursor-pointer"
                   title="Minimizar barra superior"
                 >
                   <ChevronUp size={18} />
                 </button>
                 <button
                   onClick={onClose}
-                  className="cyber-arcane-btn p-2 bg-[#0d0a1a] text-slate-400 hover:text-white hover:bg-red-950/50 border border-amber-500/30 transition"
+                  className="arena-btn p-2 rounded-[3px] bg-[#16111c] text-[#dfd4be] hover:text-white hover:bg-[#3b151e] border border-[#c8a252]/35 transition cursor-pointer"
                   title="Fechar"
                 >
                   <X size={20} />
@@ -198,12 +198,12 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
             </div>
 
             {/* BARRA DE ESTATÍSTICAS RÁPIDAS & FILTROS */}
-            <div className="px-4 sm:px-6 py-3 bg-slate-900/60 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+            <div className="px-4 sm:px-6 py-3 bg-[#16111c]/88 border-b border-[#c8a252]/20 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
               <div className="flex items-center gap-3 sm:gap-6 flex-wrap">
-                <div className="flex items-center gap-2 text-slate-300">
-                  <BarChart3 size={15} className="text-purple-400" />
+                <div className="flex items-center gap-2 text-[#d5c8b0]">
+                  <BarChart3 size={15} className="text-[#c8a252]" />
                   <span>Decks {popularMode === 'mesao' ? 'Mesão' : 'Normais'} Analisados:</span>
-                  <strong className="text-white font-mono bg-purple-950/80 px-2 py-0.5 rounded border border-purple-500/40">
+                  <strong className="text-[#e8c367] font-mono bg-[#0c0910] px-2 py-0.5 rounded-[2px] border border-[#c8a252]/35">
                     {report ? report.totalDecksAnalyzed : '...'}
                   </strong>
                 </div>

@@ -96,6 +96,13 @@ const TYPE_COLORS: Record<CardType, { color: string; glow: string; border: strin
     border: '#a855f7', 
     bgBadge: 'rgba(168, 85, 247, 0.2)', 
     textBadge: '#d8b4fe' 
+  },
+  'Token': {
+    color: '#c8a252',
+    glow: 'rgba(200, 162, 82, 0.75)',
+    border: '#c8a252',
+    bgBadge: 'rgba(200, 162, 82, 0.2)',
+    textBadge: '#e8c367'
   }
 };
 
@@ -1458,16 +1465,16 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
       const pillX = node.x - pillWidth / 2;
       const pillY = cardY + cardH + 3;
 
-      ctx.fillStyle = isFocused ? 'rgba(30, 41, 59, 0.98)' : 'rgba(10, 15, 29, 0.92)';
+      ctx.fillStyle = isFocused ? 'rgba(26, 20, 34, 0.98)' : 'rgba(14, 11, 19, 0.95)';
       ctx.beginPath();
-      ctx.roundRect(pillX, pillY, pillWidth, pillHeight, 5);
+      ctx.roundRect(pillX, pillY, pillWidth, pillHeight, 2);
       ctx.fill();
 
-      ctx.strokeStyle = isFocused ? node.color : 'rgba(255, 255, 255, 0.16)';
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = isFocused ? '#e8c367' : 'rgba(200, 162, 82, 0.32)';
+      ctx.lineWidth = 0.85;
       ctx.stroke();
 
-      ctx.fillStyle = isFocused ? '#ffffff' : '#f1f5f9';
+      ctx.fillStyle = isFocused ? '#f5ecda' : '#dfd4be';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(shortName, node.x, pillY + pillHeight / 2);
@@ -1478,10 +1485,10 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
     ctx.restore();
   };
 
-  // Draw cybernetic cosmic grid
+  // Draw subtle forged brass arcane grid
   const drawGrid = (ctx: CanvasRenderingContext2D) => {
     ctx.save();
-    ctx.strokeStyle = 'rgba(99, 102, 241, 0.08)';
+    ctx.strokeStyle = 'rgba(200, 162, 82, 0.06)';
     ctx.lineWidth = 1;
     const gridSize = 70;
     const range = 2000;
@@ -1502,7 +1509,7 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
     // Origin point
     ctx.beginPath();
     ctx.arc(0, 0, 7, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(168, 85, 247, 0.25)';
+    ctx.fillStyle = 'rgba(200, 162, 82, 0.22)';
     ctx.fill();
     ctx.restore();
   };
@@ -1649,7 +1656,7 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
     setCamera({ x: 0, y: 0, zoom: 1 });
   };
 
-  // Fit all cards cleanly into view on screen with comfortable padding
+  // Fit all cards cleanly into view on screen with comfortable padding inside toolbars
   const handleFitToScreen = useCallback(() => {
     const nodes = nodesRef.current;
     if (nodes.length === 0) {
@@ -1657,39 +1664,43 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
       return;
     }
 
+    const cont = containerRef.current;
     const canvas = canvasRef.current;
-    const width = canvas?.clientWidth || 800;
-    const height = canvas?.clientHeight || 600;
+    const width = cont?.clientWidth || canvas?.clientWidth || 800;
+    const height = cont?.clientHeight || canvas?.clientHeight || 600;
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     nodes.forEach(n => {
-      minX = Math.min(minX, n.x - n.width / 2);
-      maxX = Math.max(maxX, n.x + n.width / 2);
-      minY = Math.min(minY, n.y - n.height / 2);
-      maxY = Math.max(maxY, n.y + n.height / 2);
+      minX = Math.min(minX, n.x - n.width / 2 - 14);
+      maxX = Math.max(maxX, n.x + n.width / 2 + 14);
+      minY = Math.min(minY, n.y - n.height / 2 - 10);
+      maxY = Math.max(maxY, n.y + n.height / 2 + 22);
     });
 
-    const padding = 55;
-    const graphWidth = Math.max(120, maxX - minX + padding * 2);
-    const graphHeight = Math.max(120, maxY - minY + padding * 2);
+    const topInset = 110;
+    const bottomInset = 68;
+    const sideInset = 36;
+    const usableW = Math.max(200, width - sideInset * 2);
+    const usableH = Math.max(200, height - topInset - bottomInset);
+
+    const graphWidth = Math.max(120, maxX - minX);
+    const graphHeight = Math.max(120, maxY - minY);
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
 
-    const scaleX = width / graphWidth;
-    const scaleY = height / graphHeight;
-    const fitZoom = Math.min(1.4, Math.max(0.45, Math.min(scaleX, scaleY)));
+    const scaleX = usableW / graphWidth;
+    const scaleY = usableH / graphHeight;
+    const fitZoom = Math.min(1.35, Math.max(0.42, Math.min(scaleX, scaleY)));
+    const verticalOffset = (topInset - bottomInset) / 2;
 
-    // Since renderCanvas centers at (cssWidth / 2, cssHeight / 2),
-    // the target camera offset from center is strictly -centerX * fitZoom and -centerY * fitZoom.
-    // +15px on Y leaves breathing space below the top metrics & filter bar.
     setCamera({
       x: -centerX * fitZoom,
-      y: -centerY * fitZoom + 15,
+      y: -centerY * fitZoom + verticalOffset,
       zoom: fitZoom
     });
   }, []);
 
-  // Resize canvas with ResizeObserver and devicePixelRatio for maximum sharpness
+  // Resize canvas with ResizeObserver and devicePixelRatio for maximum sharpness (without locking CSS width)
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -1712,8 +1723,6 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
-        canvas.style.width = `${rect.width}px`;
-        canvas.style.height = `${rect.height}px`;
         dimsChanged = true;
       }
 
@@ -1721,7 +1730,7 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
         if (resizeTimeout) clearTimeout(resizeTimeout);
         resizeTimeout = setTimeout(() => {
           handleFitToScreen();
-        }, 120);
+        }, 90);
       }
     };
 
@@ -1849,7 +1858,7 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
   }, [allCards, quickAddSearch, quickAddTypeFilter]);
 
   return (
-    <div ref={containerRef} className="relative w-full h-full bg-[#07090e] overflow-hidden flex select-none">
+    <div ref={containerRef} className="relative w-full h-full min-w-0 min-h-0 bg-[#09070c] overflow-hidden select-none">
       
       {/* Background canvas */}
       <canvas
@@ -1859,76 +1868,79 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
         onWheel={handleWheel}
-        className="w-full h-full cursor-grab active:cursor-grabbing block"
+        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing block"
       />
 
       {/* TOP CONTROLS: Line 1 (Metrics & Link Types) and Line 2 (Filtros) */}
-      <div className="absolute top-3 left-3 right-3 flex flex-col gap-2 pointer-events-none z-10">
+      <div className="absolute top-3 inset-x-3 flex flex-col gap-1.5 pointer-events-none z-10 max-w-full">
         
-        {/* LINHA 1: Quantidade de cartas / Sinapses / Nome / Interação / Arquétipo (Todos) / Coleção / Sugerir cartas */}
-        <div className="flex items-center gap-1.5 sm:gap-2 bg-slate-900/95 backdrop-blur-md p-1.5 px-3 rounded-xl border border-slate-700/60 shadow-xl pointer-events-auto flex-wrap text-xs">
+        {/* LINHA 1: Quantidade de cartas / Sinapses / Nome / Interação / Arquétipo / Coleção / Estruturais / Sugerir cartas */}
+        <div className="flex items-center gap-1.5 bg-[#120e17]/95 backdrop-blur-md px-2.5 py-1.5 rounded-[3px] border border-[#c8a252]/38 shadow-[0_10px_28px_rgba(0,0,0,0.82)] pointer-events-auto flex-wrap text-xs">
           {/* Título / Identificador */}
-          <div className="flex items-center gap-1.5 text-cyan-400 font-bold text-xs md:text-sm mr-1">
-            <Network size={17} className="text-cyan-400 shrink-0" />
+          <div className="flex items-center gap-1.5 text-[#e8c367] font-cinzel font-black uppercase tracking-wider text-[11px] mr-0.5 shrink-0">
+            <Network size={15} className="text-[#c8a252] shrink-0" />
             <span className="hidden sm:inline">Mapa Neural</span>
           </div>
 
-          <span className="text-slate-600 hidden sm:inline">|</span>
+          <span className="text-[#c8a252]/30 hidden sm:inline">|</span>
 
           {/* Quantidade de Cartas */}
-          <div className="flex items-center gap-1 bg-slate-800/80 px-2 py-1 rounded-lg border border-slate-700/50">
-            <span className="font-mono text-cyan-300 font-bold">{synergyStats.totalNodes}</span>
-            <span className="text-slate-400 text-[11px]">Cartas</span>
+          <div className="flex items-center gap-1 bg-[#0c0910] px-2 py-0.5 rounded-[2px] border border-[#c8a252]/25">
+            <span className="font-mono text-[#e8c367] font-bold">{synergyStats.totalNodes}</span>
+            <span className="text-[#b8aa93] text-[10px] font-cinzel uppercase">Cartas</span>
           </div>
 
           {/* Sinapses */}
-          <div className="flex items-center gap-1 bg-slate-800/80 px-2 py-1 rounded-lg border border-slate-700/50">
-            <span className="font-mono text-purple-400 font-bold">{synergyStats.totalLinks}</span>
-            <span className="text-slate-400 text-[11px]">Sinapses</span>
+          <div className="flex items-center gap-1 bg-[#0c0910] px-2 py-0.5 rounded-[2px] border border-[#c8a252]/25">
+            <span className="font-mono text-[#f5ecda] font-bold">{synergyStats.totalLinks}</span>
+            <span className="text-[#b8aa93] text-[10px] font-cinzel uppercase">Sinapses</span>
           </div>
 
-          <span className="text-slate-600">|</span>
+          <span className="text-[#c8a252]/30 hidden md:inline">|</span>
 
           {/* Mesmo Nome */}
           <button
+            type="button"
             onClick={() => setActiveLinkFilters(f => ({ ...f, same_name: !f.same_name }))}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+            className={`px-2 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 border cursor-pointer ${
               activeLinkFilters.same_name 
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' 
-                : 'text-slate-500 hover:text-slate-300 bg-slate-800/40'
+                ? 'bg-[#2a1f10] text-[#f3d997] border-[#d4af37]/60' 
+                : 'text-[#8e8270] hover:text-[#dfd4be] bg-[#0c0910] border-[#c8a252]/18'
             }`}
             title="Conexões entre variantes do mesmo personagem/nome"
           >
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
             Nome ({synergyStats.sameNameCount})
           </button>
 
           {/* Interação */}
           <button
+            type="button"
             onClick={() => setActiveLinkFilters(f => ({ ...f, effect_interaction: !f.effect_interaction }))}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+            className={`px-2 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 border cursor-pointer ${
               activeLinkFilters.effect_interaction 
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' 
-                : 'text-slate-500 hover:text-slate-300 bg-slate-800/40'
+                ? 'bg-[#10242c] text-[#a5f3fc] border-[#22d3ee]/45' 
+                : 'text-[#8e8270] hover:text-[#dfd4be] bg-[#0c0910] border-[#c8a252]/18'
             }`}
             title="Conexões de cartas que mencionam ou ativam efeitos mútuos"
           >
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
             Interação ({synergyStats.effectCount})
           </button>
 
           {/* Arquétipo com seletor Todos */}
-          <div className="flex items-center gap-1 bg-purple-950/40 p-0.5 rounded-lg border border-purple-500/30">
+          <div className="flex items-center gap-1 bg-[#16111d] p-0.5 rounded-[2px] border border-[#c8a252]/28">
             <button
+              type="button"
               onClick={() => setActiveLinkFilters(f => ({ ...f, same_archetype: !f.same_archetype }))}
-              className={`px-2 py-1 rounded-md text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-2 py-0.5 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
                 activeLinkFilters.same_archetype 
-                  ? 'bg-purple-500/30 text-purple-300' 
-                  : 'text-slate-500 hover:text-slate-300'
+                  ? 'bg-[#2b1a3b] text-[#e9d5ff]' 
+                  : 'text-[#8e8270] hover:text-[#dfd4be]'
               }`}
               title="Conexões de cartas do mesmo arquétipo"
             >
-              <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
               Arquétipo ({synergyStats.archCount})
             </button>
 
@@ -1936,7 +1948,7 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
               <select
                 value={selectedArchetypeLinkFilter}
                 onChange={(e) => setSelectedArchetypeLinkFilter(e.target.value)}
-                className="bg-purple-900/90 hover:bg-purple-800 text-purple-200 border border-purple-400/50 rounded text-[11px] font-semibold py-0.5 px-1.5 outline-none cursor-pointer"
+                className="bg-[#0c0910] hover:bg-[#1a1422] text-[#dfd4be] border border-[#c8a252]/35 rounded-[2px] text-[10px] font-semibold py-0.5 px-1.5 outline-none cursor-pointer"
                 title="Filtrar conexões de arquétipos por arquétipo específico"
               >
                 <option value="Todos">Todos ({availableLinkArchetypes.length})</option>
@@ -1952,48 +1964,51 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
 
           {/* Coleção */}
           <button
+            type="button"
             onClick={() => setActiveLinkFilters(f => ({ ...f, same_collection: !f.same_collection }))}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+            className={`px-2 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 border cursor-pointer ${
               activeLinkFilters.same_collection 
-                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40' 
-                : 'text-slate-500 hover:text-slate-300 bg-slate-800/40'
+                ? 'bg-[#1c1b33] text-[#c7d2fe] border-[#818cf8]/50' 
+                : 'text-[#8e8270] hover:text-[#dfd4be] bg-[#0c0910] border-[#c8a252]/18'
             }`}
             title="Conexões de cartas da mesma coleção"
           >
-            <span className="w-2 h-2 rounded-full bg-indigo-400" />
+            <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
             Coleção
           </button>
 
           {/* Decks Estruturais Dropdown */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setShowStructuralMenu(prev => !prev)}
-              className="px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-purple-950/80 hover:bg-purple-900/90 text-purple-200 border border-purple-700/60 shadow-md"
+              className="px-2.5 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 bg-[#1b1510] hover:bg-[#2a2114] text-[#e8c367] border border-[#c8a252]/45 cursor-pointer"
               title="Carregar um dos Decks Estruturais (30 cartas modernas)"
             >
-              <Layers size={13} className="text-purple-400" />
-              <span>Decks Estruturais</span>
-              <ChevronDown size={13} className={`text-purple-400 transition-transform ${showStructuralMenu ? 'rotate-180' : ''}`} />
+              <Layers size={12} className="text-[#c8a252]" />
+              <span>Estruturais</span>
+              <ChevronDown size={12} className={`text-[#c8a252] transition-transform ${showStructuralMenu ? 'rotate-180' : ''}`} />
             </button>
             {showStructuralMenu && (
               <div 
-                className="absolute top-full left-0 mt-1.5 w-64 bg-slate-900/95 border border-purple-500/50 rounded-xl shadow-2xl backdrop-blur-xl z-50 p-1.5 space-y-1 animate-in zoom-in-95 duration-100"
+                className="absolute top-full left-0 mt-1.5 w-64 bg-[#120e17] border border-[#c8a252]/50 rounded-[3px] shadow-[0_18px_40px_rgba(0,0,0,0.9)] z-50 p-1.5 space-y-1 animate-in zoom-in-95 duration-100"
                 onMouseLeave={() => setShowStructuralMenu(false)}
               >
-                <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800">
-                  Carregar Deck (30 Cartas Modernas)
+                <div className="px-2 py-1 text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-wider border-b border-[#c8a252]/20">
+                  Decks Estruturais (30 Modernas)
                 </div>
                 {STRUCTURAL_DECKS.map(st => (
                   <button
                     key={st.id}
+                    type="button"
                     onClick={() => {
                       if (onLoadSampleDeck) onLoadSampleDeck(st.id);
                       setShowStructuralMenu(false);
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:text-white hover:bg-purple-900/50 transition flex items-center justify-between group"
+                    className="w-full text-left px-2.5 py-1.5 rounded-[2px] text-xs font-medium text-[#dfd4be] hover:text-[#f5ecda] hover:bg-[#241b13] transition flex items-center justify-between group cursor-pointer"
                   >
-                    <span className="truncate group-hover:text-purple-300">{st.name}</span>
-                    <span className="text-[10px] bg-purple-950 text-purple-300 border border-purple-700/50 px-1.5 py-0.2 rounded font-mono">30</span>
+                    <span className="truncate group-hover:text-[#e8c367]">{st.name}</span>
+                    <span className="text-[10px] bg-[#0c0910] text-[#c8a252] border border-[#c8a252]/35 px-1.5 py-0.2 rounded-[2px] font-mono">30</span>
                   </button>
                 ))}
               </div>
@@ -2002,18 +2017,19 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
 
           {/* Sugerir Cartas */}
           <button
+            type="button"
             onClick={() => setShowSuggestionsDrawer(prev => !prev)}
-            className={`ml-auto px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-md ${
+            className={`ml-auto px-2.5 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1.5 border cursor-pointer ${
               showSuggestionsDrawer 
-                ? 'bg-emerald-600 text-white border border-emerald-400' 
-                : 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/90'
+                ? 'ld-forged-cta' 
+                : 'bg-[#142a21] text-[#a7f3d0] border-[#34d399]/40 hover:bg-[#1b3a2e]'
             }`}
             title="Ver lista de cartas sugeridas com alta sinergia para adicionar ao deck"
           >
-            <Sparkles size={14} className={showSuggestionsDrawer ? 'text-white animate-spin' : 'text-emerald-400'} />
+            <Sparkles size={12} />
             <span>Sugerir Cartas</span>
             {suggestedSynergyCards.length > 0 && (
-              <span className="ml-0.5 bg-emerald-800 text-emerald-100 text-[10px] px-1.5 py-0.2 rounded-full font-mono">
+              <span className="ml-0.5 bg-black/35 px-1.5 py-0.2 rounded-[2px] text-[10px] font-mono">
                 {suggestedSynergyCards.length}
               </span>
             )}
@@ -2022,6 +2038,7 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
           {/* Botão Limpar Deck */}
           {deck.length > 0 && (
             <button
+              type="button"
               onClick={() => {
                 if (confirmClear) {
                   handleClearMap();
@@ -2030,35 +2047,35 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                 }
               }}
               onMouseLeave={() => setConfirmClear(false)}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-md ${
+              className={`px-2.5 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1 border cursor-pointer ${
                 confirmClear 
-                  ? 'bg-red-600 text-white animate-pulse' 
-                  : 'text-red-400 hover:text-white bg-red-950/70 hover:bg-red-900/80 border border-red-800/60'
+                  ? 'bg-[#7a1921] text-white border-red-400 animate-pulse' 
+                  : 'text-[#e88a8a] hover:text-white bg-[#241115] hover:bg-[#3a171e] border-red-900/60'
               }`}
               title={confirmClear ? "Clique novamente para confirmar a limpeza do mapa" : "Limpar todas as cartas do mapa neural"}
             >
-              <Trash2 size={13} className={confirmClear ? "text-white" : "text-red-400"} />
-              <span>{confirmClear ? "Confirmar Limpeza?" : "Limpar"}</span>
+              <Trash2 size={12} />
+              <span>{confirmClear ? "Confirmar?" : "Limpar"}</span>
             </button>
           )}
         </div>
 
         {/* LINHA 2: Filtros */}
-        <div className="flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-700/60 shadow-xl pointer-events-auto flex-wrap w-fit">
-          <span className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wider">Filtros:</span>
+        <div className="flex items-center gap-1 bg-[#120e17]/95 backdrop-blur-md px-2 py-1 rounded-[3px] border border-[#c8a252]/30 shadow-lg pointer-events-auto flex-wrap w-fit max-w-full">
+          <span className="text-[10px] font-cinzel font-bold text-[#c8a252] px-1.5 uppercase tracking-wider">Filtros:</span>
           {NEURAL_FILTERS.map(f => {
             const isActive = activeFilter === f;
             return (
               <button
                 key={f}
+                type="button"
                 onClick={() => setActiveFilter(f)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                className={`px-2 py-0.5 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1 border cursor-pointer ${
                   isActive
-                    ? 'bg-cyan-500/25 text-cyan-300 border border-cyan-400/50 shadow-sm shadow-cyan-950'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80 border border-transparent'
+                    ? 'bg-[#2a1f10] text-[#f3d997] border-[#d4af37]/65'
+                    : 'text-[#b8aa93] hover:text-[#f5ecda] hover:bg-[#1c1623] border-transparent'
                 }`}
               >
-                {isActive && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />}
                 {f}
               </button>
             );
@@ -2066,136 +2083,150 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
         </div>
       </div>
 
-      {/* FLOATING CAMERA & SIMULATION CONTROLS */}
-      <div className="absolute bottom-4 left-4 flex flex-wrap items-center gap-2 z-10">
+      {/* FLOATING CAMERA & LAYOUT CONTROLS */}
+      <div className="absolute bottom-3 left-3 right-3 sm:right-auto flex flex-wrap items-center gap-2 z-10 pointer-events-none">
         {/* Layout Modes */}
-        <div className="flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-700/60 shadow-2xl">
+        <div className="flex items-center gap-1 bg-[#120e17]/95 backdrop-blur-md p-1 rounded-[3px] border border-[#c8a252]/35 shadow-[0_10px_28px_rgba(0,0,0,0.8)] pointer-events-auto">
           <button
+            type="button"
             onClick={() => setLayoutMode('orbits')}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition cursor-pointer ${
               layoutMode === 'orbits'
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-900/40'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'ld-forged-cta'
+                : 'text-[#b8aa93] hover:text-[#f5ecda] hover:bg-[#1c1623]'
             }`}
             title="Organização em Órbitas (Herói ao centro com anéis de sinergia)"
           >
-            <Orbit size={14} />
+            <Orbit size={13} />
             <span>Órbitas</span>
           </button>
           <button
+            type="button"
             onClick={() => setLayoutMode('grid')}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition cursor-pointer ${
               layoutMode === 'grid'
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-900/40'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'ld-forged-cta'
+                : 'text-[#b8aa93] hover:text-[#f5ecda] hover:bg-[#1c1623]'
             }`}
             title="Organização em Grade (Todas as cartas alinhadas e visíveis)"
           >
-            <LayoutGrid size={14} />
+            <LayoutGrid size={13} />
             <span>Grade</span>
           </button>
           <button
+            type="button"
             onClick={() => setLayoutMode('types')}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider transition cursor-pointer ${
               layoutMode === 'types'
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-900/40'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'ld-forged-cta'
+                : 'text-[#b8aa93] hover:text-[#f5ecda] hover:bg-[#1c1623]'
             }`}
             title="Organização em Colunas por Tipo (Herói, Combatente, Equipamento...)"
           >
-            <Columns3 size={14} />
+            <Columns3 size={13} />
             <span>Por Tipo</span>
           </button>
         </div>
 
         {/* Viewport & Lock Controls */}
-        <div className="flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-700/60 shadow-2xl">
+        <div className="flex items-center gap-1 bg-[#120e17]/95 backdrop-blur-md p-1 rounded-[3px] border border-[#c8a252]/35 shadow-[0_10px_28px_rgba(0,0,0,0.8)] pointer-events-auto">
           <button
+            type="button"
             onClick={handleFitToScreen}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-cyan-300 hover:text-white hover:bg-cyan-950/40 rounded-lg transition"
+            className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-cinzel font-bold uppercase tracking-wider text-[#e8c367] hover:text-[#f5ecda] hover:bg-[#241b13] rounded-[2px] transition cursor-pointer"
             title="Enquadrar todas as cartas na tela"
           >
-            <Maximize2 size={14} />
+            <Maximize2 size={13} />
             <span>Enquadrar</span>
           </button>
-          <div className="w-px h-4 bg-slate-700 mx-0.5"></div>
+          <div className="w-px h-4 bg-[#c8a252]/25 mx-0.5"></div>
           <button
+            type="button"
             onClick={() => handleZoom('in')}
-            className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition"
+            className="p-1 text-[#dfd4be] hover:text-[#e8c367] hover:bg-[#1c1623] rounded-[2px] transition cursor-pointer"
             title="Aumentar Zoom"
           >
-            <ZoomIn size={16} />
+            <ZoomIn size={15} />
           </button>
           <button
+            type="button"
             onClick={() => handleZoom('out')}
-            className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition"
+            className="p-1 text-[#dfd4be] hover:text-[#e8c367] hover:bg-[#1c1623] rounded-[2px] transition cursor-pointer"
             title="Diminuir Zoom"
           >
-            <ZoomOut size={16} />
+            <ZoomOut size={15} />
           </button>
           <button
+            type="button"
             onClick={handleReorganize}
-            className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition"
+            className="p-1 text-[#dfd4be] hover:text-[#e8c367] hover:bg-[#1c1623] rounded-[2px] transition cursor-pointer"
             title="Resetar e Reorganizar Posições"
           >
-            <RotateCcw size={16} />
+            <RotateCcw size={15} />
           </button>
-          <div className="w-px h-4 bg-slate-700 mx-0.5"></div>
+          <div className="w-px h-4 bg-[#c8a252]/25 mx-0.5"></div>
           <div
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-emerald-300 border border-emerald-500/30 select-none"
+            className="flex items-center gap-1 px-2 py-1 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider bg-[#0c0910] text-[#b8aa93] border border-[#c8a252]/25 select-none"
             title="Posições das cartas fixas (sem movimento automático pelo mapa)"
           >
-            <Lock size={13} className="text-emerald-400" />
-            <span>Cartas Fixas</span>
+            <Lock size={11} className="text-[#c8a252]" />
+            <span className="hidden sm:inline">Fixas</span>
           </div>
         </div>
       </div>
 
-      {/* LINKING MODE FLOATING BANNER (REQUISITO: "fazer ligação customizadas") */}
+      {/* LINKING MODE FLOATING BANNER */}
       {isLinkingMode && linkingSourceNodeId && (
-        <div className="absolute top-24 left-1/2 -translate-x-1/2 z-30 bg-emerald-950/95 border border-emerald-500/70 text-emerald-200 px-4 py-2 rounded-xl shadow-2xl backdrop-blur-md flex items-center gap-3 animate-pulse">
-          <Link2 size={18} className="text-emerald-400 shrink-0" />
-          <span className="text-xs font-medium">
-            Clique na carta que deseja conectar com <strong>{nodesRef.current.find(n => n.id === linkingSourceNodeId)?.card.name || 'a carta selecionada'}</strong>
+        <div className="absolute top-28 left-1/2 -translate-x-1/2 z-30 bg-[#14261f] border border-[#34d399]/60 text-[#d1fae5] px-4 py-2 rounded-[3px] shadow-2xl flex items-center gap-3 max-w-[92%]">
+          <Link2 size={16} className="text-[#6ee7b7] shrink-0" />
+          <span className="text-xs font-lore">
+            Clique na carta que deseja conectar com <strong className="text-[#e8c367]">{nodesRef.current.find(n => n.id === linkingSourceNodeId)?.card.name || 'a carta selecionada'}</strong>
           </span>
           <button
+            type="button"
             onClick={() => {
               setIsLinkingMode(false);
               setLinkingSourceNodeId(null);
             }}
-            className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md border border-slate-600 transition"
+            className="text-[10px] font-cinzel font-bold uppercase tracking-wider bg-[#0c0910] hover:bg-[#241b13] text-[#dfd4be] px-2.5 py-1 rounded-[2px] border border-[#c8a252]/35 transition cursor-pointer"
           >
             Cancelar
           </button>
         </div>
       )}
 
-      {/* EMPTY DECK GUIDANCE BANNER - DECKS ESTRUTURAIS (REQUISITO: "quando abre sem ter codigo de deck, em vez de sugestões aleatórias, sugira os decks estruturais") */}
+      {/* EMPTY DECK GUIDANCE BANNER - DECKS ESTRUTURAIS */}
       {deck.length === 0 && (
         <div className="absolute inset-0 flex items-center justify-center p-4 z-20 pointer-events-none">
-          <div className="bg-slate-900/95 border border-purple-800/60 p-5 md:p-6 rounded-2xl max-w-xl w-full shadow-2xl backdrop-blur-xl pointer-events-auto max-h-[85vh] flex flex-col">
-            <div className="text-center mb-3">
-              <div className="w-12 h-12 rounded-full bg-purple-950/80 border border-purple-500/40 flex items-center justify-center mx-auto mb-2 text-purple-400">
-                <Network size={26} />
+          <div className="bg-[#120e17] border border-[#c8a252]/45 p-5 md:p-6 rounded-[3px] max-w-xl w-full shadow-[0_24px_60px_rgba(0,0,0,0.9)] pointer-events-auto max-h-[82vh] flex flex-col">
+            <div className="text-center mb-4">
+              <div className="w-11 h-11 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/50 flex items-center justify-center mx-auto mb-2.5 text-[#e8c367]">
+                <Network size={22} />
               </div>
-              <h3 className="text-lg font-bold text-white mb-0.5">Decks Estruturais</h3>
-              <p className="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">
-                Seu deck está vazio. Carregue um dos decks estruturais temáticos para testar as conexões neurais instantaneamente:
+              <span className="block text-[10px] font-cinzel uppercase tracking-[0.25em] text-[#c8a252] mb-1">
+                Grimórios Prontos
+              </span>
+              <h3 className="text-lg font-cinzel font-black text-[#f5ecda] uppercase tracking-wider mb-1">
+                Decks Estruturais
+              </h3>
+              <p className="text-xs font-lore text-[#b8aa93] leading-relaxed max-w-md mx-auto">
+                Seu deck está vazio. Carregue um dos decks estruturais oficiais para visualizar as conexões neurais instantaneamente:
               </p>
             </div>
 
-            <div className="overflow-y-auto space-y-2 pr-1 flex-1 max-h-72">
+            <div className="overflow-y-auto space-y-1.5 pr-1 flex-1 max-h-72">
               {STRUCTURAL_DECKS.map((stDeck) => (
                 <button
                   key={stDeck.id}
+                  type="button"
                   onClick={() => onLoadSampleDeck && onLoadSampleDeck(stDeck.id)}
-                  className="w-full text-left bg-slate-800/70 hover:bg-slate-700/80 border border-slate-700 hover:border-purple-500/50 px-3 py-2.5 rounded-xl transition flex items-center justify-between group"
+                  className="w-full text-left bg-[#17121e] hover:bg-[#221a14] border border-[#c8a252]/25 hover:border-[#e8c367]/60 px-3 py-2.5 rounded-[3px] transition flex items-center justify-between group cursor-pointer"
                 >
-                  <div className="font-bold text-xs sm:text-sm text-white group-hover:text-purple-300 transition flex items-center gap-2">
-                    <Layers size={14} className="text-purple-400 shrink-0" />
+                  <div className="font-cinzel font-bold text-xs sm:text-sm text-[#f5ecda] group-hover:text-[#e8c367] transition flex items-center gap-2">
+                    <Layers size={14} className="text-[#c8a252] shrink-0" />
                     <span>{stDeck.name}</span>
                   </div>
-                  <span className="shrink-0 text-xs bg-purple-900/60 text-purple-200 border border-purple-500/40 px-3 py-1.5 rounded-lg group-hover:bg-purple-600 group-hover:text-white transition font-medium">
+                  <span className="shrink-0 text-[10px] font-cinzel font-bold uppercase tracking-wider bg-[#2a1f10] text-[#e8c367] border border-[#c8a252]/45 px-3 py-1 rounded-[2px] group-hover:bg-[#d4af37] group-hover:text-[#161006] transition">
                     Carregar
                   </span>
                 </button>
@@ -2205,45 +2236,46 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
         </div>
       )}
 
-      {/* QUICK ADD CARD MODAL (REQUISITO: "adicionar carta clicando em areas vazias do mapa") */}
+      {/* QUICK ADD CARD MODAL */}
       {quickAddModal && quickAddModal.isOpen && (
         <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
           onClick={() => setQuickAddModal(null)}
         >
           <div 
-            className="bg-slate-900 border border-purple-500/40 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-in zoom-in-95 duration-150"
+            className="bg-[#120e17] border border-[#c8a252]/50 rounded-[3px] w-full max-w-lg shadow-[0_24px_60px_rgba(0,0,0,0.92)] overflow-hidden flex flex-col max-h-[80vh] animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="p-4 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-purple-950 border border-purple-500/50 flex items-center justify-center text-purple-400">
-                  <Plus size={18} />
+            <div className="p-4 bg-[#0c0910] border-b border-[#c8a252]/30 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 flex items-center justify-center text-[#e8c367]">
+                  <Plus size={16} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Adicionar Carta ao Deck</h3>
-                  <p className="text-[11px] text-slate-400">Clique para adicionar ao mapa neural</p>
+                  <h3 className="text-sm font-cinzel font-black uppercase tracking-wider text-[#f5ecda]">Adicionar Carta ao Deck</h3>
+                  <p className="text-[11px] font-lore text-[#b8aa93]">Clique para incluir no mapa neural</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setQuickAddModal(null)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
+                className="text-[#b8aa93] hover:text-[#f5ecda] p-1.5 rounded-[2px] hover:bg-[#241b13] transition cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Search & Type filter */}
-            <div className="p-3 bg-slate-950/40 border-b border-slate-800 space-y-2">
+            <div className="p-3 bg-[#0e0b13] border-b border-[#c8a252]/20 space-y-2">
               <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#c8a252]/70" />
                 <input
                   type="text"
                   value={quickAddSearch}
                   onChange={(e) => setQuickAddSearch(e.target.value)}
                   placeholder="Pesquisar por nome ou efeito..."
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-purple-500"
+                  className="w-full bg-[#09070c] border border-[#c8a252]/30 rounded-[2px] pl-8 pr-3 py-1.5 text-xs text-[#f5ecda] placeholder-[#7f7462] outline-none focus:border-[#e8c367]"
                   autoFocus
                 />
               </div>
@@ -2252,11 +2284,12 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                 {['Todos', 'Combatente', 'Herói', 'Equipamento', 'Efeito'].map((t) => (
                   <button
                     key={t}
+                    type="button"
                     onClick={() => setQuickAddTypeFilter(t)}
-                    className={`px-2.5 py-1 rounded-md font-medium text-[11px] transition whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-[2px] font-cinzel font-bold uppercase tracking-wider text-[10px] transition whitespace-nowrap border cursor-pointer ${
                       quickAddTypeFilter === t
-                        ? 'bg-purple-600 text-white'
-                        : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                        ? 'ld-forged-cta'
+                        : 'bg-[#17121e] text-[#b8aa93] border-[#c8a252]/20 hover:text-[#f5ecda]'
                     }`}
                   >
                     {t}
@@ -2266,24 +2299,24 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
             </div>
 
             {/* Cards List */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-2 divide-y divide-slate-800/40">
+            <div className="flex-1 overflow-y-auto p-3 space-y-2 divide-y divide-[#c8a252]/12">
               {filteredQuickAddCards.slice(0, 40).map((card, idx) => {
                 const countInDeck = deck.filter(c => c.name === card.name).length;
                 return (
                   <div key={`${card.id || card.code || card.name}-${idx}`} className="pt-2 first:pt-0 flex items-center justify-between gap-3 group">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-12 rounded bg-slate-950 border border-slate-700 overflow-hidden shrink-0 flex items-center justify-center">
+                      <div className="w-9 h-12 rounded-[2px] bg-[#09070c] border border-[#c8a252]/30 overflow-hidden shrink-0 flex items-center justify-center">
                         {card.imageUrl ? (
                           <img src={card.imageUrl} alt={card.name} className="w-full h-full object-cover" />
                         ) : (
-                          <span className="text-xs font-bold text-slate-500">{(card.name || '?')[0]}</span>
+                          <span className="text-xs font-bold text-[#7f7462]">{(card.name || '?')[0]}</span>
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-white truncate group-hover:text-purple-300 transition">
+                        <div className="font-cinzel font-bold text-xs text-[#f5ecda] truncate group-hover:text-[#e8c367] transition">
                           {card.name}
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                        <div className="flex items-center gap-2 text-[10px] text-[#b8aa93]">
                           <span className={
                             card.type === 'Herói' ? 'text-red-400' :
                             card.type === 'Combatente' ? 'text-blue-400' :
@@ -2292,14 +2325,14 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                             {card.type}
                           </span>
                           <span>•</span>
-                          <span>CT: {card.ct ?? card.cost ?? 0}</span>
+                          <span className="font-mono text-[#e8c367]">CT {card.ct ?? card.cost ?? 0}</span>
                           {countInDeck > 0 && (
-                            <span className="bg-amber-950/80 text-amber-300 px-1 rounded border border-amber-800/60 font-semibold">
+                            <span className="bg-[#2a1f10] text-[#e8c367] px-1 rounded-[2px] border border-[#c8a252]/40 font-semibold">
                               Já no deck
                             </span>
                           )}
                           {countInDeck === 0 && card.type === 'Herói' && deck.filter(c => c.type === 'Herói').length > 0 && !isHeroGroupValid([...deck.filter(c => c.type === 'Herói'), card]) && (
-                            <span className="bg-red-950/80 text-red-300 px-1 rounded border border-red-800/60 font-semibold">
+                            <span className="bg-[#361318] text-red-300 px-1 rounded-[2px] border border-red-800/60 font-semibold">
                               Herói único
                             </span>
                           )}
@@ -2315,18 +2348,19 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
 
                       return (
                         <button
+                          type="button"
                           disabled={blocked}
                           onClick={() => {
                             if (blocked) return;
                             onAddToDeck(card);
                           }}
-                          className={`font-bold px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1 shrink-0 shadow ${
+                          className={`font-cinzel font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-[2px] text-[10px] transition flex items-center gap-1 shrink-0 cursor-pointer ${
                             blocked 
-                              ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/50' 
-                              : 'bg-purple-700 hover:bg-purple-600 text-white'
+                              ? 'bg-[#17121e] text-[#6d6355] cursor-not-allowed border border-[#c8a252]/15' 
+                              : 'ld-forged-cta'
                           }`}
                         >
-                          {isDup ? 'No deck' : isHeroBlocked ? 'Herói único' : isFull ? 'Deck Cheio' : <><Plus size={14} /> Adicionar</>}
+                          {isDup ? 'No deck' : isHeroBlocked ? 'Herói único' : isFull ? 'Deck Cheio' : <><Plus size={12} /> Adicionar</>}
                         </button>
                       );
                     })()}
@@ -2334,7 +2368,7 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                 );
               })}
               {filteredQuickAddCards.length === 0 && (
-                <div className="text-center py-8 text-slate-500 text-xs">
+                <div className="text-center py-8 text-[#8e8270] text-xs font-lore">
                   Nenhuma carta encontrada com os filtros atuais.
                 </div>
               )}
@@ -2343,65 +2377,67 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
         </div>
       )}
 
-      {/* SUGGESTED CARDS LIST DRAWER (USER REQUIREMENT: Mostrar lista de cartas em vez de adicionar diretamente) */}
+      {/* SUGGESTED CARDS LIST DRAWER */}
       {showSuggestionsDrawer && (
-        <div className="absolute top-16 left-4 bottom-4 w-84 md:w-96 bg-slate-900/95 backdrop-blur-xl border border-emerald-800/50 rounded-2xl shadow-2xl flex flex-col z-30 animate-in slide-in-from-left duration-200 overflow-hidden">
+        <div className="absolute top-[104px] left-3 right-3 sm:right-auto bottom-16 sm:w-88 bg-[#120e17]/95 backdrop-blur-xl border border-[#c8a252]/45 rounded-[3px] shadow-[0_20px_50px_rgba(0,0,0,0.9)] flex flex-col z-30 animate-in slide-in-from-left duration-200 overflow-hidden">
           {/* Drawer Header */}
-          <div className="p-4 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-950 border border-emerald-600/40 flex items-center justify-center text-emerald-400 shrink-0">
-                <Sparkles size={16} />
+          <div className="p-3.5 border-b border-[#c8a252]/28 bg-[#0c0910] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 flex items-center justify-center text-[#e8c367] shrink-0">
+                <Sparkles size={15} />
               </div>
               <div className="min-w-0">
-                <h4 className="font-bold text-sm text-white flex items-center gap-2 truncate">
+                <h4 className="font-cinzel font-bold text-xs uppercase tracking-wider text-[#f5ecda] flex items-center gap-2 truncate">
                   <span>Cartas Sugeridas</span>
-                  <span className="text-[11px] font-mono text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-800/60">
+                  <span className="text-[10px] font-mono text-[#e8c367] bg-[#1e170f] px-1.5 py-0.5 rounded-[2px] border border-[#c8a252]/40">
                     {filteredSuggestions.length}
                   </span>
                 </h4>
-                <p className="text-[11px] text-slate-400 truncate">Sinergia calculada com seu deck atual</p>
+                <p className="text-[11px] font-lore text-[#b8aa93] truncate">Sinergia calculada com seu deck atual</p>
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setShowSuggestionsDrawer(false)}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
+              className="p-1.5 text-[#b8aa93] hover:text-[#f5ecda] rounded-[2px] hover:bg-[#241b13] transition cursor-pointer"
               title="Fechar sugestões"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           </div>
 
           {/* Search & Filters */}
-          <div className="p-3 border-b border-slate-800 bg-slate-900/60 space-y-2">
+          <div className="p-3 border-b border-[#c8a252]/20 bg-[#0e0b13] space-y-2">
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#c8a252]/70" />
               <input
                 type="text"
                 value={suggestionSearch}
                 onChange={(e) => setSuggestionSearch(e.target.value)}
                 placeholder="Buscar por nome, arquétipo ou efeito..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
+                className="w-full bg-[#09070c] border border-[#c8a252]/28 rounded-[2px] pl-8 pr-3 py-1.5 text-xs text-[#f5ecda] placeholder-[#7f7462] focus:outline-none focus:border-[#e8c367] transition"
               />
               {suggestionSearch && (
                 <button 
+                  type="button"
                   onClick={() => setSuggestionSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#b8aa93] hover:text-white cursor-pointer"
                 >
                   <X size={12} />
                 </button>
               )}
             </div>
 
-            {/* Filtros solicitados pelo usuário: Todos, Combatente, Heroi, Equipamento, Efeito, Arquétipos, Nome */}
-            <div className="flex gap-1 overflow-x-auto pb-1 text-[11px]">
+            <div className="flex gap-1 overflow-x-auto pb-1 text-[10px]">
               {NEURAL_FILTERS.map(f => (
                 <button
                   key={f}
+                  type="button"
                   onClick={() => setActiveFilter(f)}
-                  className={`px-2 py-0.5 rounded-md font-medium whitespace-nowrap transition ${
+                  className={`px-2 py-0.5 rounded-[2px] font-cinzel font-bold uppercase tracking-wider whitespace-nowrap transition border cursor-pointer ${
                     activeFilter === f
-                      ? 'bg-emerald-600 text-white font-bold shadow-sm'
-                      : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#2a1f10] text-[#f3d997] border-[#d4af37]/60'
+                      : 'bg-[#17121e] text-[#b8aa93] border-[#c8a252]/18 hover:text-[#f5ecda]'
                   }`}
                 >
                   {f}
@@ -2413,18 +2449,17 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
           {/* List of Cards */}
           <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
             {filteredSuggestions.length > 0 ? (
-              filteredSuggestions.map(({ card, score, reasons }, idx) => {
+              filteredSuggestions.map(({ card, reasons }, idx) => {
                 const typeStyle = TYPE_COLORS[card.type] || TYPE_COLORS['Combatente'];
                 return (
                   <div
                     key={`${card.id || card.code || card.name}-${idx}`}
-                    className="bg-slate-950/70 border border-slate-800/80 hover:border-emerald-500/50 rounded-xl p-3 transition flex flex-col gap-2 group"
+                    className="bg-[#0e0b13] border border-[#c8a252]/25 hover:border-[#e8c367]/55 rounded-[3px] p-3 transition flex flex-col gap-2 group"
                   >
                     <div className="flex items-start gap-3">
-                      {/* Miniature thumbnail */}
                       <div 
                         onClick={() => onInspectCard(card)}
-                        className="w-12 h-16 rounded-md overflow-hidden bg-slate-900 border shrink-0 cursor-pointer shadow relative group-hover:border-emerald-400 transition"
+                        className="w-12 h-16 rounded-[2px] overflow-hidden bg-[#09070c] border shrink-0 cursor-pointer shadow relative transition"
                         style={{ borderColor: typeStyle.border }}
                       >
                         {card.imageUrl ? (
@@ -2434,16 +2469,15 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                             {(card.name || '?').charAt(0)}
                           </div>
                         )}
-                        <span className="absolute top-0.5 left-0.5 bg-black/85 text-yellow-300 font-mono text-[9px] font-bold px-1 rounded">
+                        <span className="absolute top-0.5 left-0.5 bg-black/85 text-[#e8c367] font-mono text-[9px] font-bold px-1 rounded-[2px]">
                           {card.ct}
                         </span>
                       </div>
 
-                      {/* Info */}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
                           <span 
-                            className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border"
+                            className="text-[9px] font-cinzel font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[2px] border"
                             style={{ 
                               backgroundColor: typeStyle.bgBadge, 
                               color: typeStyle.textBadge, 
@@ -2453,7 +2487,7 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                             {card.type}
                           </span>
                           {card.archetype && (
-                            <span className="text-[9px] text-slate-400 truncate max-w-[120px]">
+                            <span className="text-[9px] text-[#b8aa93] truncate max-w-[120px]">
                               {card.archetype}
                             </span>
                           )}
@@ -2461,13 +2495,13 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
 
                         <h5 
                           onClick={() => onInspectCard(card)}
-                          className="text-xs font-bold text-white group-hover:text-emerald-300 transition truncate cursor-pointer"
+                          className="text-xs font-cinzel font-bold text-[#f5ecda] group-hover:text-[#e8c367] transition truncate cursor-pointer"
                         >
                           {card.name}
                         </h5>
 
-                        <div className="flex items-center gap-2 mt-1 text-[11px] font-mono text-slate-400">
-                          <span className="text-yellow-400 font-bold">CT {card.ct}</span>
+                        <div className="flex items-center gap-2 mt-1 text-[11px] font-mono text-[#b8aa93]">
+                          <span className="text-[#e8c367] font-bold">CT {card.ct}</span>
                           {card.attack !== undefined && card.defense !== undefined && (
                             <span>• <span className="text-red-400 font-bold">⚔{card.attack}</span> / <span className="text-emerald-400 font-bold">🛡{card.defense}</span></span>
                           )}
@@ -2475,33 +2509,33 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                       </div>
                     </div>
 
-                    {/* Synergy reasons */}
-                    <div className="space-y-1 pt-1 border-t border-slate-900">
+                    <div className="space-y-1 pt-1.5 border-t border-[#c8a252]/15">
                       {reasons.map((r, rIdx) => (
-                        <div key={rIdx} className="text-[11px] text-emerald-300/90 flex items-start gap-1.5">
-                          <Sparkle size={11} className="text-emerald-400 shrink-0 mt-0.5" />
+                        <div key={rIdx} className="text-[11px] font-lore text-[#dfd4be] flex items-start gap-1.5">
+                          <Sparkle size={11} className="text-[#c8a252] shrink-0 mt-0.5" />
                           <span className="leading-tight">{r}</span>
                         </div>
                       ))}
                     </div>
 
-                    {/* Action buttons */}
                     <div className="flex items-center gap-2 pt-1 mt-0.5">
                       <button
+                        type="button"
                         onClick={() => onInspectCard(card)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-medium transition flex items-center justify-center gap-1 border border-slate-700/60"
+                        className="px-2.5 py-1.5 rounded-[2px] bg-[#17121e] hover:bg-[#241b13] text-[#dfd4be] hover:text-[#f5ecda] text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 border border-[#c8a252]/30 cursor-pointer"
                         title="Inspecionar carta"
                       >
-                        <Eye size={13} />
+                        <Eye size={12} />
                         <span>Ver</span>
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => onAddToDeck(card)}
-                        className="flex-1 py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950/60"
+                        className="flex-1 py-1.5 px-3 rounded-[2px] ld-forged-cta text-[10px] font-cinzel font-black uppercase tracking-wider transition flex items-center justify-center gap-1 cursor-pointer"
                         title="Adicionar carta ao deck"
                       >
-                        <Plus size={14} />
+                        <Plus size={13} />
                         <span>Adicionar ao Deck</span>
                       </button>
                     </div>
@@ -2509,10 +2543,10 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                 );
               })
             ) : (
-              <div className="text-center py-12 text-slate-500">
-                <Sparkles size={32} className="mx-auto mb-2 opacity-40 text-emerald-400" />
-                <p className="text-xs font-medium">Nenhuma sugestão encontrada para os filtros atuais.</p>
-                <p className="text-[11px] text-slate-600 mt-1">Adicione mais cartas ao deck para descobrir sinergias!</p>
+              <div className="text-center py-12 text-[#8e8270]">
+                <Sparkles size={28} className="mx-auto mb-2 opacity-40 text-[#c8a252]" />
+                <p className="text-xs font-cinzel font-bold text-[#dfd4be]">Nenhuma sugestão encontrada.</p>
+                <p className="text-[11px] font-lore text-[#8e8270] mt-1">Adicione mais cartas ao deck para descobrir sinergias.</p>
               </div>
             )}
           </div>
@@ -2521,21 +2555,21 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
 
       {/* SELECTED CARD / SYNERGY INSPECTOR DRAWER */}
       {selectedNode && (
-        <div className="absolute top-16 right-4 bottom-4 w-80 md:w-96 bg-slate-900/95 backdrop-blur-xl border border-slate-800 rounded-2xl shadow-2xl flex flex-col z-30 animate-in slide-in-from-right duration-200 overflow-hidden">
+        <div className="absolute top-[104px] right-3 left-3 sm:left-auto bottom-16 sm:w-88 bg-[#120e17]/95 backdrop-blur-xl border border-[#c8a252]/45 rounded-[3px] shadow-[0_20px_50px_rgba(0,0,0,0.9)] flex flex-col z-30 animate-in slide-in-from-right duration-200 overflow-hidden">
           
           {/* Header */}
-          <div className="p-4 border-b border-slate-800 flex items-start justify-between gap-3 bg-slate-950/60">
+          <div className="p-3.5 border-b border-[#c8a252]/28 flex items-start justify-between gap-3 bg-[#0c0910]">
             <div className="flex items-center gap-3 min-w-0">
               {selectedNode.card.imageUrl ? (
                 <img 
                   src={selectedNode.card.imageUrl} 
                   alt={selectedNode.card.name} 
-                  className="w-12 h-16 object-cover rounded-md border shrink-0 shadow"
+                  className="w-12 h-16 object-cover rounded-[2px] border shrink-0 shadow"
                   style={{ borderColor: selectedNode.borderColor }}
                 />
               ) : (
                 <div 
-                  className="w-12 h-16 rounded-md bg-slate-950 border flex items-center justify-center font-bold text-lg shrink-0"
+                  className="w-12 h-16 rounded-[2px] bg-[#09070c] border flex items-center justify-center font-bold text-lg shrink-0"
                   style={{ borderColor: selectedNode.borderColor, color: selectedNode.color }}
                 >
                   {(selectedNode.card?.name || '?').charAt(0)}
@@ -2543,7 +2577,7 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
               )}
               <div className="min-w-0">
                 <span 
-                  className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1 border"
+                  className="inline-block text-[9px] font-cinzel font-bold uppercase tracking-wider px-2 py-0.5 rounded-[2px] mb-1 border"
                   style={{ 
                     backgroundColor: TYPE_COLORS[selectedNode.type]?.bgBadge, 
                     color: TYPE_COLORS[selectedNode.type]?.textBadge,
@@ -2552,11 +2586,11 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                 >
                   {selectedNode.type}
                 </span>
-                <h4 className="text-sm font-bold text-white leading-tight truncate">
+                <h4 className="text-sm font-cinzel font-bold text-[#f5ecda] leading-tight truncate">
                   {selectedNode.card.name}
                 </h4>
-                <div className="flex items-center gap-2 mt-1 text-xs font-mono text-slate-400">
-                  <span className="text-yellow-400 font-bold">CT {selectedNode.card.ct}</span>
+                <div className="flex items-center gap-2 mt-1 text-xs font-mono text-[#b8aa93]">
+                  <span className="text-[#e8c367] font-bold">CT {selectedNode.card.ct}</span>
                   {selectedNode.card.attack !== undefined && selectedNode.card.defense !== undefined && (
                     <span>• <span className="text-red-400">⚔{selectedNode.card.attack}</span> / <span className="text-emerald-400">🛡{selectedNode.card.defense}</span></span>
                   )}
@@ -2565,34 +2599,38 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
             </div>
             
             <button 
+              type="button"
               onClick={() => setSelectedNodeId(null)}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition shrink-0"
+              className="p-1.5 text-[#b8aa93] hover:text-[#f5ecda] rounded-[2px] hover:bg-[#241b13] transition shrink-0 cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           </div>
 
           {/* Action Buttons */}
-          <div className="p-3 bg-slate-900/60 border-b border-slate-800 flex gap-2 flex-wrap">
+          <div className="p-3 bg-[#0e0b13] border-b border-[#c8a252]/20 flex gap-2 flex-wrap">
             <button
+              type="button"
               onClick={() => onInspectCard(selectedNode.card)}
-              className="flex-1 bg-purple-600 hover:bg-purple-500 text-white font-bold py-1.5 px-2.5 rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow"
+              className="flex-1 ld-forged-cta py-1.5 px-2.5 rounded-[2px] text-[10px] font-cinzel font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Eye size={14} /> Detalhes
+              <Eye size={13} /> Detalhes
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setIsLinkingMode(true);
                 setLinkingSourceNodeId(selectedNode.id);
               }}
-              className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 px-2.5 rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow"
+              className="flex-1 bg-[#142a21] hover:bg-[#1b3a2e] border border-[#34d399]/40 text-[#a7f3d0] font-cinzel font-bold uppercase tracking-wider py-1.5 px-2.5 rounded-[2px] text-[10px] transition flex items-center justify-center gap-1.5 cursor-pointer"
               title="Ligar esta carta a outra carta no mapa neural"
             >
-              <Link2 size={14} /> Ligar a Outra
+              <Link2 size={13} /> Ligar
             </button>
             
             <button
+              type="button"
               onClick={() => {
                 const idx = deck.findIndex(c => c.name === selectedNode.card.name);
                 if (idx !== -1) {
@@ -2600,72 +2638,73 @@ export const CardNeuralMap: React.FC<CardNeuralMapProps> = ({
                   setSelectedNodeId(null);
                 }
               }}
-              className="bg-red-950/60 hover:bg-red-900/70 border border-red-800/60 text-red-300 font-bold py-1.5 px-2.5 rounded-lg text-xs transition flex items-center justify-center gap-1.5"
+              className="bg-[#2c1216] hover:bg-[#441920] border border-red-800/60 text-red-300 font-cinzel font-bold uppercase tracking-wider py-1.5 px-2.5 rounded-[2px] text-[10px] transition flex items-center justify-center gap-1.5 cursor-pointer"
               title="Remover do Deck"
             >
-              <Trash2 size={14} /> Remover
+              <Trash2 size={13} /> Remover
             </button>
           </div>
 
           {/* Synergy List Section */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+          <div className="flex-1 p-3.5 overflow-y-auto space-y-2.5">
+            <div className="flex items-center justify-between text-[10px] font-cinzel font-bold text-[#c8a252] uppercase tracking-wider mb-1">
               <span>Sinergias Ativas no Deck</span>
-              <span className="text-cyan-400 font-mono">({selectedNodeSynergies.length})</span>
+              <span className="text-[#e8c367] font-mono">({selectedNodeSynergies.length})</span>
             </div>
 
             {selectedNodeSynergies.length > 0 ? (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {selectedNodeSynergies.map((item, i) => (
                   <div 
                     key={i}
                     onClick={() => setSelectedNodeId(item.otherNode.id)}
-                    className="bg-slate-950/60 hover:bg-slate-800/70 border border-slate-800 hover:border-cyan-500/50 p-3 rounded-xl transition cursor-pointer group"
+                    className="bg-[#0e0b13] hover:bg-[#1a1421] border border-[#c8a252]/22 hover:border-[#e8c367]/55 p-2.5 rounded-[3px] transition cursor-pointer group"
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="font-bold text-xs text-slate-200 group-hover:text-cyan-300 transition truncate">
+                      <span className="font-cinzel font-bold text-xs text-[#f5ecda] group-hover:text-[#e8c367] transition truncate">
                         {item.otherNode.card.name}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
-                          item.link.type === 'same_name' ? 'bg-amber-950 text-amber-400 border border-amber-800' :
-                          item.link.type === 'effect_interaction' ? 'bg-cyan-950 text-cyan-400 border border-cyan-800' :
-                          item.link.type === 'same_archetype' ? 'bg-purple-950 text-purple-400 border border-purple-800' :
-                          item.link.type === 'custom' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' :
-                          'bg-indigo-950 text-indigo-400 border border-indigo-800'
+                        <span className={`text-[9px] font-cinzel font-bold uppercase px-1.5 py-0.5 rounded-[2px] whitespace-nowrap border ${
+                          item.link.type === 'same_name' ? 'bg-[#2a1f10] text-[#f3d997] border-[#d4af37]/50' :
+                          item.link.type === 'effect_interaction' ? 'bg-[#10242c] text-[#a5f3fc] border-[#22d3ee]/40' :
+                          item.link.type === 'same_archetype' ? 'bg-[#221530] text-[#e9d5ff] border-[#a855f7]/40' :
+                          item.link.type === 'custom' ? 'bg-[#142a21] text-[#a7f3d0] border-[#34d399]/40' :
+                          'bg-[#191930] text-[#c7d2fe] border-[#818cf8]/40'
                         }`}>
                           {LINK_COLORS[item.link.type].label}
                         </span>
                         {item.link.type === 'custom' && (
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               setCustomLinks(prev => prev.filter(l => l.id !== item.link.id));
                             }}
-                            className="text-red-400 hover:text-red-300 p-1 hover:bg-red-900/40 rounded transition"
+                            className="text-red-400 hover:text-red-300 p-1 hover:bg-red-950/60 rounded-[2px] transition cursor-pointer"
                             title="Remover ligação customizada"
                           >
-                            <Trash2 size={12} />
+                            <Trash2 size={11} />
                           </button>
                         )}
                       </div>
                     </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                    <p className="text-[11px] font-lore text-[#b8aa93] leading-relaxed">
                       {item.reason}
                     </p>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="text-center py-8 text-slate-500">
-                <Info size={28} className="mx-auto mb-2 opacity-50" />
-                <p className="text-xs">Nenhuma conexão direta ativa com os filtros atuais.</p>
+              <div className="text-center py-8 text-[#8e8270]">
+                <Info size={24} className="mx-auto mb-2 opacity-50 text-[#c8a252]" />
+                <p className="text-xs font-lore">Nenhuma conexão direta ativa com os filtros atuais.</p>
               </div>
             )}
           </div>
 
           {/* Footer Card Description snippet */}
-          <div className="p-3 bg-slate-950/80 border-t border-slate-800 text-[11px] text-slate-400 line-clamp-3">
+          <div className="p-3 bg-[#0c0910] border-t border-[#c8a252]/22 text-[11px] font-lore text-[#b8aa93] line-clamp-3">
             {selectedNode.card.description}
           </div>
         </div>

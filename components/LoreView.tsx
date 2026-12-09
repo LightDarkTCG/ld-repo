@@ -66,7 +66,7 @@ export const LoreView = ({
   const [wbItems, setWbItems] = useState<any[]>(() => readBrowserCache<any[]>('ld_cache_wbItems_v2') || []);
   const [wbTimelineEvents, setWbTimelineEvents] = useState<any[]>(() => readBrowserCache<any[]>('ld_cache_wbTimeline_v2') || []);
   const [cosmicNodes, setCosmicNodes] = useState<CosmicNodeData[]>(() => {
-    const cached = readBrowserCache<CosmicNodeData[]>('ld_cache_wbCosmicNodes_v7');
+    const cached = readBrowserCache<CosmicNodeData[]>('ld_cache_wbCosmicNodes_v8');
     return cached && cached.length > 0 ? cached : DEFAULT_COSMIC_NODES;
   });
   const [cosmicTerritories, setCosmicTerritories] = useState<CosmicTerritoryData[]>(() => {
@@ -241,11 +241,11 @@ export const LoreView = ({
       const cosmicSnap = await getDocs(collection(db, 'wbCosmicNodes'));
       if (!cosmicSnap.empty) {
         const rawLoaded = cosmicSnap.docs.map(d => ({ id: d.id, ...d.data() })) as CosmicNodeData[];
-        const hasV7Cosmology = rawLoaded.some(
-          n => n.id === 'node_universo_principal' && n.cosmologyVersion === 7
+        const hasV8Cosmology = rawLoaded.some(
+          n => n.id === 'node_universo_principal' && n.cosmologyVersion === 8
         );
 
-        if (!hasV7Cosmology) {
+        if (!hasV8Cosmology) {
           const defaultMap = new Map(DEFAULT_COSMIC_NODES.map(n => [n.id, n]));
           const existingMap = new Map(rawLoaded.map(n => [n.id, n]));
 
@@ -253,10 +253,19 @@ export const LoreView = ({
             const prev = existingMap.get(defNode.id);
             return {
               ...defNode,
+              subtitle: prev?.subtitle ?? defNode.subtitle,
+              summary: prev?.summary ?? defNode.summary,
+              customStats: prev?.customStats ?? defNode.customStats,
+              blocks: prev?.blocks ?? defNode.blocks,
+              coverImageUrl: prev?.coverImageUrl ?? defNode.coverImageUrl,
+              position: prev?.position ?? defNode.position,
+              scale: prev?.scale ?? defNode.scale,
+              linkedCollections: prev?.linkedCollections ?? defNode.linkedCollections,
+              linkedArchetypes: prev?.linkedArchetypes ?? defNode.linkedArchetypes,
               linkedCardCodes: prev?.linkedCardCodes ?? defNode.linkedCardCodes,
               cardTrajectoryStep: prev?.cardTrajectoryStep ?? defNode.cardTrajectoryStep,
               timelineEvents: prev?.timelineEvents ?? [],
-              cosmologyVersion: 7
+              cosmologyVersion: 8
             };
           });
 
@@ -264,19 +273,13 @@ export const LoreView = ({
             .filter(n => !defaultMap.has(n.id) && !LEGACY_NODE_IDS.has(n.id))
             .map(n => ({
               ...n,
-              subtitle: '',
-              summary: 'Lore será preenchida em breve',
-              customStats: [],
-              blocks: [],
               timelineEvents: n.timelineEvents || [],
-              linkedArchetypes: [],
-              linkedCollections: n.category === 'porta_corrupcao' ? [] : n.linkedCollections || [],
-              cosmologyVersion: 7
+              cosmologyVersion: 8
             }));
 
           const mergedNodes = [...updatedDefaultNodes, ...customNodes];
           setCosmicNodes(mergedNodes);
-          writeBrowserCache('ld_cache_wbCosmicNodes_v7', mergedNodes);
+          writeBrowserCache('ld_cache_wbCosmicNodes_v8', mergedNodes);
 
           for (const legacyId of Array.from(LEGACY_NODE_IDS)) {
             deleteDoc(doc(db, 'wbCosmicNodes', legacyId)).catch(() => {});
@@ -290,11 +293,11 @@ export const LoreView = ({
           const cleanLoaded = rawLoaded.filter(n => !LEGACY_NODE_IDS.has(n.id));
           cleanLoaded.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
           setCosmicNodes(cleanLoaded);
-          writeBrowserCache('ld_cache_wbCosmicNodes_v7', cleanLoaded);
+          writeBrowserCache('ld_cache_wbCosmicNodes_v8', cleanLoaded);
         }
       } else {
         setCosmicNodes(DEFAULT_COSMIC_NODES);
-        writeBrowserCache('ld_cache_wbCosmicNodes_v7', DEFAULT_COSMIC_NODES);
+        writeBrowserCache('ld_cache_wbCosmicNodes_v8', DEFAULT_COSMIC_NODES);
       }
     } catch (e) {
       console.error(e);
@@ -315,8 +318,16 @@ export const LoreView = ({
     return m13Timeline.find((ep) => ep.id === selectedM13EpochId) || null;
   }, [selectedMacroverse, selectedM13EpochId, m13Timeline]);
 
-  // Nós e Territórios efetivos renderizados no Mapa 3D de acordo com a época selecionada
+  // Nós e Territórios efetivos renderizados no Mapa 3D de acordo com o Macroverso e época selecionados
   const effectiveMapNodes = useMemo<CosmicNodeData[]>(() => {
+    if (selectedMacroverse === 'macroverso_1') {
+      const m1AllowedIds = new Set([
+        'node_universo_principal',
+        'node_castelo_extraverso',
+        'node_caminho_entre_caminhos'
+      ]);
+      return cosmicNodes.filter((n) => m1AllowedIds.has(n.id));
+    }
     if (!activeM13Epoch) return cosmicNodes;
     const baseList =
       Array.isArray(activeM13Epoch.customNodes) && activeM13Epoch.customNodes.length > 0
@@ -324,9 +335,10 @@ export const LoreView = ({
         : cosmicNodes;
     const hiddenSet = new Set(activeM13Epoch.hiddenNodeIds || []);
     return baseList.filter((n) => !hiddenSet.has(n.id));
-  }, [activeM13Epoch, cosmicNodes]);
+  }, [selectedMacroverse, activeM13Epoch, cosmicNodes]);
 
   const effectiveMapTerritories = useMemo<CosmicTerritoryData[]>(() => {
+    if (selectedMacroverse === 'macroverso_1') return [];
     if (!activeM13Epoch) return cosmicTerritories;
     if (
       Array.isArray(activeM13Epoch.customTerritories) &&
@@ -335,11 +347,11 @@ export const LoreView = ({
       return activeM13Epoch.customTerritories;
     }
     return cosmicTerritories;
-  }, [activeM13Epoch, cosmicTerritories]);
+  }, [selectedMacroverse, activeM13Epoch, cosmicTerritories]);
 
   // Save or update a 3D Cosmic Node (saves to the active Epoch if an Epoch is selected, or to the base map otherwise)
   const handleSaveCosmicNode = async (node: CosmicNodeData) => {
-    const cleanNode = sanitizeForFirestore({ ...node, cosmologyVersion: 7 });
+    const cleanNode = sanitizeForFirestore({ ...node, cosmologyVersion: 8 });
 
     if (activeM13Epoch) {
       const currentEpochNodes =
@@ -375,7 +387,7 @@ export const LoreView = ({
     }
 
     setCosmicNodes(nextNodes);
-    writeBrowserCache('ld_cache_wbCosmicNodes_v7', nextNodes);
+    writeBrowserCache('ld_cache_wbCosmicNodes_v8', nextNodes);
   };
 
   const handleSaveTerritories = async (nextTerritories: CosmicTerritoryData[]) => {
@@ -410,7 +422,7 @@ export const LoreView = ({
     const nextNodes = [...DEFAULT_COSMIC_NODES, ...customNodes];
     setCosmicNodes(nextNodes);
     setCosmicTerritories(DEFAULT_COSMIC_TERRITORIES);
-    writeBrowserCache('ld_cache_wbCosmicNodes_v7', nextNodes);
+    writeBrowserCache('ld_cache_wbCosmicNodes_v8', nextNodes);
     writeBrowserCache('ld_cache_wbTerritories_v3', DEFAULT_COSMIC_TERRITORIES);
   };
 
@@ -427,7 +439,7 @@ export const LoreView = ({
     await deleteDoc(doc(db, 'wbCosmicNodes', nodeId)).catch(() => {});
     const nextNodes = cosmicNodes.filter(n => n.id !== nodeId);
     setCosmicNodes(nextNodes);
-    writeBrowserCache('ld_cache_wbCosmicNodes_v7', nextNodes);
+    writeBrowserCache('ld_cache_wbCosmicNodes_v8', nextNodes);
   };
 
   // Reorder items in a tab directly with Up/Down arrows
@@ -577,141 +589,42 @@ export const LoreView = ({
           <button
             type="button"
             onClick={() => setCurrentView('home')}
-            className="text-xl sm:text-2xl font-black tracking-widest font-cinzel mr-1 shrink-0 text-left"
+            className="text-xl sm:text-2xl font-black tracking-widest font-cinzel mr-1 shrink-0 text-left cursor-pointer"
             style={{ color: 'var(--primary-color)', textShadow: '0 0 12px rgba(var(--primary-rgb),0.45)' }}
           >
             {wbSettings.mainTitle || 'ARCHIVUM'}
           </button>
 
-          {/* Seletor de Macroverso: Macroverso 13 (90% da Lore + Linha do Tempo no Mapa) vs Macroverso 1 */}
-          <div className="flex items-center bg-[#090714] border border-amber-500/35 p-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleSelectMacroverse('macroverso_13')}
-              className={`cyber-arcane-btn px-2.5 py-1 text-[10px] font-cyber font-black uppercase tracking-wider transition whitespace-nowrap ${
-                selectedMacroverse === 'macroverso_13'
-                  ? 'bg-amber-500 text-slate-950 shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-              title="Macroverso 13"
-            >
-              Macroverso 13
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectMacroverse('macroverso_1')}
-              className={`cyber-arcane-btn px-2.5 py-1 text-[10px] font-cyber font-black uppercase tracking-wider transition whitespace-nowrap ${
-                selectedMacroverse === 'macroverso_1'
-                  ? 'bg-cyan-500 text-slate-950 shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-              title="Alternar para o Macroverso 1 (Ciclo Primordial)"
-            >
-              Macroverso 1
-            </button>
-          </div>
+          {(isAdmin || isMasterAdmin || (isCollaborator && !isMasterAdmin)) && (
+            <div className="flex items-center gap-2 text-[11px] font-cinzel tracking-[0.12em] uppercase text-[#cfc3ab] font-bold">
+              {isAdmin && (
+                <button
+                  onClick={() => setIsAdminOpen(true)}
+                  className="arena-btn hover:text-[#f5ecda] text-[#e8c367] bg-[#1a1421] transition whitespace-nowrap ml-1 border border-[#c8a252]/40 px-2.5 py-1 rounded-[2px] cursor-pointer"
+                >
+                  {isCollaborator && !isMasterAdmin ? 'Painel de Lore (Colaborador)' : 'Área do Mestre'}
+                </button>
+              )}
 
-          <div className="flex items-center gap-2.5 text-[11px] font-cyber tracking-[0.12em] uppercase text-[#a8a29e] font-bold">
-            <button
-              onClick={() => setCurrentView('home')}
-              className={`hover:text-white transition whitespace-nowrap py-1 px-2 ${currentView === 'home' ? 'text-[var(--primary-color)] border-b-2 border-[var(--primary-color)]' : ''}`}
-            >
-              Início
-            </button>
+              {isMasterAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setIsCollaboratorsModalOpen(true)}
+                  className="hover:text-amber-200 text-amber-300 bg-amber-950/40 transition whitespace-nowrap border border-amber-500/50 px-2.5 py-1 rounded flex items-center gap-1 cursor-pointer"
+                  title="Criar e gerenciar usuários colaboradores para preencher Lore e dados"
+                >
+                  <Users size={12} />
+                  <span>Colaboradores</span>
+                </button>
+              )}
 
-            <button
-              onClick={() => {
-                setSelectedItem(null);
-                setCurrentView('cosmic_map');
-              }}
-              className={`cyber-arcane-btn flex items-center gap-1.5 hover:text-white transition whitespace-nowrap px-2.5 py-1 border ${
-                currentView === 'cosmic_map'
-                  ? 'bg-[rgba(var(--primary-rgb),0.22)] text-[var(--primary-color)] border-[var(--primary-color)]'
-                  : 'bg-[#090714]/90 border-[rgba(var(--primary-rgb),0.35)] text-[#d4af37]'
-              }`}
-            >
-              <Compass size={13} /> Mapa 3D ({selectedMacroverse === 'macroverso_13' ? 'M13' : 'M1'})
-            </button>
-
-            <button
-              onClick={() => {
-                setSelectedItem(null);
-                setCurrentView('relations_tree');
-              }}
-              className={`cyber-arcane-btn flex items-center gap-1.5 hover:text-white transition whitespace-nowrap px-2.5 py-1 border ${
-                currentView === 'relations_tree'
-                  ? 'bg-purple-900/50 text-purple-200 border-purple-400'
-                  : 'bg-[#090714]/90 border-purple-500/40 text-purple-300 hover:bg-purple-950/40'
-              }`}
-            >
-              <GitFork size={13} /> Árvore de Relações
-            </button>
-
-            <button
-              onClick={() => {
-                setSelectedItem(null);
-                setCurrentView('daily_quiz');
-              }}
-              className={`cyber-arcane-btn flex items-center gap-1.5 hover:text-white transition whitespace-nowrap px-2.5 py-1 border ${
-                currentView === 'daily_quiz'
-                  ? 'bg-amber-500/25 text-amber-200 border-amber-400'
-                  : 'bg-[#090714]/90 border-amber-500/40 text-amber-300 hover:bg-amber-950/40'
-              }`}
-            >
-              <HelpCircle size={13} /> Quiz do Macroverso
-            </button>
-
-            <button
-              onClick={() => {
-                setSelectedItem(null);
-                setCurrentView('music');
-              }}
-              className={`cyber-arcane-btn flex items-center gap-1.5 hover:text-white transition whitespace-nowrap px-2.5 py-1 border ${
-                currentView === 'music'
-                  ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400'
-                  : 'bg-[#090714]/90 border-cyan-500/40 text-cyan-300 hover:bg-cyan-950/40'
-              }`}
-            >
-              <Music size={13} /> Músicas
-            </button>
-
-            {wbTabs.map(t => (
-              <button
-                key={t.id}
-                onClick={() => navToTab(t.id)}
-                className={`hover:text-white transition whitespace-nowrap py-1 ${activeTabId === t.id && (currentView === 'tab_view' || currentView === 'item_detail') ? 'text-[var(--primary-color)] border-b border-[var(--primary-color)]' : ''}`}
-              >
-                {t.name}
-              </button>
-            ))}
-
-            {isAdmin && (
-              <button
-                onClick={() => setIsAdminOpen(true)}
-                className="hover:text-purple-300 text-purple-400 transition whitespace-nowrap ml-1 border border-purple-900/60 px-2.5 py-1 rounded"
-              >
-                {isCollaborator && !isMasterAdmin ? 'Painel de Lore (Colaborador)' : 'Área do Mestre'}
-              </button>
-            )}
-
-            {isMasterAdmin && (
-              <button
-                type="button"
-                onClick={() => setIsCollaboratorsModalOpen(true)}
-                className="hover:text-amber-200 text-amber-300 bg-amber-950/40 transition whitespace-nowrap border border-amber-500/50 px-2.5 py-1 rounded flex items-center gap-1"
-                title="Criar e gerenciar usuários colaboradores para preencher Lore e dados"
-              >
-                <Users size={12} />
-                <span>Colaboradores</span>
-              </button>
-            )}
-
-            {isCollaborator && !isMasterAdmin && (
-              <span className="text-[10px] font-mono bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 px-2 py-0.5 rounded whitespace-nowrap">
-                Colaborador: {collaboratorProfile?.displayName || 'Lore'}
-              </span>
-            )}
-          </div>
+              {isCollaborator && !isMasterAdmin && (
+                <span className="text-[10px] font-mono bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 px-2 py-0.5 rounded whitespace-nowrap">
+                  Colaborador: {collaboratorProfile?.displayName || 'Lore'}
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -826,22 +739,22 @@ export const LoreView = ({
         <div className={isStandaloneSubWindow ? 'w-screen h-screen overflow-hidden' : 'pt-14 min-h-screen'}>
           {/* 3D INTERACTIVE MULTIVERSE / COSMOS MAP VIEW (STANDALONE FULL-SCREEN WINDOW) */}
           {currentView === 'cosmic_map' && (
-            <div className="fixed inset-0 z-[110] w-screen h-screen bg-[#030308] overflow-hidden">
+            <div className="fixed inset-0 z-[110] w-screen h-screen bg-[#07050b] overflow-hidden">
 
               {/* LINHA DO TEMPO RETRÁTIL NA PARTE DE BAIXO DO MAPA 3D (EXCLUSIVA DO MACROVERSO 13) */}
               {selectedMacroverse === 'macroverso_13' && (
                 <div className="fixed bottom-0 left-0 right-0 z-40 flex flex-col items-center pointer-events-none">
-                  {/* Botão Retrátil (Aba para abrir/recolher a Linha do Tempo no rodapé do Mapa) */}
+                  {/* Botão Retrátil (Aba para abrir/recolher a Linha do Tempo no rodapé do Mapa — sem backdrop-blur sobre WebGL) */}
                   <div className="pointer-events-auto flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setIsMapTimelineExpanded((prev) => !prev)}
-                      className="px-5 py-2 bg-[#070610]/95 hover:bg-[#120f24] border border-b-0 border-[#d4af37]/60 text-[#d4af37] text-xs font-cinzel font-black uppercase tracking-widest flex items-center gap-2.5 shadow-[0_-4px_25px_rgba(0,0,0,0.9)] backdrop-blur-md transition"
+                      className="px-6 py-2 bg-[#120e17]/96 hover:bg-[#1e1726] border border-b-0 border-[#c8a252]/60 text-[#f3d997] text-xs font-cinzel font-bold uppercase tracking-widest flex items-center gap-2.5 shadow-[0_-4px_25px_rgba(0,0,0,0.9)] transition cursor-pointer"
                       style={{
                         clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%)'
                       }}
                     >
-                      <Clock size={14} className="text-cyan-400" />
+                      <Clock size={14} className="text-[#d4af37]" />
                       <span>
                         Linha do Tempo do Mapa (M13)
                         {activeM13Epoch ? ` · ${activeM13Epoch.eraLabel || activeM13Epoch.title}` : ''}
@@ -852,14 +765,14 @@ export const LoreView = ({
 
                   {/* Gaveta Retrátil Inferior da Linha do Tempo no Mapa 3D */}
                   {isMapTimelineExpanded && (
-                    <div className="pointer-events-auto w-full max-w-6xl bg-[#08080f]/95 border-t border-x border-amber-500/40 rounded-t-2xl px-4 py-3.5 shadow-[0_-15px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl animate-in slide-in-from-bottom-3 duration-200">
+                    <div className="pointer-events-auto w-full max-w-6xl bg-[#120e17]/97 border-t border-x border-[#c8a252]/50 rounded-t-[4px] px-4 py-3.5 shadow-[0_-15px_40px_rgba(0,0,0,0.9)] animate-in slide-in-from-bottom-3 duration-200">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-cinzel font-black uppercase tracking-widest text-amber-400 flex items-center gap-1.5">
-                            <Clock size={13} /> Épocas do Macroverso 13
+                          <span className="text-[11px] font-cinzel font-bold uppercase tracking-widest text-[#e8c367] flex items-center gap-1.5">
+                            <Clock size={13} className="text-[#d4af37]" /> Épocas do Macroverso 13
                           </span>
                           {activeM13Epoch && (
-                            <span className="text-[11px] text-emerald-300 bg-emerald-950/50 border border-emerald-500/40 px-2 py-0.5 rounded-full">
+                            <span className="text-[11px] text-[#f5ecda] bg-[#2a1d0d] border border-[#c8a252]/45 px-2.5 py-0.5 rounded-[2px] font-lore">
                               Visualizando mapa na época: <strong>{activeM13Epoch.title || activeM13Epoch.eraLabel}</strong>
                               {isAdmin ? ' (Qualquer edição nos nós/setores do mapa 3D será salva nesta época)' : ''}
                             </span>
@@ -882,7 +795,7 @@ export const LoreView = ({
                                 isNew: true
                               })
                             }
-                            className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black uppercase tracking-wider flex items-center gap-1 transition shadow"
+                            className="ld-forged-cta px-3 py-1 rounded-[2px] text-[11px] font-cinzel font-black uppercase tracking-wider flex items-center gap-1 transition shadow cursor-pointer"
                           >
                             <Plus size={13} /> Adicionar Época
                           </button>
@@ -894,16 +807,16 @@ export const LoreView = ({
                         <button
                           type="button"
                           onClick={() => setSelectedM13EpochId(null)}
-                          className={`shrink-0 px-3.5 py-2 rounded-xl border text-left transition flex flex-col min-w-[140px] ${
+                          className={`shrink-0 px-3.5 py-2 rounded-[3px] border text-left transition flex flex-col min-w-[140px] cursor-pointer ${
                             selectedM13EpochId === null
-                              ? 'bg-amber-500/20 border-amber-400 text-white shadow-[0_0_15px_rgba(245,158,11,0.25)]'
-                              : 'bg-[#10101a] border-white/10 text-slate-400 hover:text-white'
+                              ? 'bg-[#2a1f10] border-[#d4af37] text-[#f5ecda] shadow-md'
+                              : 'bg-[#17121e] border-[#c8a252]/25 text-[#b8aa93] hover:text-[#f5ecda] hover:border-[#c8a252]/50'
                           }`}
                         >
-                          <span className="text-[10px] font-mono uppercase text-amber-400 font-bold">
+                          <span className="text-[10px] font-cinzel uppercase text-[#e8c367] font-bold">
                             Padrão
                           </span>
-                          <span className="text-xs font-cinzel font-black truncate">
+                          <span className="text-xs font-cinzel font-bold truncate">
                             Mapa Base / Atual
                           </span>
                         </button>
@@ -914,10 +827,10 @@ export const LoreView = ({
                             <div
                               key={ep.id}
                               onClick={() => setSelectedM13EpochId(ep.id)}
-                              className={`shrink-0 px-3.5 py-2 rounded-xl border cursor-pointer transition flex flex-col justify-between min-w-[175px] max-w-[230px] ${
+                              className={`shrink-0 px-3.5 py-2 rounded-[3px] border cursor-pointer transition flex flex-col justify-between min-w-[175px] max-w-[230px] ${
                                 isSelected
-                                  ? 'bg-amber-500/20 border-amber-400 text-white shadow-[0_0_15px_rgba(245,158,11,0.25)]'
-                                  : 'bg-[#10101a] border-white/10 text-slate-300 hover:border-amber-500/40'
+                                  ? 'bg-[#2a1f10] border-[#d4af37] text-[#f5ecda] shadow-md'
+                                  : 'bg-[#17121e] border-[#c8a252]/25 text-[#d9ccb2] hover:border-[#d4af37]/55'
                               }`}
                             >
                               <div>
@@ -1255,22 +1168,28 @@ export const LoreView = ({
 
           {/* HOME VIEW */}
           {currentView === 'home' && (
-            <div className="flex flex-col items-center justify-center min-h-[85vh] px-4 text-center relative overflow-hidden">
-              <div className="absolute inset-0 pointer-events-none opacity-30" style={{ background: 'radial-gradient(ellipse at center, rgba(var(--primary-rgb),0.28), #05040a, #05040a)' }}></div>
+            <div
+              className="flex flex-col items-center justify-center min-h-[85vh] px-4 text-center relative overflow-hidden"
+              style={{ backgroundImage: 'var(--ld-tex-stone)', backgroundSize: '360px' }}
+            >
+              <div className="absolute inset-0 pointer-events-none opacity-35" style={{ background: 'radial-gradient(ellipse at center, rgba(212,175,55,0.16), rgba(9,7,12,0.88), #09070c)' }}></div>
 
-              <div className="cyber-arcane-box max-w-5xl w-full p-8 sm:p-14 relative z-10 my-8">
+              <div
+                className="max-w-5xl w-full p-8 sm:p-14 relative z-10 my-8 bg-[#120e17]/95 border border-[#c8a252]/45 rounded-[3px] shadow-[0_24px_64px_rgba(0,0,0,0.88)]"
+                style={{ backgroundImage: 'var(--ld-tex-marble-dark)', backgroundSize: 'cover' }}
+              >
                 <CyberArcaneCornerFrame accent="gold" />
 
                 {/* Abas Macroverso 13 vs Macroverso 1 no topo da Home do Archivum */}
                 <div className="relative z-10 mb-8 flex flex-col items-center gap-2">
-                  <div className="inline-flex items-center bg-[#090714] border border-amber-500/35 p-1 shadow-xl gap-1">
+                  <div className="inline-flex items-center bg-[#0d0a12] border border-[#c8a252]/40 p-1 rounded-[2px] shadow-xl gap-1">
                     <button
                       type="button"
                       onClick={() => handleSelectMacroverse('macroverso_13')}
-                      className={`cyber-arcane-btn px-4 py-2 text-xs font-cyber font-black uppercase tracking-wider transition ${
+                      className={`px-4 py-2 rounded-[2px] text-xs font-cinzel font-black uppercase tracking-wider transition cursor-pointer ${
                         selectedMacroverse === 'macroverso_13'
-                          ? 'bg-amber-500 text-slate-950 shadow'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'bg-gradient-to-r from-[#e2be67] to-[#b88b32] text-[#140e07] shadow'
+                          : 'text-[#b8aa93] hover:text-[#f5ecda]'
                       }`}
                     >
                       Macroverso 13
@@ -1278,10 +1197,10 @@ export const LoreView = ({
                     <button
                       type="button"
                       onClick={() => handleSelectMacroverse('macroverso_1')}
-                      className={`cyber-arcane-btn px-4 py-2 text-xs font-cyber font-black uppercase tracking-wider transition ${
+                      className={`px-4 py-2 rounded-[2px] text-xs font-cinzel font-black uppercase tracking-wider transition cursor-pointer ${
                         selectedMacroverse === 'macroverso_1'
-                          ? 'bg-cyan-500 text-slate-950 shadow'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'bg-[#4b1d28] text-[#f5ecda] border border-[#d4af37]/60 shadow'
+                          : 'text-[#b8aa93] hover:text-[#f5ecda]'
                       }`}
                     >
                       Macroverso 1 (Ciclo Primordial)
@@ -1289,45 +1208,45 @@ export const LoreView = ({
                   </div>
                 </div>
 
-                <p className="text-theme font-mono tracking-[0.3em] text-xs font-bold uppercase mb-4 opacity-90">{wbSettings.subtitle}</p>
+                <p className="text-[#e8c367] font-cinzel tracking-[0.28em] text-xs font-bold uppercase mb-4 opacity-90">{wbSettings.subtitle}</p>
 
-                <h2 className="font-cinzel text-5xl sm:text-7xl md:text-8xl text-theme font-black mb-8 drop-shadow-theme tracking-tight uppercase">
+                <h2 className="font-cinzel text-5xl sm:text-7xl md:text-8xl text-[#f5ecda] font-black mb-8 tracking-tight uppercase" style={{ textShadow: '0 4px 24px rgba(0,0,0,0.85)' }}>
                   {wbSettings.mainTitle}
                 </h2>
 
-                <div className="arcane-divider mb-10 w-full max-w-xl mx-auto"></div>
+                <div className="h-[1px] bg-gradient-to-r from-transparent via-[#c8a252]/70 to-transparent mb-10 w-full max-w-xl mx-auto"></div>
 
-                <p className="text-base sm:text-lg md:text-xl text-slate-300 max-w-2xl mx-auto mb-12 leading-relaxed whitespace-pre-wrap">
+                <p className="font-lore text-base sm:text-lg md:text-xl text-[#dfd4be] max-w-2xl mx-auto mb-12 leading-relaxed whitespace-pre-wrap">
                   {wbSettings.description}
                 </p>
 
-                <div className="flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3.5 relative z-10">
+                <div className="flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 relative z-10">
                   <button
                     onClick={() => setCurrentView('cosmic_map')}
-                    className="cyber-arcane-btn font-cinzel border border-theme bg-[rgba(var(--primary-rgb),0.2)] hover:bg-[rgba(var(--primary-rgb),0.35)] text-white px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition duration-300 shadow-[0_0_25px_rgba(var(--primary-rgb),0.35)] flex items-center gap-2.5"
+                    className="ld-forged-cta font-cinzel rounded-[2px] px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-black transition duration-300 shadow-lg flex items-center gap-2.5 cursor-pointer"
                   >
-                    <Compass size={17} className="text-theme" /> Explorar Mapa 3D ({selectedMacroverse === 'macroverso_13' ? 'Macroverso 13' : 'Macroverso 1'})
+                    <Compass size={17} /> Explorar Mapa 3D ({selectedMacroverse === 'macroverso_13' ? 'Macroverso 13' : 'Macroverso 1'})
                   </button>
 
                   <button
                     onClick={() => setCurrentView('relations_tree')}
-                    className="cyber-arcane-btn font-cinzel border border-purple-500/70 bg-purple-950/50 hover:bg-purple-900/60 text-purple-100 px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition duration-300 shadow-[0_0_25px_rgba(168,85,247,0.3)] flex items-center gap-2.5"
+                    className="arena-btn font-cinzel rounded-[2px] border border-[#c8a252]/45 bg-[#1a1421] hover:bg-[#271e30] text-[#f5ecda] px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition duration-300 shadow-md flex items-center gap-2.5 cursor-pointer"
                   >
-                    <GitFork size={17} className="text-purple-400" /> Árvore de Relações
+                    <GitFork size={17} className="text-[#d4af37]" /> Árvore de Relações
                   </button>
 
                   <button
                     onClick={() => setCurrentView('daily_quiz')}
-                    className="cyber-arcane-btn font-cinzel border border-amber-500/70 bg-amber-950/45 hover:bg-amber-900/60 text-amber-100 px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition duration-300 shadow-[0_0_25px_rgba(245,158,11,0.25)] flex items-center gap-2.5"
+                    className="arena-btn font-cinzel rounded-[2px] border border-[#c8a252]/45 bg-[#1a1421] hover:bg-[#271e30] text-[#f5ecda] px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition duration-300 shadow-md flex items-center gap-2.5 cursor-pointer"
                   >
-                    <HelpCircle size={17} className="text-amber-400" /> Quiz Diário do Macroverso
+                    <HelpCircle size={17} className="text-[#d4af37]" /> Quiz Diário do Macroverso
                   </button>
 
                   <button
                     onClick={() => setCurrentView('music')}
-                    className="cyber-arcane-btn font-cinzel border border-cyan-500/70 bg-cyan-950/45 hover:bg-cyan-900/60 text-cyan-100 px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition duration-300 shadow-[0_0_25px_rgba(6,182,212,0.25)] flex items-center gap-2.5"
+                    className="arena-btn font-cinzel rounded-[2px] border border-[#c8a252]/45 bg-[#1a1421] hover:bg-[#271e30] text-[#f5ecda] px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition duration-300 shadow-md flex items-center gap-2.5 cursor-pointer"
                   >
-                    <Music size={17} className="text-cyan-400" /> Músicas
+                    <Music size={17} className="text-[#d4af37]" /> Músicas
                   </button>
 
                   <button
@@ -1339,7 +1258,7 @@ export const LoreView = ({
                         setCurrentView('tab_view');
                       }
                     }}
-                    className="cyber-arcane-btn font-cinzel border border-theme/60 bg-[#090714] hover:bg-[rgba(var(--primary-rgb),0.15)] text-theme px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition duration-300"
+                    className="arena-btn font-cinzel rounded-[2px] border border-[#d4af37]/55 bg-[#3b151e] hover:bg-[#4e1c28] text-[#f5ecda] px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition duration-300 cursor-pointer"
                   >
                     Abrir Arquivos & Crônicas
                   </button>
@@ -1347,7 +1266,7 @@ export const LoreView = ({
                   {isAdmin && wbTabs.length === 0 && (
                     <button
                       onClick={() => setIsAdminOpen(true)}
-                      className="cyber-arcane-btn font-cinzel border border-purple-500 text-purple-400 px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition hover:bg-purple-900/30"
+                      className="arena-btn font-cinzel rounded-[2px] border border-[#c8a252]/50 bg-[#14101a] text-[#e8c367] px-6 py-3.5 tracking-widest uppercase text-xs sm:text-sm font-bold transition hover:bg-[#221a28] cursor-pointer"
                     >
                       Configurar Área do Mestre
                     </button>
@@ -1367,10 +1286,10 @@ export const LoreView = ({
                       key={t.id}
                       type="button"
                       onClick={() => navToTab(t.id)}
-                      className={`cyber-arcane-btn px-4 py-2 text-xs font-cinzel font-bold uppercase tracking-widest border transition ${
+                      className={`arena-btn px-4 py-2 rounded-[2px] text-xs font-cinzel font-bold uppercase tracking-widest border transition cursor-pointer ${
                         effectiveTabId === t.id
-                          ? 'bg-[rgba(var(--primary-rgb),0.22)] text-white border-[var(--primary-color)] shadow-[0_0_15px_rgba(var(--primary-rgb),0.3)]'
-                          : 'bg-[#090714]/90 border-white/15 text-slate-400 hover:text-white'
+                          ? 'bg-[#3b151e] text-[#f5ecda] border-[#d4af37]/75 shadow-md'
+                          : 'bg-[#14101a] border-[#c8a252]/30 text-[#b8aa93] hover:text-[#f5ecda]'
                       }`}
                     >
                       {t.name}
@@ -1379,7 +1298,7 @@ export const LoreView = ({
                 </div>
               )}
               <div className="text-center mb-20 relative">
-                <h2 className="font-cinzel text-5xl md:text-7xl font-black text-theme drop-shadow-theme uppercase tracking-wider">
+                <h2 className="font-cinzel text-5xl md:text-7xl font-black text-[#f5ecda] uppercase tracking-wider">
                   {currentTab.name}
                 </h2>
                 <div className="gold-line mt-6 mx-auto w-10"></div>

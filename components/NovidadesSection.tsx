@@ -38,6 +38,8 @@ import {
   DEFAULT_RAFFLE_PUBLIC_CONFIG,
   formatRaffleDateBR,
   getDaysUntilRaffle,
+  getProductRaffleUnitsPerTicket,
+  getRaffleTicketRuleLabel,
   isProductEligibleForRaffle
 } from '../raffleService';
 import { ArcaneCyberTextureLayer, CyberArcaneCornerFrame, ThemeTextureSlot } from './ArcaneCyberTheme';
@@ -59,6 +61,7 @@ interface NovidadesSectionProps {
   onOpenStore?: () => void;
   onOpenRaffleAdmin?: () => void;
   externalOpenManagerSignal?: number;
+  externalOpenRaffleSignal?: number;
 }
 
 type CarouselSlide =
@@ -112,7 +115,8 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
   onSaveProducts,
   onOpenStore,
   onOpenRaffleAdmin,
-  externalOpenManagerSignal
+  externalOpenManagerSignal,
+  externalOpenRaffleSignal
 }) => {
   const effectiveRaffleConfig = useMemo<RafflePublicConfig>(() => {
     return {
@@ -326,6 +330,12 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
       openManagerModal('carousel_items');
     }
   }, [externalOpenManagerSignal]);
+
+  useEffect(() => {
+    if (externalOpenRaffleSignal && externalOpenRaffleSignal > 0) {
+      setIsRaffleModalOpen(true);
+    }
+  }, [externalOpenRaffleSignal]);
 
   // Keep currentIndex in bounds
   useEffect(() => {
@@ -650,11 +660,11 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     return (
       <div
         onClick={() => onOpenProductModal(product)}
-        className="cyber-arcane-box hover:border-amber-400/70 h-[460px] md:h-[390px] w-full overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.9)] transition-colors duration-300 cursor-pointer group flex flex-col md:flex-row relative"
+        className="cyber-arcane-box hover:border-[#e8c367]/75 h-[460px] md:h-[390px] w-full overflow-hidden shadow-[0_22px_60px_rgba(0,0,0,0.88)] transition-colors duration-300 cursor-pointer group flex flex-col md:flex-row relative"
       >
         <CyberArcaneCornerFrame accent="gold" />
         {/* Left Media: Fixed Height on Mobile, Full Height on Desktop */}
-        <div className="relative h-[200px] md:h-full md:w-1/2 bg-black overflow-hidden flex items-center justify-center shrink-0 border-b md:border-b-0 md:border-r border-amber-500/20">
+        <div className="relative h-[200px] md:h-full md:w-1/2 bg-[#0b090e] overflow-hidden flex items-center justify-center shrink-0 border-b md:border-b-0 md:border-r border-[#c8a252]/25">
           {mainMedia.type === 'video' ? (
             <video
               key={mainMedia.url}
@@ -674,20 +684,20 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
             />
           )}
 
-          <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-[#05040a] via-transparent to-transparent opacity-85 pointer-events-none"></div>
+          <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-[#0e0b12] via-transparent to-transparent opacity-85 pointer-events-none" />
 
           <div className="absolute top-3 left-3 flex flex-wrap gap-2 pointer-events-none">
-            <span className="cyber-arcane-btn bg-purple-950/90 text-amber-300 text-[10px] sm:text-[11px] font-cinzel font-bold uppercase tracking-widest px-3 py-1 border border-amber-400/50 shadow-lg">
+            <span className="bg-[#120e17]/92 text-[#e8c367] text-[10px] sm:text-[11px] font-cinzel font-bold uppercase tracking-[0.18em] px-3 py-1 border border-[#c8a252]/50 rounded-[2px] shadow-lg">
               {product.badge || 'Relíquia Oficial'}
             </span>
             {medias.length > 1 && (
-              <span className="bg-black/80 backdrop-blur-sm text-cyan-300 text-[10px] font-mono font-bold px-2 py-1 border border-cyan-500/30 flex items-center gap-1">
-                <ImageIcon size={11} /> +{medias.length - 1}
+              <span className="bg-[#0b090e]/85 text-[#d6cbb7] text-[10px] font-mono font-bold px-2 py-1 border border-[#c8a252]/30 rounded-[2px] flex items-center gap-1">
+                <ImageIcon size={11} className="text-[#c8a252]" /> +{medias.length - 1}
               </span>
             )}
           </div>
 
-          <div className="absolute bottom-3 right-3 bg-[#07060e]/85 backdrop-blur-sm px-2.5 py-1 border border-cyan-500/35 text-[11px] text-cyan-300 font-cyber font-bold uppercase tracking-wider flex items-center gap-1.5 opacity-90 group-hover:opacity-100 transition">
+          <div className="absolute bottom-3 right-3 bg-[#0c0910]/88 backdrop-blur-sm px-2.5 py-1 border border-[#c8a252]/35 rounded-[2px] text-[11px] text-[#e8c367] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1.5 opacity-90 group-hover:opacity-100 transition">
             <Eye size={13} />
             <span>Ver Produto</span>
           </div>
@@ -697,34 +707,34 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
         <div className="h-[260px] md:h-full md:w-1/2 p-4 sm:p-6 md:p-7 flex flex-col justify-between overflow-hidden relative z-10">
           <div className="overflow-hidden">
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <div className="flex items-center gap-1.5 text-cyan-400 text-[11px] font-mono font-bold uppercase tracking-[0.18em] truncate">
-                <Sparkles size={13} className="text-amber-400 shrink-0" />
+              <div className="flex items-center gap-1.5 text-[#c8a252] text-[11px] font-cinzel font-bold uppercase tracking-[0.2em] truncate">
+                <Sparkles size={12} className="text-[#e8c367] shrink-0" />
                 <span>
                   {totalSlides > 1
-                    ? `DESTAQUE ${slideIdx + 1} DE ${totalSlides}`
-                    : 'ARSENAL OFICIAL // DESTAQUE'}
+                    ? `Destaque ${slideIdx + 1} de ${totalSlides}`
+                    : 'Acervo Oficial · Destaque'}
                 </span>
               </div>
               {totalSlides > 1 && (
-                <span className="text-[10px] font-mono text-amber-300/90 bg-purple-950/70 border border-amber-500/30 px-2 py-0.5 shrink-0">
-                  10s
+                <span className="text-[10px] font-mono text-[#a79a84] shrink-0 tabular-nums">
+                  {slideIdx + 1}/{totalSlides}
                 </span>
               )}
             </div>
 
-            <h3 className="text-xl sm:text-2xl md:text-3xl font-cinzel font-black text-amber-50 group-hover:text-amber-300 transition-colors leading-tight mb-2 tracking-wide truncate">
+            <h3 className="text-xl sm:text-2xl md:text-3xl font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition-colors leading-tight mb-2 tracking-wide truncate">
               {product.title || 'Produto Exclusivo'}
             </h3>
 
-            <p className="text-slate-300 text-xs sm:text-sm leading-relaxed line-clamp-2 md:line-clamp-3 mb-3">
+            <p className="text-[#cfc3ab] text-xs sm:text-sm leading-relaxed line-clamp-2 md:line-clamp-3 mb-3">
               {product.description}
             </p>
 
-            {/* Single-row bounded badges/prices so height never expands */}
+            {/* Single-row bounded metadata/prices so height never expands */}
             <div className="flex items-center gap-2 overflow-hidden whitespace-nowrap">
               {deckCount > 0 && (
-                <div className="inline-flex items-center gap-1.5 bg-purple-950/80 border border-amber-500/40 px-2.5 py-1 text-amber-200 text-[11px] font-bold font-mono shrink-0">
-                  <Layers size={12} className="text-amber-400" />
+                <div className="inline-flex items-center gap-1.5 bg-[#17121d] border border-[#c8a252]/35 px-2.5 py-1 rounded-[2px] text-[#e8c367] text-[11px] font-bold font-mono shrink-0">
+                  <Layers size={12} className="text-[#c8a252]" />
                   <span>{deckCount} CARTAS</span>
                 </div>
               )}
@@ -739,10 +749,10 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                         e.stopPropagation();
                         onOpenProductModal(product, vIdx);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold bg-purple-950/80 text-purple-200 border-purple-700/60 hover:border-amber-400 transition cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border text-[11px] font-mono font-bold bg-[#141019] text-[#dfd4be] border-[#c8a252]/30 hover:border-[#e8c367] transition cursor-pointer shrink-0"
                     >
                       <span className="truncate max-w-[95px]">{v.name}:</span>
-                      <span className="text-emerald-300 font-black">
+                      <span className="text-[#e8c367] font-black">
                         {v.price.startsWith('R$') ? v.price : `R$ ${v.price}`}
                       </span>
                     </button>
@@ -754,7 +764,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                         e.stopPropagation();
                         onOpenProductModal(product, 0);
                       }}
-                      className="inline-flex items-center px-2.5 py-1 rounded-lg border border-amber-500/50 bg-amber-500/15 text-amber-300 text-[11px] font-mono font-bold hover:bg-amber-500/25 transition cursor-pointer shrink-0"
+                      className="inline-flex items-center px-2.5 py-1 rounded-[2px] border border-[#c8a252]/45 bg-[#20190f] text-[#e8c367] text-[11px] font-mono font-bold hover:border-[#f0d27a] transition cursor-pointer shrink-0"
                     >
                       +{product.priceVariations.length - 2} versões
                     </button>
@@ -763,8 +773,8 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
               ) : (
                 product.price &&
                 product.price.trim() !== '' && (
-                  <div className="inline-flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-500/50 px-3 py-1 rounded-lg text-emerald-300 font-mono font-black text-xs shadow-md shrink-0">
-                    <span className="text-[10px] text-emerald-400 font-bold uppercase">Preço:</span>
+                  <div className="inline-flex items-center gap-1.5 bg-[#16121b] border border-[#c8a252]/40 px-3 py-1 rounded-[2px] text-[#f0d27a] font-mono font-black text-xs shrink-0">
+                    <span className="text-[10px] text-[#a79a84] font-bold uppercase">Valor:</span>
                     <span>
                       {product.price.startsWith('R$') ? product.price : `R$ ${product.price}`}
                     </span>
@@ -774,13 +784,13 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 pt-3 border-t border-slate-800 shrink-0">
+          <div className="flex items-center gap-2.5 pt-3 border-t border-[#c8a252]/20 shrink-0">
             <button
               onClick={() => onOpenProductModal(product)}
-              className="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 border border-slate-700 shrink-0"
+              className="arena-btn px-4 py-2.5 rounded-[3px] bg-[#17131d] hover:bg-[#231c2b] text-[#e6decb] text-xs sm:text-sm font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 border border-[#c8a252]/35 shrink-0 cursor-pointer"
             >
-              <Eye size={15} />
-              <span>Ver Detalhes</span>
+              <Eye size={14} className="text-[#c8a252]" />
+              <span>Detalhes</span>
             </button>
 
             {isButtonEnabled &&
@@ -791,9 +801,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                     e.stopPropagation();
                     onOpenProductModal(product);
                   }}
-                  className="flex-1 bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-purple-900/40 text-xs sm:text-sm cursor-pointer truncate"
+                  className="arena-btn ld-forged-cta flex-1 py-2.5 px-4 flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer truncate"
                 >
-                  <ShoppingCart size={16} className="shrink-0" />
+                  <ShoppingCart size={15} className="shrink-0" />
                   <span className="truncate">Escolher Versão & Comprar</span>
                 </button>
               ) : onOpenStoreCheckout && product.allowInternalCheckout !== false ? (
@@ -803,9 +813,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                     e.stopPropagation();
                     onOpenStoreCheckout(product, 0);
                   }}
-                  className="flex-1 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-purple-900/40 text-xs sm:text-sm cursor-pointer truncate"
+                  className="arena-btn ld-forged-cta flex-1 py-2.5 px-4 flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer truncate"
                 >
-                  <ShoppingCart size={16} className="shrink-0" />
+                  <ShoppingCart size={15} className="shrink-0" />
                   <span className="truncate">{buttonText}</span>
                 </button>
               ) : hasLink ? (
@@ -814,9 +824,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="flex-1 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-purple-900/40 text-xs sm:text-sm truncate"
+                  className="arena-btn ld-forged-cta flex-1 py-2.5 px-4 flex items-center justify-center gap-2 text-xs sm:text-sm truncate"
                 >
-                  <ShoppingCart size={16} className="shrink-0" />
+                  <ShoppingCart size={15} className="shrink-0" />
                   <span className="truncate">{buttonText}</span>
                 </a>
               ) : (
@@ -830,9 +840,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                       setNoticeProduct(product);
                     }
                   }}
-                  className="flex-1 bg-gradient-to-r from-amber-600 via-purple-600 to-indigo-600 hover:from-amber-500 hover:via-purple-500 hover:to-indigo-500 text-white font-bold py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-purple-900/40 text-xs sm:text-sm cursor-pointer truncate"
+                  className="arena-btn ld-forged-cta flex-1 py-2.5 px-4 flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer truncate"
                 >
-                  <Calendar size={16} className="text-amber-300 shrink-0" />
+                  <Calendar size={15} className="shrink-0" />
                   <span className="truncate">{buttonText}</span>
                 </button>
               ))}
@@ -867,18 +877,18 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
         onClick={() => {
           if (cards.length > 0) setIsRareListModalOpen(true);
         }}
-        className="cyber-arcane-box border-amber-400/60 hover:border-amber-300 h-[460px] md:h-[390px] w-full overflow-hidden shadow-[0_20px_70px_rgba(245,158,11,0.22)] transition-colors duration-300 flex flex-col justify-between p-4 sm:p-6 relative bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.16)_0%,rgba(88,28,135,0.22)_50%,rgba(5,4,10,0.98)_100%)] cursor-pointer group"
+        className="cyber-arcane-box border-[#c8a252]/55 hover:border-[#e8c367] h-[460px] md:h-[390px] w-full overflow-hidden shadow-[0_22px_65px_rgba(0,0,0,0.88)] transition-colors duration-300 flex flex-col justify-between p-4 sm:p-6 relative cursor-pointer group"
       >
         <CyberArcaneCornerFrame accent="gold" />
 
         {/* Top Header: ONLY Title + Collection Badge */}
         <div className="flex flex-wrap items-center justify-between gap-2 shrink-0 relative z-20">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h3 className="text-lg sm:text-xl md:text-2xl font-cinzel font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-200 tracking-wide">
+            <h3 className="text-lg sm:text-xl md:text-2xl font-cinzel font-black text-[#f5ecda] tracking-wide">
               {rareShowcaseTitle}
             </h3>
-            <span className="cyber-arcane-btn bg-gradient-to-r from-amber-500/90 via-yellow-500/90 to-amber-600/90 text-slate-950 text-[10px] sm:text-xs font-cinzel font-black uppercase tracking-widest px-3 py-1 border border-amber-200 shadow-[0_0_15px_rgba(245,158,11,0.45)] flex items-center gap-1.5">
-              <Crown size={13} className="text-slate-950" />
+            <span className="bg-[#23190d] text-[#f0d27a] text-[10px] sm:text-xs font-cinzel font-bold uppercase tracking-[0.16em] px-3 py-1 border border-[#c8a252]/60 rounded-[2px] flex items-center gap-1.5">
+              <Crown size={13} className="text-[#e8c367]" />
               <span>Coleção: {rareShowcaseCollection}</span>
             </span>
           </div>
@@ -891,14 +901,14 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                   e.stopPropagation();
                   openManagerModal('catalog');
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/70 text-amber-200 text-xs font-mono font-bold transition cursor-pointer"
+                className="arena-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-[3px] bg-[#20190f] hover:bg-[#2c2214] border border-[#c8a252]/60 text-[#f0d27a] text-xs font-cinzel font-bold transition cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Adicionar Cartas</span>
               </button>
             )}
             {totalSlides > 1 && (
-              <span className="text-[10px] font-mono text-amber-300/90 bg-purple-950/70 border border-amber-500/30 px-2 py-0.5">
+              <span className="text-[10px] font-mono text-[#a79a84] px-2 py-0.5 tabular-nums">
                 {slideIdx + 1}/{totalSlides}
               </span>
             )}
@@ -980,29 +990,29 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     return (
       <div
         onClick={() => setIsRaffleModalOpen(true)}
-        className="cyber-arcane-box h-[460px] md:h-[390px] w-full flex flex-col md:flex-row overflow-hidden cursor-pointer group/raffle relative bg-[#07060d] border border-amber-500/50 shadow-[0_0_45px_rgba(245,158,11,0.16)] transition-all duration-300 hover:border-amber-400/80"
+        className="cyber-arcane-box h-[460px] md:h-[390px] w-full flex flex-col md:flex-row overflow-hidden cursor-pointer group/raffle relative border-[#c8a252]/48 shadow-[0_18px_45px_rgba(0,0,0,0.72)] transition-all duration-300 hover:border-[#e8c367]/80"
       >
         <CyberArcaneCornerFrame />
 
         {/* Left: Full-bleed Prize Showcase Image with crisp Date Stamp */}
-        <div className="relative w-full md:w-[48%] h-[188px] md:h-full shrink-0 overflow-hidden bg-slate-950 border-b md:border-b-0 md:border-r border-amber-500/25">
+        <div className="relative w-full md:w-[48%] h-[188px] md:h-full shrink-0 overflow-hidden bg-[#09070c] border-b md:border-b-0 md:border-r border-[#c8a252]/25">
           <img
             src={prizeImage}
             alt={cfg.prizeName || cfg.title}
             className="w-full h-full object-cover object-center transition-transform duration-700 group-hover/raffle:scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#07060d] via-[#07060d]/25 to-transparent md:bg-gradient-to-r md:from-transparent md:via-[#07060d]/15 md:to-[#07060d]/85 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0b090e] via-[#0b090e]/25 to-transparent md:bg-gradient-to-r md:from-transparent md:via-[#0b090e]/15 md:to-[#0b090e]/85 pointer-events-none" />
 
           {/* Crisp Draw Date Stamp */}
-          <div className="absolute top-3 left-3 sm:top-4 sm:left-4 bg-[#090712]/90 backdrop-blur-md border border-amber-400/60 px-3 py-1.5 shadow-lg">
-            <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-amber-300/90">
-              <Calendar size={11} className="text-amber-400" />
+          <div className="absolute top-3 left-3 sm:top-4 sm:left-4 bg-[#0b090e]/92 backdrop-blur-md border border-[#c8a252]/60 px-3 py-1.5 shadow-lg rounded-[2px]">
+            <div className="flex items-center gap-1.5 text-[10px] font-cinzel uppercase tracking-[0.2em] text-[#e8c367]">
+              <Calendar size={11} className="text-[#c8a252]" />
               <span>Data do Sorteio</span>
             </div>
-            <div className="text-base sm:text-lg font-black text-white tracking-wider tabular-nums leading-tight">
+            <div className="text-base sm:text-lg font-cinzel font-black text-[#f5ecda] tracking-wider tabular-nums leading-tight">
               {formattedDate}
               {cfg.drawTime ? (
-                <span className="ml-1.5 text-xs font-mono font-bold text-amber-300">
+                <span className="ml-1.5 text-xs font-mono font-bold text-[#e8c367]">
                   · {cfg.drawTime}
                 </span>
               ) : null}
@@ -1010,7 +1020,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
           </div>
 
           {/* Slide counter on mobile */}
-          <div className="md:hidden absolute top-3 right-3 px-2 py-0.5 bg-black/80 border border-slate-700 text-[10px] font-mono text-slate-300">
+          <div className="md:hidden absolute top-3 right-3 px-2 py-0.5 bg-[#0b090e]/85 border border-[#c8a252]/30 text-[10px] font-mono text-[#cfc3ab]">
             {slideIdx + 1}/{totalSlides}
           </div>
         </div>
@@ -1019,14 +1029,14 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
         <div className="flex-1 min-w-0 flex flex-col justify-between p-4 sm:p-6 md:p-7 relative z-10">
           <div className="space-y-2.5 sm:space-y-3">
             {/* Eyebrow & Countdown */}
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.18em]">
-              <span className="inline-flex items-center gap-1.5 text-amber-400 font-bold">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-cinzel uppercase tracking-[0.18em]">
+              <span className="inline-flex items-center gap-1.5 text-[#e8c367] font-bold">
                 <Trophy size={13} />
                 <span>Sorteio Oficial</span>
               </span>
               <div className="flex items-center gap-2.5">
-                <span className="text-emerald-300 font-bold">{countdownLabel}</span>
-                <span className="hidden md:inline text-slate-500">
+                <span className="text-[#78d9a6] font-mono font-bold">{countdownLabel}</span>
+                <span className="hidden md:inline font-mono text-[#8d7f6a]">
                   {slideIdx + 1}/{totalSlides}
                 </span>
               </div>
@@ -1034,43 +1044,43 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
 
             {/* Title & Prize Name */}
             <div>
-              <h3 className="text-lg sm:text-2xl md:text-[26px] font-black text-white leading-tight tracking-tight line-clamp-2 group-hover/raffle:text-amber-100 transition-colors">
+              <h3 className="text-lg sm:text-2xl md:text-[26px] font-cinzel font-black text-[#f5ecda] leading-tight tracking-wide line-clamp-2 group-hover/raffle:text-[#e8c367] transition-colors">
                 {cfg.title || 'Grande Sorteio Oficial Light Dark TCG'}
               </h3>
-              <p className="mt-1 text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1.5 line-clamp-1">
-                <Gift size={14} className="shrink-0 text-amber-400" />
+              <p className="mt-1 text-xs sm:text-sm font-bold text-[#e8c367] flex items-center gap-1.5 line-clamp-1">
+                <Gift size={14} className="shrink-0 text-[#c8a252]" />
                 <span>Prêmio: {cfg.prizeName || 'Kit Especial de Colecionador Light Dark TCG'}</span>
               </p>
             </div>
 
             {/* Rule Explanation */}
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed line-clamp-2 md:line-clamp-3">
+            <p className="text-xs sm:text-sm text-[#d4c7b0] font-lore leading-relaxed line-clamp-2 md:line-clamp-3">
               {cfg.subtitle ||
                 'Cada produto participante comprado na loja gera 1 ticket! Comprou 5 itens participantes, garante 5 tickets no sorteio.'}
             </p>
 
             {/* Key Stats Strip / Winner Banner */}
             {cfg.lastOfficialWinner ? (
-              <div className="px-3 py-2 bg-emerald-950/70 border border-emerald-500/40 text-xs flex items-center justify-between gap-2">
-                <span className="text-emerald-300 font-mono uppercase tracking-wider text-[10px]">
+              <div className="px-3 py-2 bg-[#122b20]/85 border border-[#4fa379]/45 text-xs flex items-center justify-between gap-2 rounded-[2px]">
+                <span className="text-[#9be0bc] font-cinzel uppercase tracking-wider text-[10px]">
                   Vencedor Oficial
                 </span>
-                <span className="font-black text-white truncate">
+                <span className="font-black text-[#f5ecda] truncate">
                   {cfg.lastOfficialWinner.winnerName} · Ticket #{String(cfg.lastOfficialWinner.winningTicketNumber).padStart(4, '0')}
                 </span>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] font-mono text-slate-300 border-t border-slate-800/80">
-                <span className="inline-flex items-center gap-1.5 text-amber-200">
-                  <Ticket size={13} className="text-amber-400" />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1.5 text-[11px] font-mono text-[#cfc3ab] border-t border-[#c8a252]/18">
+                <span className="inline-flex items-center gap-1.5 text-[#f0d592]">
+                  <Ticket size={13} className="text-[#e8c367]" />
                   <strong>1 unidade = 1 ticket</strong>
                 </span>
-                <span className="text-slate-400">
+                <span className="text-[#a89b85]">
                   {raffleEligibleProducts.length}{' '}
                   {raffleEligibleProducts.length === 1 ? 'produto participante' : 'produtos participantes'}
                 </span>
                 {typeof cfg.totalTicketsActive === 'number' && cfg.totalTicketsActive > 0 && (
-                  <span className="text-emerald-300 font-bold">
+                  <span className="text-[#78d9a6] font-bold">
                     {cfg.totalTicketsActive} tickets ativos
                   </span>
                 )}
@@ -1079,14 +1089,14 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
           </div>
 
           {/* Actions Row */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-3">
+          <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-[#c8a252]/20">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setIsRaffleModalOpen(true);
               }}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm uppercase tracking-wider transition shadow-[0_0_20px_rgba(245,158,11,0.3)] cursor-pointer"
+              className="arena-btn ld-forged-cta flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 text-xs sm:text-sm cursor-pointer"
             >
               <Ticket size={15} />
               <span>Ver Produtos & Regras</span>
@@ -1099,9 +1109,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                   e.stopPropagation();
                   onOpenStore();
                 }}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-slate-900/90 hover:bg-purple-900/60 border border-slate-700 hover:border-purple-400/60 text-slate-100 font-bold text-xs sm:text-sm transition cursor-pointer"
+                className="arena-btn inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-[3px] bg-[#17131d] hover:bg-[#231c2b] border border-[#c8a252]/35 hover:border-[#e8c367]/70 text-[#e6decb] font-cinzel font-bold uppercase tracking-wider text-xs sm:text-sm transition cursor-pointer"
               >
-                <ShoppingCart size={14} className="text-amber-400" />
+                <ShoppingCart size={14} className="text-[#c8a252]" />
                 <span>Ir para a Loja</span>
               </button>
             )}
@@ -1114,12 +1124,12 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
   return (
     <section
       id="novidades"
-      className="-mt-12 sm:-mt-20 pt-4 pb-20 bg-gradient-to-b from-transparent via-[#05040a] to-[#05040a] relative z-20 overflow-hidden"
+      className="-mt-12 sm:-mt-20 pt-4 pb-20 bg-gradient-to-b from-transparent via-[#0b090e]/88 to-transparent relative z-20 overflow-hidden"
     >
       {textureSlot && (
         <ArcaneCyberTextureLayer
           slot={textureSlot}
-          variant="cyber-grid"
+          variant="hybrid"
           showPlaceholderBadge={showPlaceholderBadge}
           onOpenConfig={onConfigureTexture}
         />
@@ -1132,38 +1142,38 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
         >
           {/* Admin Quick Bar above Carousel */}
           {isAdmin && (
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-3.5 py-2 rounded-xl bg-slate-950/90 border border-amber-500/40 shadow-lg">
-              <div className="flex items-center gap-2 text-xs font-mono text-amber-300">
-                <Crown size={15} className="text-amber-400" />
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-3.5 py-2 rounded-[3px] bg-[#120f17]/92 border border-[#c8a252]/35 shadow-lg">
+              <div className="flex items-center gap-2 text-xs font-mono text-[#e8c367]">
+                <Crown size={14} className="text-[#d4af37]" />
                 <span>
-                  <strong>CARROSSEL DA HOME:</strong> {carouselSlides.length} slides ativos ({activeCarouselProducts.length} produtos + {effectiveRareCards.length} cartas raras)
+                  <strong className="font-cinzel uppercase tracking-wider">Carrossel:</strong> {carouselSlides.length} slides ({activeCarouselProducts.length} produtos + {effectiveRareCards.length} raras)
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => openManagerModal('carousel_items')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition cursor-pointer"
+                  className="arena-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#1c1624] hover:bg-[#271e31] border border-[#c8a252]/35 text-[#f0e5d1] font-cinzel font-bold text-[11px] uppercase tracking-wider transition cursor-pointer"
                 >
-                  <Settings size={13} />
-                  <span>Controlar Produtos do Carrossel</span>
+                  <Settings size={13} className="text-[#c8a252]" />
+                  <span>Produtos</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openManagerModal('catalog')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs transition cursor-pointer"
+                  className="arena-btn ld-forged-cta inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] cursor-pointer"
                 >
-                  <Plus size={14} />
-                  <span>+ Adicionar Cartas Raras</span>
+                  <Plus size={13} />
+                  <span>Cartas Raras</span>
                 </button>
                 {onOpenRaffleAdmin && (
                   <button
                     type="button"
                     onClick={onOpenRaffleAdmin}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition cursor-pointer"
+                    className="arena-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#163829] hover:bg-[#1e4d38] border border-[#34d399]/35 text-[#d1fae5] font-cinzel font-bold text-[11px] uppercase tracking-wider transition cursor-pointer"
                   >
-                    <Ticket size={13} />
-                    <span>Gerenciar Sorteio</span>
+                    <Ticket size={13} className="text-[#e8c367]" />
+                    <span>Sorteio</span>
                   </button>
                 )}
               </div>
@@ -1171,12 +1181,12 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
           )}
 
           {saveFeedback && (
-            <div className="mb-3 px-4 py-2 rounded-xl bg-emerald-950/90 border border-emerald-500/60 text-emerald-200 text-xs font-bold flex items-center justify-between shadow-lg">
+            <div className="mb-3 px-4 py-2 rounded-[3px] bg-[#143325]/90 border border-[#34d399]/40 text-[#d1fae5] text-xs font-bold flex items-center justify-between shadow-lg">
               <span>{saveFeedback}</span>
               <button
                 type="button"
                 onClick={() => setSaveFeedback(null)}
-                className="text-emerald-300 hover:text-white cursor-pointer"
+                className="text-[#a7f3d0] hover:text-white cursor-pointer"
               >
                 <X size={14} />
               </button>
@@ -1188,7 +1198,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
             <>
               <button
                 onClick={handlePrev}
-                className="absolute -left-2 sm:-left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 sm:p-3 bg-[#090714]/95 border border-amber-500/50 text-amber-200 hover:bg-purple-900 hover:text-white transition shadow-[0_0_20px_rgba(212,175,55,0.3)] backdrop-blur-md cursor-pointer"
+                className="arena-btn absolute -left-2 sm:-left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 sm:p-3 rounded-[3px] bg-[#120f17]/95 border border-[#c8a252]/55 text-[#e8c367] hover:bg-[#241b11] hover:border-[#f0d27a] transition shadow-[0_8px_24px_rgba(0,0,0,0.8)] backdrop-blur-md cursor-pointer"
                 title="Destaque Anterior"
               >
                 <ChevronLeft size={22} />
@@ -1196,7 +1206,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
 
               <button
                 onClick={handleNext}
-                className="absolute -right-2 sm:-right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 sm:p-3 bg-[#090714]/95 border border-amber-500/50 text-amber-200 hover:bg-purple-900 hover:text-white transition shadow-[0_0_20px_rgba(212,175,55,0.3)] backdrop-blur-md cursor-pointer"
+                className="arena-btn absolute -right-2 sm:-right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 sm:p-3 rounded-[3px] bg-[#120f17]/95 border border-[#c8a252]/55 text-[#e8c367] hover:bg-[#241b11] hover:border-[#f0d27a] transition shadow-[0_8px_24px_rgba(0,0,0,0.8)] backdrop-blur-md cursor-pointer"
                 title="Próximo Destaque"
               >
                 <ChevronRight size={22} />
@@ -1213,14 +1223,14 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
               : renderProductSlide(currentSlide.product, currentIndex, carouselSlides.length)
           ) : (
             <div className="cyber-arcane-box h-[460px] md:h-[390px] w-full flex flex-col items-center justify-center p-6 text-center">
-              <p className="text-sm text-slate-400 mb-3">
+              <p className="text-sm text-[#a79a84] mb-3">
                 Nenhum item ativo no carrossel no momento.
               </p>
               {isAdmin && (
                 <button
                   type="button"
                   onClick={() => openManagerModal('carousel_items')}
-                  className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black text-xs cursor-pointer"
+                  className="arena-btn ld-forged-cta px-4 py-2 text-xs cursor-pointer"
                 >
                   Configurar Carrossel
                 </button>
@@ -1239,18 +1249,18 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                   <button
                     key={idx}
                     onClick={() => setCurrentIndex(idx)}
-                    className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer shrink-0 ${
+                    className={`h-2 rounded-[1px] transition-all duration-300 cursor-pointer shrink-0 ${
                       isActive
                         ? isRaffle
-                          ? 'w-10 bg-gradient-to-r from-emerald-400 via-amber-400 to-yellow-400 shadow-[0_0_12px_rgba(245,158,11,0.85)]'
+                          ? 'w-10 bg-gradient-to-r from-[#c8a252] via-[#f0d27a] to-[#c8a252] shadow-[0_0_10px_rgba(200,162,82,0.75)]'
                           : isRare
-                          ? 'w-9 bg-gradient-to-r from-amber-400 to-yellow-500 shadow-[0_0_10px_rgba(245,158,11,0.8)]'
-                          : 'w-7 bg-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.5)]'
+                          ? 'w-9 bg-[#e8c367] shadow-[0_0_8px_rgba(200,162,82,0.65)]'
+                          : 'w-7 bg-[#c8a252]'
                         : isRaffle
-                        ? 'w-3 bg-emerald-400/60 hover:bg-amber-400'
+                        ? 'w-3 bg-[#c8a252]/55 hover:bg-[#e8c367]'
                         : isRare
-                        ? 'w-2.5 bg-amber-500/50 hover:bg-amber-400'
-                        : 'w-2.5 bg-slate-700 hover:bg-slate-500'
+                        ? 'w-2.5 bg-[#c8a252]/40 hover:bg-[#e8c367]'
+                        : 'w-2.5 bg-[#3c3342] hover:bg-[#c8a252]/65'
                     }`}
                     title={
                       isRaffle
@@ -2279,7 +2289,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                               </div>
                             )}
                             <div className="absolute bottom-1.5 left-1.5 right-1.5 bg-black/85 border border-amber-500/40 px-2 py-0.5 text-[10px] font-mono text-amber-300 font-bold text-center">
-                              +1 ticket / un.
+                              {getRaffleTicketRuleLabel(getProductRaffleUnitsPerTicket(prod), 'short')}
                             </div>
                           </div>
                           <div className="p-2.5 flex-1 flex flex-col justify-between gap-1">

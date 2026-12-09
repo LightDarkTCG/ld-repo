@@ -2,6 +2,34 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import {
+  createCosmicNebulaDomeMaterial,
+  createTwinklingStarfieldMaterial,
+  createStellarCoronaMaterial,
+  buildSculptedAstrolabeOrrery
+} from './cosmicMapShaders';
+import {
+  buildCorruptedWellMonument,
+  buildFloatingCastleMonument,
+  buildFestivalColiseumMonument,
+  buildPrisonCubeMonument,
+  buildPurpleTesseractMonument,
+  buildGravitationalBlackHoleMonument,
+  buildWavingVeilBannerMonument,
+  buildSpiralPathwayMonument,
+  buildPrimordialThroneEmblem,
+  buildHeroShieldEmblem,
+  buildFullMoonEmblem,
+  buildMechHeadEmblem,
+  buildFactoryIndustryEmblem,
+  buildArkhamEmblem,
+  buildFallenGodsHornedHeadEmblem,
+  buildMacroversalStarshipMonument
+} from './cosmicMapMonuments';
 import {
   Compass, Sparkles, Plus, Edit3, Trash2, X, ChevronRight, ChevronLeft, ChevronUp, ChevronDown,
   ArrowUp, ArrowDown, Upload, Film, Image as ImageIcon, Type, Quote, Layers, Move3d, RotateCcw,
@@ -284,8 +312,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'universo_principal',
     visualType: 'spiral_galaxy',
-    primaryColor: '#a855f7',
-    secondaryColor: '#f59e0b',
+    primaryColor: '#dc2626',
+    secondaryColor: '#991b1b',
     scale: 1.85,
     position: { x: 0, y: 0, z: 0 },
     connectedNodeIds: [
@@ -304,7 +332,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 0,
     blocks: []
   },
@@ -315,8 +343,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'universo_paralelo',
     visualType: 'spiral_galaxy',
-    primaryColor: '#38bdf8',
-    secondaryColor: '#c084fc',
+    primaryColor: '#f8fafc',
+    secondaryColor: '#cbd5e1',
     scale: 1.35,
     position: { x: -28, y: 4, z: -20 },
     connectedNodeIds: [
@@ -332,7 +360,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 1,
     blocks: []
   },
@@ -343,8 +371,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'universo_paralelo',
     visualType: 'spiral_galaxy',
-    primaryColor: '#f97316',
-    secondaryColor: '#ef4444',
+    primaryColor: '#7e22ce',
+    secondaryColor: '#12081c',
     scale: 1.35,
     position: { x: 28, y: 3, z: -18 },
     connectedNodeIds: [
@@ -360,19 +388,19 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 2,
     blocks: []
   },
   {
     id: 'node_universo_heroico',
-    name: 'Universo Heróico',
+    name: 'Mundo dos Heróis',
     subtitle: '',
     planeId: 'macroverso_13',
     category: 'universo_paralelo',
     visualType: 'spiral_galaxy',
-    primaryColor: '#3b82f6',
-    secondaryColor: '#facc15',
+    primaryColor: '#2563eb',
+    secondaryColor: '#60a5fa',
     scale: 1.35,
     position: { x: -46, y: 5, z: -8 },
     connectedNodeIds: ['node_universo_principal', 'node_universo_arkham', 'node_universo_deusa_lua'],
@@ -382,19 +410,19 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 3,
     blocks: []
   },
   {
     id: 'node_universo_arkham',
-    name: 'Universo Arkham',
+    name: 'Arkham',
     subtitle: '',
     planeId: 'macroverso_13',
     category: 'universo_paralelo',
     visualType: 'spiral_galaxy',
-    primaryColor: '#6366f1',
-    secondaryColor: '#14b8a6',
+    primaryColor: '#16a34a',
+    secondaryColor: '#4ade80',
     scale: 1.35,
     position: { x: -44, y: -3, z: 22 },
     connectedNodeIds: ['node_universo_principal', 'node_universo_heroico', 'node_festival_torneio'],
@@ -404,7 +432,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 4,
     blocks: []
   },
@@ -415,8 +443,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'universo_paralelo',
     visualType: 'spiral_galaxy',
-    primaryColor: '#f59e0b',
-    secondaryColor: '#38bdf8',
+    primaryColor: '#14b8a6',
+    secondaryColor: '#5eead4',
     scale: 1.35,
     position: { x: 48, y: 2, z: 6 },
     connectedNodeIds: ['node_universo_mechs', 'node_universo_chamas', 'node_nave_gina'],
@@ -426,19 +454,19 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 5,
     blocks: []
   },
   {
     id: 'node_universo_mechs',
-    name: 'Universo Tecma',
+    name: 'Tecma e Longinus',
     subtitle: '',
     planeId: 'macroverso_13',
     category: 'universo_paralelo',
     visualType: 'spiral_galaxy',
-    primaryColor: '#06b6d4',
-    secondaryColor: '#f43f5e',
+    primaryColor: '#ff6b00',
+    secondaryColor: '#fb923c',
     scale: 1.45,
     position: { x: 54, y: 6, z: -32 },
     connectedNodeIds: ['node_universo_principal', 'node_fabrica_von', 'node_castelo_extraverso', 'node_nave_gina'],
@@ -449,7 +477,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 6,
     blocks: []
   },
@@ -462,8 +490,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     isPortalGateway: true,
     category: 'porta_corrupcao',
     visualType: 'corrupted_well',
-    primaryColor: '#ef4444',
-    secondaryColor: '#7f1d1d',
+    primaryColor: '#18101c',
+    secondaryColor: '#050308',
     scale: 1.15,
     position: { x: 18, y: -3, z: 16 },
     connectedNodeIds: ['node_universo_principal', 'node_poco_portal_2'],
@@ -474,7 +502,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 7,
     blocks: []
   },
@@ -487,8 +515,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     isPortalGateway: true,
     category: 'porta_corrupcao',
     visualType: 'corrupted_well',
-    primaryColor: '#ef4444',
-    secondaryColor: '#7f1d1d',
+    primaryColor: '#18101c',
+    secondaryColor: '#050308',
     scale: 1.15,
     position: { x: 36, y: -4, z: 28 },
     connectedNodeIds: ['node_poco_portal_1', 'node_prisao_macroversal'],
@@ -499,7 +527,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 8,
     blocks: []
   },
@@ -510,8 +538,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'anomalia_errante',
     visualType: 'wandering_pocket',
-    primaryColor: '#eab308',
-    secondaryColor: '#a855f7',
+    primaryColor: '#9333ea',
+    secondaryColor: '#c084fc',
     scale: 1.25,
     position: { x: 16, y: 9, z: -15 },
     connectedNodeIds: ['node_universo_principal'],
@@ -523,7 +551,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 9,
     blocks: []
   },
@@ -547,7 +575,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: ['2025/0001/00190'],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 10,
     blocks: []
   },
@@ -558,8 +586,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'borda_macroversal',
     visualType: 'festival_arena',
-    primaryColor: '#f59e0b',
-    secondaryColor: '#ec4899',
+    primaryColor: '#d4af37',
+    secondaryColor: '#b45309',
     scale: 1.35,
     position: { x: -50, y: 5, z: 38 },
     connectedNodeIds: ['node_universo_principal', 'node_universo_arkham', 'node_universo_chamas', 'node_nave_gina'],
@@ -570,7 +598,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 11,
     blocks: []
   },
@@ -581,8 +609,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'borda_macroversal',
     visualType: 'macro_prison',
-    primaryColor: '#ec4899',
-    secondaryColor: '#4c1d95',
+    primaryColor: '#94a3b8',
+    secondaryColor: '#334155',
     scale: 1.5,
     position: { x: 0, y: 4, z: -64 },
     connectedNodeIds: ['node_universo_principal', 'node_poco_portal_2', 'node_castelo_extraverso'],
@@ -593,7 +621,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 12,
     blocks: []
   },
@@ -604,8 +632,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'extraverso',
     visualType: 'extraverse_castle',
-    primaryColor: '#eab308',
-    secondaryColor: '#38bdf8',
+    primaryColor: '#d4af37',
+    secondaryColor: '#1d4ed8',
     scale: 1.55,
     position: { x: 0, y: 28, z: -84 },
     connectedNodeIds: [
@@ -622,7 +650,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 13,
     blocks: []
   },
@@ -633,8 +661,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'extraverso',
     visualType: 'pathway_of_doors',
-    primaryColor: '#fde047',
-    secondaryColor: '#581c87',
+    primaryColor: '#f8fafc',
+    secondaryColor: '#cbd5e1',
     scale: 1.5,
     position: { x: 0, y: 18, z: -38 },
     connectedNodeIds: [
@@ -651,7 +679,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 14,
     blocks: []
   },
@@ -662,8 +690,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'extraverso',
     visualType: 'the_veil',
-    primaryColor: '#cbd5e1',
-    secondaryColor: '#818cf8',
+    primaryColor: '#dc2626',
+    secondaryColor: '#2563eb',
     scale: 1.45,
     position: { x: 0, y: -14, z: -38 },
     connectedNodeIds: ['node_caminho_entre_caminhos', 'node_universo_principal'],
@@ -674,7 +702,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 15,
     blocks: []
   },
@@ -685,8 +713,8 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     planeId: 'macroverso_13',
     category: 'extraverso',
     visualType: 'black_hole',
-    primaryColor: '#e11d48',
-    secondaryColor: '#6d28d9',
+    primaryColor: '#f97316',
+    secondaryColor: '#7c3aed',
     scale: 1.65,
     position: { x: 0, y: -30, z: 0 },
     connectedNodeIds: ['node_universo_principal', 'node_universo_deusa_lua'],
@@ -697,7 +725,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 16,
     blocks: []
   },
@@ -724,7 +752,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 17,
     blocks: []
   },
@@ -750,7 +778,7 @@ export const DEFAULT_COSMIC_NODES: CosmicNodeData[] = [
     linkedArchetypes: [],
     linkedCardCodes: [],
     timelineEvents: [],
-    cosmologyVersion: 7,
+    cosmologyVersion: 8,
     orderIndex: 18,
     blocks: []
   }
@@ -846,14 +874,14 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Retractable Menu States
+  // Retractable Left Command Sidebar & Right Lore Drawer States
   const [isHudCollapsed, setIsHudCollapsed] = useState<boolean>(false);
-  const [isPlaneMenuOpen, setIsPlaneMenuOpen] = useState<boolean>(false);
-  const [isTerritoryMenuOpen, setIsTerritoryMenuOpen] = useState<boolean>(false);
-  const [isIndexOpen, setIsIndexOpen] = useState<boolean>(false);
+  const [activeLeftTab, setActiveLeftTab] = useState<
+    'universos' | 'planos' | 'setores' | 'trajetoria' | null
+  >(null);
   const [isRightDrawerCollapsed, setIsRightDrawerCollapsed] = useState<boolean>(false);
   const [isRightDrawerWide, setIsRightDrawerWide] = useState<boolean>(false);
-  const [pinDisplayMode, setPinDisplayMode] = useState<'compact' | 'full' | 'minimal'>('compact');
+  const [pinDisplayMode, setPinDisplayMode] = useState<'compact' | 'minimal'>('compact');
   const [showTerritories, setShowTerritories] = useState<boolean>(true);
 
   const [wanderingSectorIdx, setWanderingSectorIdx] = useState<number>(() =>
@@ -879,7 +907,6 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
 
   // Character / Card Trajectory Tracking States
   const [trackedCard, setTrackedCard] = useState<CardData | null>(null);
-  const [isTrajectoryMenuOpen, setIsTrajectoryMenuOpen] = useState<boolean>(false);
   const [trajectorySearchQuery, setTrajectorySearchQuery] = useState<string>('');
   const [savingTrajectory, setSavingTrajectory] = useState<boolean>(false);
 
@@ -905,18 +932,53 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
     { id: string; x: number; y: number; visible: boolean }[]
   >([]);
 
-  // Filter nodes by current plane + category + search
+  const isUniverseCategory = (category: CosmicCategory) =>
+    category === 'universo_principal' ||
+    category === 'universo_paralelo' ||
+    category === 'galaxia';
+
+  const isMacroverso1 = selectedMacroverse === 'macroverso_1';
+
+  // Reset M13-only tabs/selections when switching to Macroverso 1
+  useEffect(() => {
+    if (isMacroverso1) {
+      setActiveLeftTab((prev) =>
+        prev === 'planos' || prev === 'setores' ? null : prev
+      );
+      setFilterCategory('all');
+      const m1Ids = new Set([
+        'node_universo_principal',
+        'node_castelo_extraverso',
+        'node_caminho_entre_caminhos'
+      ]);
+      if (selectedNodeId && !m1Ids.has(selectedNodeId)) {
+        setSelectedNodeId(null);
+      }
+    }
+  }, [isMacroverso1, selectedNodeId]);
+
+  // Filter nodes by current macroverse + plane + category + search
   const visiblePlaneNodes = useMemo(() => {
+    if (isMacroverso1) {
+      const m1Ids = new Set([
+        'node_universo_principal',
+        'node_castelo_extraverso',
+        'node_caminho_entre_caminhos'
+      ]);
+      return nodes.filter((n) => m1Ids.has(n.id));
+    }
     return nodes.filter((n) => {
       const nodePlane = n.planeId || 'macroverso_13';
       if (activePlane === 'all') return true;
       return nodePlane === activePlane;
     });
-  }, [nodes, activePlane]);
+  }, [nodes, activePlane, isMacroverso1]);
 
   const filteredNodes = useMemo(() => {
     return visiblePlaneNodes.filter((n) => {
-      if (filterCategory !== 'all' && n.category !== filterCategory) {
+      if (filterCategory === 'universos') {
+        if (!isUniverseCategory(n.category)) return false;
+      } else if (filterCategory !== 'all' && n.category !== filterCategory) {
         return false;
       }
       if (searchQuery.trim()) {
@@ -931,13 +993,29 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
     });
   }, [visiblePlaneNodes, filterCategory, searchQuery]);
 
+  // Count strictly actual Universes (excluding Poços, Nave, Festival, Prisão, Castelo, Véu, etc.)
+  const universeCount = useMemo(
+    () => visiblePlaneNodes.filter((n) => isUniverseCategory(n.category)).length,
+    [visiblePlaneNodes]
+  );
+
+  const filteredUniverseNodes = useMemo(
+    () => filteredNodes.filter((n) => isUniverseCategory(n.category)),
+    [filteredNodes]
+  );
+
+  const filteredOtherNodes = useMemo(
+    () => filteredNodes.filter((n) => !isUniverseCategory(n.category)),
+    [filteredNodes]
+  );
+
   const visibleTerritories = useMemo(() => {
-    if (!showTerritories) return [];
+    if (isMacroverso1 || !showTerritories) return [];
     return territories.filter((t) => {
       if (activePlane === 'all' || t.planeId === 'all') return true;
       return (t.planeId || 'macroverso_13') === activePlane;
     });
-  }, [territories, activePlane, showTerritories]);
+  }, [territories, activePlane, showTerritories, isMacroverso1]);
 
   const selectedTerritory = useMemo(
     () => territories.find((t) => t.id === selectedTerritoryId) || null,
@@ -1120,6 +1198,8 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
   // Start tracking a card's trajectory on the 3D map
   const handleSelectCardTrajectory = (card: CardData) => {
     setTrackedCard(card);
+    setActiveLeftTab('trajetoria');
+    setIsHudCollapsed(false);
     // Check if the card's trajectory spans planes outside current activePlane
     const code = card.code;
     const colLower = (card.collection || '').toLowerCase();
@@ -1265,7 +1345,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       linkedArchetypes: [],
       linkedCardCodes: [],
       timelineEvents: [],
-      cosmologyVersion: 7,
+      cosmologyVersion: 8,
       orderIndex: nodes.length,
       blocks: []
     };
@@ -1291,8 +1371,8 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       isPortalGateway: true,
       category: 'porta_corrupcao',
       visualType: 'corrupted_well',
-      primaryColor: '#ef4444',
-      secondaryColor: '#7f1d1d',
+      primaryColor: '#18101c',
+      secondaryColor: '#050308',
       scale: 1.15,
       position: {
         x: Math.round(pos.x * 10) / 10,
@@ -1307,7 +1387,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       linkedArchetypes: [],
       linkedCardCodes: [],
       timelineEvents: [],
-      cosmologyVersion: 7,
+      cosmologyVersion: 8,
       orderIndex: nodes.length,
       blocks: []
     };
@@ -1402,10 +1482,10 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
     const height = container.clientHeight || window.innerHeight;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x030308);
-    scene.fog = new THREE.FogExp2(0x030308, 0.0028);
+    scene.background = new THREE.Color(0x06040a);
+    scene.fog = new THREE.FogExp2(0x06040a, 0.0022);
 
-    const camera = new THREE.PerspectiveCamera(50, width / height, 0.5, 550);
+    const camera = new THREE.PerspectiveCamera(50, width / height, 0.5, 650);
     camera.position.set(0, 48, 96);
 
     const renderer = new THREE.WebGLRenderer({
@@ -1414,8 +1494,9 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.toneMappingExposure = 1.04;
+    const pixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
+    renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height);
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
@@ -1424,16 +1505,50 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     pmremGenerator.dispose();
 
-    const hemiLight = new THREE.HemisphereLight(0xc4b5fd, 0x090d16, 1.0);
+    // Subtle Optical Post-Processing Pipeline (Gentle UnrealBloomPass + OutputPass on hardware GPUs)
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!isSoftwareGl) {
+      composer = new EffectComposer(renderer);
+      composer.setPixelRatio(pixelRatio);
+      composer.setSize(width, height);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        0.22, // subtle, crisp glow without washing out the 3D silhouettes
+        0.35, // tight cinematic spread
+        0.85  // high threshold so only bright starlight & gleams bloom softly
+      );
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    }
+
+    const hemiLight = new THREE.HemisphereLight(0xf3dfb8, 0x16111c, 1.05);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.2);
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.35);
     keyLight.position.set(55, 75, 45);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.4);
+    const rimLight = new THREE.DirectionalLight(0xd4a44a, 1.35);
     rimLight.position.set(-55, -35, -50);
     scene.add(rimLight);
+
+    // Warm Golden Celestial Core Light casting gilded highlights across the Astrolabe Orrery
+    const orreryCoreLight = new THREE.PointLight(0xffd780, 22, 110, 1.35);
+    orreryCoreLight.position.set(0, 10, 0);
+    scene.add(orreryCoreLight);
+
+    // Registries for GLSL Shader Uniform Updates
+    const persistentShaders: THREE.ShaderMaterial[] = [];
+    const dynamicShaders: THREE.ShaderMaterial[] = [];
+
+    // Volumetric 360° GLSL Deep-Space Cosmic Nebula Sky Dome
+    const nebulaDomeGeo = new THREE.SphereGeometry(320, 48, 32);
+    const nebulaDomeMat = createCosmicNebulaDomeMaterial();
+    persistentShaders.push(nebulaDomeMat);
+    const nebulaDome = new THREE.Mesh(nebulaDomeGeo, nebulaDomeMat);
+    scene.add(nebulaDome);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = !isSoftwareGl;
@@ -1490,11 +1605,11 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       ctx.arc(cx, cy, maxDiscPx, 0, Math.PI * 2);
       ctx.clip();
 
-      // Subtle Circular Base Disc Tint & Outer Astrolabe Ring
+      // Subtle Circular Carved Obsidian Astrolabe Base & Gilded Brass Ring
       const baseGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxDiscPx);
-      baseGrad.addColorStop(0, 'rgba(12, 14, 32, 0.22)');
-      baseGrad.addColorStop(0.75, 'rgba(8, 10, 24, 0.14)');
-      baseGrad.addColorStop(1, 'rgba(4, 6, 16, 0.04)');
+      baseGrad.addColorStop(0, 'rgba(22, 16, 24, 0.30)');
+      baseGrad.addColorStop(0.75, 'rgba(14, 10, 18, 0.18)');
+      baseGrad.addColorStop(1, 'rgba(8, 6, 12, 0.05)');
       ctx.fillStyle = baseGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, maxDiscPx, 0, Math.PI * 2);
@@ -1513,61 +1628,61 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         ctx.closePath();
       };
 
-      // 1. Central Core Circle Emblem (Universo Primordial — Translucent Core)
+      // 1. Central Core Circle Emblem (Engraved Forged Brass Astrolabe Core)
       const coreR = 10 * pxPerUnit;
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(4, 5, 12, 0.16)';
+      ctx.fillStyle = 'rgba(14, 10, 16, 0.28)';
       ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.72)';
       ctx.stroke();
 
       ctx.beginPath();
       ctx.arc(cx, cy, coreR * 0.82, 0, Math.PI * 2);
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.36)';
       ctx.stroke();
       ctx.restore();
 
-      // 2. Pass 1: Translucent Polar Sector Wedges & Subtle 45° Diagonal Hatch Lines
+      // 2. Pass 1: Translucent Heraldic Polar Sector Wedges & Engraved 45° Hatch Lines
       sectors.forEach((sec) => {
         ctx.save();
         traceSectorWedge(sec);
 
         if (sec.faction && sec.faction !== 'Neutro') {
-          let fillRgba = 'rgba(153, 27, 27, 0.22)';
-          let hatchRgba = 'rgba(252, 165, 165, 0.22)';
+          let fillRgba = 'rgba(136, 28, 38, 0.26)';
+          let hatchRgba = 'rgba(232, 152, 158, 0.22)';
           if (sec.faction === 'Caos') {
-            fillRgba = 'rgba(88, 28, 135, 0.22)';
-            hatchRgba = 'rgba(216, 180, 254, 0.22)';
+            fillRgba = 'rgba(84, 34, 118, 0.24)';
+            hatchRgba = 'rgba(202, 170, 232, 0.22)';
           } else if (sec.faction === 'Aliança') {
-            fillRgba = 'rgba(146, 92, 22, 0.20)';
-            hatchRgba = 'rgba(253, 224, 71, 0.20)';
+            fillRgba = 'rgba(154, 106, 30, 0.24)';
+            hatchRgba = 'rgba(236, 200, 108, 0.24)';
           }
 
           ctx.fillStyle = fillRgba;
           ctx.fill();
           ctx.clip();
 
-          // Signature Helldivers 45° Diagonal Hatch Stripes inside the Sector Wedge
+          // Engraved 45° Diagonal Hatch Lines inside the Sector Wedge
           ctx.strokeStyle = hatchRgba;
-          ctx.lineWidth = 2.4;
-          for (let d = -size; d < size * 2; d += 20) {
+          ctx.lineWidth = 2.2;
+          for (let d = -size; d < size * 2; d += 22) {
             ctx.beginPath();
             ctx.moveTo(d, 0);
             ctx.lineTo(d + size, size);
             ctx.stroke();
           }
         } else {
-          ctx.fillStyle = 'rgba(3, 4, 10, 0.06)';
+          ctx.fillStyle = 'rgba(12, 9, 15, 0.08)';
           ctx.fill();
         }
         ctx.restore();
       });
 
-      // 3. Pass 2: Translucent Sector Grid Borders & Stepped Frontlines
+      // 3. Pass 2: Engraved Brass Sector Borders & Frontlines
       sectors.forEach((sec) => {
         ctx.save();
         traceSectorWedge(sec);
@@ -1577,26 +1692,47 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         ctx.lineJoin = 'round';
         if (isSel) {
           ctx.lineWidth = 5.5;
-          ctx.strokeStyle = 'rgba(253, 224, 71, 0.9)';
+          ctx.strokeStyle = 'rgba(244, 214, 128, 0.95)';
         } else if (isControlled) {
           ctx.lineWidth = 2.6;
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.56)';
         } else {
           ctx.lineWidth = 1.6;
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.strokeStyle = 'rgba(200, 162, 82, 0.24)';
         }
         ctx.stroke();
         ctx.restore();
       });
 
-      // Outer Circular Rim Border
+      // Outer Forged Brass Astrolabe Rim & Compass Degree Ticks
       ctx.beginPath();
       ctx.arc(cx, cy, maxDiscPx - 2, 0, Math.PI * 2);
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.58)';
       ctx.stroke();
 
-      // 4. Pass 3: Sector Labels & Faction Ownership Tags inside each Wedge
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxDiscPx - 14, 0, Math.PI * 2);
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.28)';
+      ctx.stroke();
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.42)';
+      for (let deg = 0; deg < 360; deg += 15) {
+        const rad = (deg * Math.PI) / 180;
+        const isMajor = deg % 45 === 0;
+        const rStart = maxDiscPx - (isMajor ? 26 : 14);
+        const rEnd = maxDiscPx - 2;
+        ctx.lineWidth = isMajor ? 2.6 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(rad) * rStart, cy + Math.sin(rad) * rStart);
+        ctx.lineTo(cx + Math.cos(rad) * rEnd, cy + Math.sin(rad) * rEnd);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 4. Pass 3: Engraved Serif Sector Labels & Faction Ownership Tags
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1612,15 +1748,15 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
 
         const shortName = sec.name.replace(/^Setor\s+/i, '');
         ctx.font = isControlled
-          ? 'bold 20px Inter, system-ui, sans-serif'
-          : '600 17px Inter, system-ui, sans-serif';
-        ctx.fillStyle = isControlled ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.34)';
+          ? 'bold 20px Cinzel, Georgia, serif'
+          : '600 17px Cinzel, Georgia, serif';
+        ctx.fillStyle = isControlled ? 'rgba(245, 236, 218, 0.85)' : 'rgba(218, 204, 176, 0.40)';
         ctx.fillText(shortName, tx, ty - 11);
 
         ctx.font = isControlled
-          ? 'bold 15px Inter, system-ui, sans-serif'
-          : '500 14px Inter, system-ui, sans-serif';
-        ctx.fillStyle = isControlled ? 'rgba(255, 255, 255, 0.56)' : 'rgba(255, 255, 255, 0.24)';
+          ? 'bold 14px Georgia, serif'
+          : '500 13px Georgia, serif';
+        ctx.fillStyle = isControlled ? 'rgba(232, 195, 103, 0.72)' : 'rgba(200, 182, 148, 0.28)';
         ctx.fillText(isControlled ? `Setor · ${sec.faction}` : 'Setor', tx, ty + 12);
       });
       ctx.restore();
@@ -1630,71 +1766,49 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
 
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       return tex;
     };
 
-    // Deep Background Starfield (1,800 glowing particle stars in 1 draw call)
-    const bgStarCount = 1800;
+    // Deep Background Starfield with Custom GLSL Twinkling & Diffraction Flares (2,400 stars in 1 draw call)
+    const bgStarCount = 2400;
     const bgPositions = new Float32Array(bgStarCount * 3);
     const bgColors = new Float32Array(bgStarCount * 3);
+    const bgScales = new Float32Array(bgStarCount);
+    const bgPhases = new Float32Array(bgStarCount);
     const palette = [
-      new THREE.Color(0xffffff),
-      new THREE.Color(0xc4b5fd),
-      new THREE.Color(0x93c5fd),
-      new THREE.Color(0xfde68a),
-      new THREE.Color(0xf9a8d4)
+      new THREE.Color(0xfff6e0),
+      new THREE.Color(0xe8c367),
+      new THREE.Color(0xd9ccb2),
+      new THREE.Color(0xc9a7eb),
+      new THREE.Color(0xf0b589)
     ];
     for (let i = 0; i < bgStarCount; i++) {
-      const radius = 90 + Math.random() * 190;
+      const radius = 92 + Math.random() * 195;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       bgPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-      bgPositions[i * 3 + 1] = radius * Math.cos(phi) * 0.65;
+      bgPositions[i * 3 + 1] = radius * Math.cos(phi) * 0.68;
       bgPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
       const col = palette[i % palette.length];
       bgColors[i * 3] = col.r;
       bgColors[i * 3 + 1] = col.g;
       bgColors[i * 3 + 2] = col.b;
+      bgScales[i] = Math.random() > 0.88 ? 1.55 + Math.random() * 1.15 : 0.45 + Math.random() * 0.85;
+      bgPhases[i] = Math.random() * 10.0;
     }
     const bgStarGeo = new THREE.BufferGeometry();
     bgStarGeo.setAttribute('position', new THREE.BufferAttribute(bgPositions, 3));
     bgStarGeo.setAttribute('color', new THREE.BufferAttribute(bgColors, 3));
-    const bgStarMat = new THREE.PointsMaterial({
-      size: 1.35,
-      map: glowTexture,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.85,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
+    bgStarGeo.setAttribute('aScale', new THREE.BufferAttribute(bgScales, 1));
+    bgStarGeo.setAttribute('aPhase', new THREE.BufferAttribute(bgPhases, 1));
+    const bgStarMat = createTwinklingStarfieldMaterial(pixelRatio);
+    persistentShaders.push(bgStarMat);
     const starField = new THREE.Points(bgStarGeo, bgStarMat);
     scene.add(starField);
 
-    // Subtle Astrolabe & Macroverse Boundary Particle Ring
-    const astrolabeGroup = new THREE.Group();
-    const borderParticleCount = 720;
-    const borderPos = new Float32Array(borderParticleCount * 3);
-    for (let i = 0; i < borderParticleCount; i++) {
-      const ang = (i / borderParticleCount) * Math.PI * 2;
-      const r = 64 + (Math.random() - 0.5) * 1.2;
-      borderPos[i * 3] = Math.cos(ang) * r;
-      borderPos[i * 3 + 1] = (Math.random() - 0.5) * 0.6;
-      borderPos[i * 3 + 2] = Math.sin(ang) * r;
-    }
-    const borderGeo = new THREE.BufferGeometry();
-    borderGeo.setAttribute('position', new THREE.BufferAttribute(borderPos, 3));
-    const borderMat = new THREE.PointsMaterial({
-      size: 0.9,
-      map: glowTexture,
-      color: 0xd4af37,
-      transparent: true,
-      opacity: 0.55,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-    astrolabeGroup.add(new THREE.Points(borderGeo, borderMat));
+    // Sculpted 3D Medieval Forged-Brass Celestial Astrolabe / Orrery War-Table Frame
+    const astrolabeGroup = buildSculptedAstrolabeOrrery(glowTexture);
     scene.add(astrolabeGroup);
 
     const placementPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -1897,6 +2011,39 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       return aura;
     };
 
+    // Resolve signature 3D center emblem & canonical galaxy palette by node id or name
+    const resolveUniverseSignature = (node: CosmicNodeData): {
+      key: 'primordial' | 'heroico' | 'lua' | 'tecma' | 'fabrica' | 'arkham' | 'fallen_gods' | null;
+      overridePrimary?: string;
+      overrideSecondary?: string;
+    } => {
+      const id = (node.id || '').toLowerCase();
+      const nm = (node.name || '').toLowerCase();
+
+      if (id === 'node_universo_principal' || node.category === 'universo_principal' || nm.includes('primordial')) {
+        return { key: 'primordial', overridePrimary: '#dc2626', overrideSecondary: '#991b1b' };
+      }
+      if (id === 'node_universo_heroico' || nm.includes('herói') || nm.includes('heroi')) {
+        return { key: 'heroico', overridePrimary: '#2563eb', overrideSecondary: '#60a5fa' };
+      }
+      if (id === 'node_universo_deusa_lua' || nm.includes('claire') || nm.includes('lune') || nm.includes('lua')) {
+        return { key: 'lua', overridePrimary: '#f8fafc', overrideSecondary: '#cbd5e1' };
+      }
+      if (id === 'node_universo_mechs' || nm.includes('tecma') || nm.includes('longinus') || nm.includes('mech')) {
+        return { key: 'tecma', overridePrimary: '#ff6b00', overrideSecondary: '#fb923c' };
+      }
+      if (id === 'node_fabrica_von' || nm.includes('fábrica') || nm.includes('fabrica') || nm.includes('von')) {
+        return { key: 'fabrica', overridePrimary: '#14b8a6', overrideSecondary: '#5eead4' };
+      }
+      if (id === 'node_universo_arkham' || nm.includes('arkham')) {
+        return { key: 'arkham', overridePrimary: '#16a34a', overrideSecondary: '#4ade80' };
+      }
+      if (id === 'node_universo_chamas' || nm.includes('fallen') || nm.includes('chamas')) {
+        return { key: 'fallen_gods', overridePrimary: '#7e22ce', overrideSecondary: '#12081c' };
+      }
+      return { key: null };
+    };
+
     // Build Hybrid 3D Sculpted Architecture + Particle Systems for Each Node
     const buildNodeMeshGroup = (node: CosmicNodeData): THREE.Group => {
       const group = new THREE.Group();
@@ -1911,384 +2058,68 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       const primary = new THREE.Color(node.primaryColor || '#a855f7');
       const secondary = new THREE.Color(node.secondaryColor || '#38bdf8');
       const goldColor = new THREE.Color(0xd4af37);
+      let skipHaloSprite = false;
 
       if (node.visualType === 'extraverse_castle') {
-        // ==================== CASTELO EXTRAVERSO / CIDADELA SOBERANA ====================
-        // Distinct 3D Floating Astral Citadel + Ascending Starlight Embers (NOT a spiral galaxy!)
-        const citadelGroup = new THREE.Group();
-        citadelGroup.userData.floatBob = true;
+        // ==================== CASTELO EXTRAVERSO: CASTELO MEDIEVAL FLUTUANTE ====================
+        skipHaloSprite = true;
+        group.add(buildFloatingCastleMonument());
 
-        // Inverted Floating Island Crystal Base
-        const baseCone = new THREE.Mesh(
-          new THREE.ConeGeometry(2.3, 2.6, 6),
-          new THREE.MeshStandardMaterial({
-            color: 0x111827,
-            emissive: secondary,
-            emissiveIntensity: 0.35,
-            metalness: 0.85,
-            roughness: 0.25,
-            flatShading: true
-          })
-        );
-        baseCone.rotation.x = Math.PI;
-        baseCone.position.y = -1.35;
-        citadelGroup.add(baseCone);
-
-        // Stepped Sovereign Terrace Platform
-        const terrace = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.45, 2.15, 0.55, 6),
-          new THREE.MeshStandardMaterial({
-            color: primary,
-            emissive: primary,
-            emissiveIntensity: 0.45,
-            metalness: 0.8,
-            roughness: 0.2,
-            flatShading: true
-          })
-        );
-        terrace.position.y = 0.15;
-        citadelGroup.add(terrace);
-
-        // Grand Central Throne Spire
-        const centralTower = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.45, 0.95, 3.2, 6),
-          new THREE.MeshStandardMaterial({
-            color: 0xfef3c7,
-            emissive: primary,
-            emissiveIntensity: 0.75,
-            metalness: 0.65,
-            roughness: 0.2,
-            flatShading: true
-          })
-        );
-        centralTower.position.y = 1.9;
-        citadelGroup.add(centralTower);
-
-        const centralRoof = new THREE.Mesh(
-          new THREE.ConeGeometry(0.65, 1.4, 6),
-          new THREE.MeshStandardMaterial({
-            color: primary,
-            emissive: primary,
-            emissiveIntensity: 1.0,
-            metalness: 0.7,
-            roughness: 0.15,
-            flatShading: true
-          })
-        );
-        centralRoof.position.y = 4.15;
-        citadelGroup.add(centralRoof);
-
-        // 4 Surrounding Gothic-Astral Bastion Spires
-        for (let i = 0; i < 4; i++) {
-          const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
-          const dist = 1.75;
-          const turret = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.22, 0.38, 1.85, 6),
-            new THREE.MeshStandardMaterial({
-              color: secondary,
-              emissive: secondary,
-              emissiveIntensity: 0.6,
-              metalness: 0.75,
-              roughness: 0.25,
-              flatShading: true
-            })
-          );
-          turret.position.set(Math.cos(ang) * dist, 1.15, Math.sin(ang) * dist);
-          citadelGroup.add(turret);
-
-          const turretTip = new THREE.Mesh(
-            new THREE.ConeGeometry(0.32, 0.85, 6),
-            new THREE.MeshStandardMaterial({
-              color: primary,
-              emissive: primary,
-              emissiveIntensity: 0.9,
-              flatShading: true
-            })
-          );
-          turretTip.position.set(Math.cos(ang) * dist, 2.45, Math.sin(ang) * dist);
-          citadelGroup.add(turretTip);
-        }
-
-        // Levitating Sovereign Crown Halo Ring around the Spire
-        const crownRing = new THREE.Mesh(
-          new THREE.TorusGeometry(2.8, 0.08, 12, 48),
-          new THREE.MeshBasicMaterial({
-            color: primary,
-            transparent: true,
-            opacity: 0.85
-          })
-        );
-        crownRing.rotation.x = Math.PI / 2;
-        crownRing.position.y = 1.6;
-        crownRing.userData.spinSpeedZ = 0.45;
-        citadelGroup.add(crownRing);
-
-        group.add(citadelGroup);
-
-        // Spherical/Vertical Celestial Particle Aura around the Citadel
         group.add(
           createAmbientParticleAura({
-            count: 520,
-            minRadius: 2.0,
+            count: 320,
+            minRadius: 2.6,
             maxRadius: 4.8,
-            verticalScale: 1.35,
-            primary,
-            secondary,
-            pointSize: 0.68
-          })
-        );
-      } else if (node.visualType === 'macro_prison') {
-        // ==================== PRISÃO MACROVERSAL / SELO DO NADA ====================
-        // Pitch-Black Singularity Core locked inside 3 Interlocking Runic Cages + Binding Spikes + Dark Embers
-        const voidCore = new THREE.Mesh(
-          new THREE.SphereGeometry(1.35, 32, 32),
-          new THREE.MeshBasicMaterial({ color: 0x020105 })
-        );
-        group.add(voidCore);
-
-        // Glowing Containment Rim around the Void Core
-        const rimShell = new THREE.Mesh(
-          new THREE.SphereGeometry(1.48, 24, 24),
-          new THREE.MeshBasicMaterial({
-            color: primary,
-            wireframe: true,
-            transparent: true,
+            verticalScale: 1.25,
+            primary: new THREE.Color(0xd4af37),
+            secondary: new THREE.Color(0x60a5fa),
+            pointSize: 0.48,
             opacity: 0.45
           })
         );
-        rimShell.userData.spinSpeedY = -0.35;
-        group.add(rimShell);
-
-        // 3 Interlocking Runic Containment Rings (Gyroscopic Cage)
-        for (let rIdx = 0; rIdx < 3; rIdx++) {
-          const cageRing = new THREE.Mesh(
-            new THREE.TorusGeometry(2.35 + rIdx * 0.42, 0.09, 12, 48),
-            new THREE.MeshStandardMaterial({
-              color: rIdx === 1 ? goldColor : primary,
-              emissive: rIdx === 1 ? goldColor : primary,
-              emissiveIntensity: 0.85,
-              metalness: 0.85,
-              roughness: 0.2
-            })
-          );
-          cageRing.rotation.x = (rIdx * Math.PI) / 3;
-          cageRing.rotation.y = (rIdx * Math.PI) / 4;
-          cageRing.userData.spinSpeedX = (rIdx % 2 === 0 ? 1 : -1) * 0.32;
-          cageRing.userData.spinSpeedY = (rIdx % 2 === 0 ? -1 : 1) * 0.24;
-          group.add(cageRing);
-        }
-
-        // 6 Inward-Pointing Binding Pylons / Anchors locking the Void
-        const spikesGroup = new THREE.Group();
-        spikesGroup.userData.spinSpeedY = 0.18;
-        for (let s = 0; s < 6; s++) {
-          const ang = (s / 6) * Math.PI * 2;
-          const spike = new THREE.Mesh(
-            new THREE.ConeGeometry(0.28, 1.45, 5),
-            new THREE.MeshStandardMaterial({
-              color: secondary,
-              emissive: primary,
-              emissiveIntensity: 0.65,
-              metalness: 0.8,
-              roughness: 0.25,
-              flatShading: true
-            })
-          );
-          spike.position.set(Math.cos(ang) * 2.85, 0, Math.sin(ang) * 2.85);
-          spike.lookAt(0, 0, 0);
-          spike.rotateX(Math.PI / 2);
-          spikesGroup.add(spike);
-        }
-        group.add(spikesGroup);
-
-        // Swirling Containment Seal Particles
-        group.add(
-          createAmbientParticleAura({
-            count: 680,
-            minRadius: 1.7,
-            maxRadius: 4.9,
-            verticalScale: 0.95,
-            primary,
-            secondary: goldColor,
-            pointSize: 0.68
-          })
-        );
+      } else if (node.visualType === 'macro_prison') {
+        // ==================== PRISÃO MACROVERSAL: CUBO COM GRADES ====================
+        skipHaloSprite = true;
+        group.add(buildPrisonCubeMonument(primary));
       } else if (node.visualType === 'corrupted_well') {
-        // ==================== POÇO DA CORRUPÇÃO (PORTAL DE ENTRADA) ====================
-        // Abyssal Dimensional Portal Gate (Tilted Monolithic Ring + Pillars) + Crimson Vortex Funnel
-        const portalGroup = new THREE.Group();
-        portalGroup.rotation.x = 0.55; // Angled toward camera so the portal mouth & pillars are clearly visible
-
-        // Outer Obsidian-Crimson Portal Arch Ring
-        const archRing = new THREE.Mesh(
-          new THREE.TorusGeometry(2.15, 0.22, 12, 36),
-          new THREE.MeshStandardMaterial({
-            color: 0x1f090d,
-            emissive: primary,
-            emissiveIntensity: 0.75,
-            metalness: 0.75,
-            roughness: 0.3,
-            flatShading: true
-          })
-        );
-        portalGroup.add(archRing);
-
-        // Inner Blood-Red Event Horizon Disc
-        const horizonDisc = new THREE.Mesh(
-          new THREE.CircleGeometry(1.95, 32),
-          new THREE.MeshBasicMaterial({
-            color: primary,
-            transparent: true,
-            opacity: 0.38,
-            side: THREE.DoubleSide
-          })
-        );
-        portalGroup.add(horizonDisc);
-
-        // 4 Jagged Abyssal Pillars Framing the Gateway
-        for (let p = 0; p < 4; p++) {
-          const ang = (p / 4) * Math.PI * 2 + Math.PI / 4;
-          const pillar = new THREE.Mesh(
-            new THREE.ConeGeometry(0.32, 1.5, 5),
-            new THREE.MeshStandardMaterial({
-              color: secondary,
-              emissive: primary,
-              emissiveIntensity: 0.6,
-              flatShading: true
-            })
-          );
-          pillar.position.set(Math.cos(ang) * 2.25, Math.sin(ang) * 2.25, 0.25);
-          pillar.rotation.x = Math.PI / 2;
-          portalGroup.add(pillar);
-        }
-        group.add(portalGroup);
-
-        // Swirling Abyssal Funnel of Crimson Particles sucking into the Well
-        const vortexFunnel = createSpiralGalaxyCloud({
-          count: 850,
-          arms: 4,
-          radius: 3.6,
-          spin: 2.6,
-          thickness: 0.5,
-          primary,
-          secondary,
-          coreWhiteMix: 0.25,
-          verticalFunnel: 2.3,
-          pointSize: 0.66
-        });
-        group.add(vortexFunnel);
+        // ==================== POÇO DA CORRUPÇÃO: BURACO DE ENERGIA PRETA + MÃOS PRETAS ====================
+        skipHaloSprite = true;
+        group.add(buildCorruptedWellMonument(dynamicShaders));
       } else if (node.visualType === 'starship_vessel') {
-        // ==================== NAVE MACROVERSAL ====================
-        // Distinct 3D Interuniversal Star-Cruiser Hull + Dual Thruster Flames + Animated Plasma/Fuel Trail
-        const shipHullGroup = new THREE.Group();
-        shipHullGroup.name = 'starship_hull';
+        // ==================== NAVE MACROVERSAL (MEGAESTRUTURA DE 5 BRAÇOS & ANEL-CIDADE) ====================
+        skipHaloSprite = true;
+        const shipHullGroup = buildMacroversalStarshipMonument(primary, secondary, glowTexture);
 
-        // Sleek Armored Forward Prow (elongated 4-sided pyramid pointing along +Z)
-        const prowMesh = new THREE.Mesh(
-          new THREE.ConeGeometry(0.78, 3.0, 4),
-          new THREE.MeshStandardMaterial({
-            color: 0xe2e8f0,
-            emissive: primary,
-            emissiveIntensity: 0.65,
-            metalness: 0.9,
-            roughness: 0.16,
-            flatShading: true
-          })
-        );
-        prowMesh.rotation.x = Math.PI / 2;
-        prowMesh.rotation.z = Math.PI / 4;
-        prowMesh.position.z = 1.15;
-        shipHullGroup.add(prowMesh);
-
-        // Main Cruiser Fuselage & Elevated Command Bridge
-        const bridgeMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(0.68, 0.56, 1.55),
-          new THREE.MeshStandardMaterial({
-            color: secondary,
-            emissive: secondary,
-            emissiveIntensity: 0.78,
-            metalness: 0.86,
-            roughness: 0.18
-          })
-        );
-        bridgeMesh.position.set(0, 0.42, 0.1);
-        shipHullGroup.add(bridgeMesh);
-
-        // Swept Star-Cruiser Delta Wings
-        const wingsMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(3.35, 0.13, 1.4),
-          new THREE.MeshStandardMaterial({
-            color: primary,
-            emissive: primary,
-            emissiveIntensity: 0.7,
-            metalness: 0.86,
-            roughness: 0.2
-          })
-        );
-        wingsMesh.position.set(0, 0, -0.15);
-        shipHullGroup.add(wingsMesh);
-
-        // Dual Warp Nacelle Engines (Port & Starboard) + Pulsing Thruster Flame Cones
-        [-1.15, 1.15].forEach((xOffset, idx) => {
-          const nacelle = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.19, 0.24, 1.75, 12),
-            new THREE.MeshStandardMaterial({
-              color: 0x0f172a,
-              emissive: primary,
-              emissiveIntensity: 0.85,
-              metalness: 0.9,
-              roughness: 0.15
-            })
-          );
-          nacelle.rotation.x = Math.PI / 2;
-          nacelle.position.set(xOffset, -0.05, -0.35);
-          shipHullGroup.add(nacelle);
-
-          // Glowing Afterburner Flame Cone shooting backward along -Z
-          const flameCone = new THREE.Mesh(
-            new THREE.ConeGeometry(0.28, 1.85, 12),
-            new THREE.MeshBasicMaterial({
-              color: 0xffffff,
-              transparent: true,
-              opacity: 0.92,
-              blending: THREE.AdditiveBlending,
-              depthWrite: false
-            })
-          );
-          flameCone.name = idx === 0 ? 'thruster_flame_L' : 'thruster_flame_R';
-          flameCone.rotation.x = -Math.PI / 2;
-          flameCone.position.set(xOffset, -0.05, -1.95);
-          shipHullGroup.add(flameCone);
-        });
-
-        // Dynamically Animated Ion-Plasma / Fuel Particle Wake streaming from both engine nozzles
-        const wakeCount = 720;
+        // Dynamically Animated Celestial Ion-Nebula Wake streaming behind the Presidium Ring
+        const wakeCount = 540;
         const wakePos = new Float32Array(wakeCount * 3);
         const wakeCol = new Float32Array(wakeCount * 3);
         const wakePhases = new Float32Array(wakeCount);
         const wakeAngles = new Float32Array(wakeCount);
         const wakeSpeeds = new Float32Array(wakeCount);
         const wakeSides = new Float32Array(wakeCount);
+        const wakePrimary = new THREE.Color(0xc7d2fe); // pale lavender-blue celestial mist
+        const wakeSecondary = new THREE.Color(0xf59e0b); // warm amber shimmer tail
         const cTemp = new THREE.Color();
 
         for (let i = 0; i < wakeCount; i++) {
           const i3 = i * 3;
           const phase = Math.random();
           const angle = Math.random() * Math.PI * 2;
-          const speed = 1.45 + Math.random() * 1.15;
-          const side = i % 2 === 0 ? -1.15 : 1.15;
+          const speed = 1.25 + Math.random() * 0.95;
+          const side = i % 2 === 0 ? -0.68 : 0.68;
 
           wakePhases[i] = phase;
           wakeAngles[i] = angle;
           wakeSpeeds[i] = speed;
           wakeSides[i] = side;
 
-          const spreadR = 0.08 + phase * 1.35;
-          wakePos[i3] = side * (1 - phase * 0.25) + Math.cos(angle) * spreadR;
-          wakePos[i3 + 1] = -0.05 + Math.sin(angle) * spreadR * 0.55;
-          wakePos[i3 + 2] = -1.15 - phase * 7.8;
+          const spreadR = 0.2 + phase * 1.45;
+          wakePos[i3] = side * (1 - phase * 0.35) + Math.cos(angle) * spreadR;
+          wakePos[i3 + 1] = Math.sin(angle) * spreadR * 0.72;
+          wakePos[i3 + 2] = -2.35 - phase * 7.4;
 
-          cTemp.copy(primary).lerp(secondary, phase);
+          cTemp.copy(wakePrimary).lerp(wakeSecondary, phase * 0.65);
           wakeCol[i3] = cTemp.r;
           wakeCol[i3 + 1] = cTemp.g;
           wakeCol[i3 + 2] = cTemp.b;
@@ -2298,11 +2129,11 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         wakeGeo.setAttribute('position', new THREE.BufferAttribute(wakePos, 3));
         wakeGeo.setAttribute('color', new THREE.BufferAttribute(wakeCol, 3));
         const wakeMat = new THREE.PointsMaterial({
-          size: 0.78,
+          size: 0.62,
           map: glowTexture,
           vertexColors: true,
           transparent: true,
-          opacity: 0.95,
+          opacity: 0.72,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         });
@@ -2313,427 +2144,82 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
           wakeAngles,
           wakeSpeeds,
           wakeSides,
-          primaryColor: primary.clone(),
-          secondaryColor: secondary.clone()
+          primaryColor: wakePrimary,
+          secondaryColor: wakeSecondary
         };
         shipHullGroup.add(wakePoints);
 
         group.add(shipHullGroup);
-      } else if (node.visualType === 'wandering_pocket') {
-        // ==================== ZONA CAÓTICA DO SÁBIO (TELEPORTADORA) ====================
-        // Arcane Pocket-Dimension Reliquary (Octahedron Core + Wireframe Dodecahedron Cage) + Teleport Shockwave Ring
+      } else if (node.visualType === 'wandering_pocket' || node.id === 'node_zona_caotica_sabio') {
+        // ==================== ZONA CAÓTICA DO SÁBIO: TESSERACT ROXO ====================
         group.userData.baseScale = baseScale;
-
-        const coreOcta = new THREE.Mesh(
-          new THREE.OctahedronGeometry(1.25, 0),
-          new THREE.MeshStandardMaterial({
-            color: primary,
-            emissive: primary,
-            emissiveIntensity: 1.05,
-            metalness: 0.65,
-            roughness: 0.15,
-            flatShading: true
-          })
-        );
-        coreOcta.userData.spinSpeedY = 0.75;
-        coreOcta.userData.spinSpeedX = 0.45;
-        group.add(coreOcta);
-
-        const outerCage = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(2.15, 0),
-          new THREE.MeshBasicMaterial({
-            color: secondary,
-            wireframe: true,
-            transparent: true,
-            opacity: 0.8
-          })
-        );
-        outerCage.userData.spinSpeedY = -0.5;
-        outerCage.userData.spinSpeedZ = 0.35;
-        group.add(outerCage);
-
-        const arcaneRing = new THREE.Mesh(
-          new THREE.TorusGeometry(2.65, 0.06, 12, 48),
-          new THREE.MeshBasicMaterial({
-            color: primary,
-            transparent: true,
-            opacity: 0.85
-          })
-        );
-        arcaneRing.rotation.x = Math.PI / 3;
-        arcaneRing.userData.spinSpeedZ = -0.6;
-        group.add(arcaneRing);
-
-        // Dimensional Teleportation Arrival Shockwave Ring
-        const shockwaveRing = new THREE.Mesh(
-          new THREE.TorusGeometry(2.2, 0.11, 12, 48),
-          new THREE.MeshBasicMaterial({
-            color: 0x38bdf8,
-            transparent: true,
-            opacity: 0,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          })
-        );
-        shockwaveRing.name = 'teleport_shockwave';
-        shockwaveRing.rotation.x = Math.PI / 2;
-        group.add(shockwaveRing);
+        skipHaloSprite = true;
+        group.add(buildPurpleTesseractMonument());
 
         group.add(
           createAmbientParticleAura({
-            count: 580,
-            minRadius: 1.5,
-            maxRadius: 4.3,
+            count: 340,
+            minRadius: 1.8,
+            maxRadius: 4.1,
             verticalScale: 1.0,
-            primary,
-            secondary,
-            pointSize: 0.74
+            primary: new THREE.Color(0x9333ea),
+            secondary: new THREE.Color(0xc084fc),
+            pointSize: 0.52,
+            opacity: 0.55
           })
         );
       } else if (node.visualType === 'festival_arena') {
-        // ==================== O FESTIVAL (COLISEU ESTELAR) ====================
-        // 3D Grand Cosmic Colosseum Stadium Ring + 6 Crowned Pylons + Central Duel Crystal + Rising Sparks
-        const colosseumGroup = new THREE.Group();
-
-        // Outer Armored Colosseum Wall Ring
-        const stadiumWall = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.75, 2.35, 0.95, 12, 1, true),
-          new THREE.MeshStandardMaterial({
-            color: primary,
-            emissive: primary,
-            emissiveIntensity: 0.65,
-            metalness: 0.8,
-            roughness: 0.25,
-            side: THREE.DoubleSide,
-            flatShading: true
-          })
-        );
-        colosseumGroup.add(stadiumWall);
-
-        // Glowing Tournament Arena Stage Floor
-        const arenaFloor = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.25, 2.25, 0.18, 24),
-          new THREE.MeshStandardMaterial({
-            color: 0x1e1b4b,
-            emissive: secondary,
-            emissiveIntensity: 0.55,
-            metalness: 0.7,
-            roughness: 0.2
-          })
-        );
-        arenaFloor.position.y = -0.35;
-        colosseumGroup.add(arenaFloor);
-
-        // 6 Grand Tournament Pylons around the Colosseum Rim
-        for (let i = 0; i < 6; i++) {
-          const ang = (i / 6) * Math.PI * 2;
-          const pylon = new THREE.Mesh(
-            new THREE.BoxGeometry(0.32, 1.75, 0.32),
-            new THREE.MeshStandardMaterial({
-              color: primary,
-              emissive: secondary,
-              emissiveIntensity: 0.7,
-              metalness: 0.8,
-              roughness: 0.2
-            })
-          );
-          pylon.position.set(Math.cos(ang) * 2.65, 0.55, Math.sin(ang) * 2.65);
-          colosseumGroup.add(pylon);
-        }
-
-        // Floating Champion Trophy Crystal above the Arena
-        const championCrystal = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.75, 0),
-          new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            emissive: primary,
-            emissiveIntensity: 1.1,
-            flatShading: true
-          })
-        );
-        championCrystal.position.y = 1.35;
-        championCrystal.userData.spinSpeedY = 0.85;
-        colosseumGroup.add(championCrystal);
-
-        group.add(colosseumGroup);
+        // ==================== O FESTIVAL: COLISEU ====================
+        skipHaloSprite = true;
+        group.add(buildFestivalColiseumMonument());
 
         group.add(
           createAmbientParticleAura({
-            count: 580,
-            minRadius: 1.6,
+            count: 320,
+            minRadius: 2.4,
             maxRadius: 4.5,
-            verticalScale: 1.2,
-            primary,
-            secondary,
-            pointSize: 0.72
+            verticalScale: 1.05,
+            primary: new THREE.Color(0xd4af37),
+            secondary: new THREE.Color(0xf59e0b),
+            pointSize: 0.5,
+            opacity: 0.45
           })
         );
       } else if (node.visualType === 'the_veil') {
-        // ==================== O VÉU ====================
-        // Serene Silver Sanctuary Core + 3 Translucent Celestial Veil Ribbon Arches + Mist Particles
-        const veilCore = new THREE.Mesh(
-          new THREE.SphereGeometry(1.15, 32, 32),
-          new THREE.MeshStandardMaterial({
-            color: 0xf8fafc,
-            emissive: primary,
-            emissiveIntensity: 0.75,
-            metalness: 0.3,
-            roughness: 0.15
-          })
-        );
-        group.add(veilCore);
-
-        // 3 Sweeping Translucent Veil Ribbons wrapping the Sanctuary
-        for (let v = 0; v < 3; v++) {
-          const veilRibbon = new THREE.Mesh(
-            new THREE.TorusGeometry(2.1 + v * 0.55, 0.18, 16, 48, Math.PI * 1.45),
-            new THREE.MeshStandardMaterial({
-              color: v % 2 === 0 ? primary : secondary,
-              emissive: v % 2 === 0 ? primary : secondary,
-              emissiveIntensity: 0.55,
-              transparent: true,
-              opacity: 0.55,
-              side: THREE.DoubleSide
-            })
-          );
-          veilRibbon.rotation.x = 0.45 + v * 0.5;
-          veilRibbon.rotation.y = v * 1.1;
-          veilRibbon.userData.spinSpeedY = (v % 2 === 0 ? 1 : -1) * 0.22;
-          veilRibbon.userData.spinSpeedZ = 0.15;
-          group.add(veilRibbon);
-        }
-
-        group.add(
-          createAmbientParticleAura({
-            count: 720,
-            minRadius: 1.5,
-            maxRadius: 4.8,
-            verticalScale: 1.15,
-            primary,
-            secondary,
-            pointSize: 0.82,
-            opacity: 0.75
-          })
-        );
+        // ==================== O VÉU: MANTO DE TECIDO COMO BANDEIRA (VERMELHO, AZUL E ROXO) ====================
+        skipHaloSprite = true;
+        group.add(buildWavingVeilBannerMonument(dynamicShaders));
       } else if (node.visualType === 'pathway_of_doors') {
-        // ==================== CAMINHO ENTRE OS CAMINHOS ====================
-        // Sleek, Thin Continuous Spiral Line spanning the entire Macroverse 13 Map
-        // Centered around the Macroverse origin (0,0,0) in world space while passing directly through this node's position
-        const invScale = 1 / baseScale;
-        const rMin = 2.5;
-        const rMax = 63.0;
-        const turns = 4.25;
-        const totalAngle = turns * Math.PI * 2;
-
-        const nodeR = Math.max(rMin, Math.min(rMax, Math.hypot(node.position.x, node.position.z) || 38));
-        const nodeAngle = Math.atan2(node.position.z, node.position.x);
-        const tNode = (nodeR - rMin) / (rMax - rMin);
-
-        const curvePointsLumen: THREE.Vector3[] = [];
-        const curvePointsDarkus: THREE.Vector3[] = [];
-        const sampleCount = 320;
-
-        for (let i = 0; i <= sampleCount; i++) {
-          const t = i / sampleCount;
-          const r = rMin + t * (rMax - rMin);
-          const theta = nodeAngle + (t - tNode) * totalAngle;
-
-          // Smooth height profile: passes exactly through node.position.y at tNode and glides softly across the map
-          const bell = Math.exp(-Math.pow((t - tNode) * 2.6, 2));
-          const wy = node.position.y * bell + 2.2 * (1 - bell);
-          const wx = Math.cos(theta) * r;
-          const wz = Math.sin(theta) * r;
-
-          // Convert world coordinate to this node's local space
-          const lx = (wx - node.position.x) * invScale;
-          const ly = (wy - node.position.y) * invScale;
-          const lz = (wz - node.position.z) * invScale;
-
-          // Slight helical micro-braid between the Lúmen and Darkus thin lines
-          const braidPhase = t * Math.PI * 28;
-          const braidOffset = 0.14 * invScale;
-          curvePointsLumen.push(
-            new THREE.Vector3(
-              lx + Math.cos(braidPhase) * braidOffset,
-              ly + Math.sin(braidPhase) * braidOffset * 0.6,
-              lz
-            )
-          );
-          curvePointsDarkus.push(
-            new THREE.Vector3(
-              lx - Math.cos(braidPhase) * braidOffset,
-              ly - Math.sin(braidPhase) * braidOffset * 0.6,
-              lz
-            )
-          );
-        }
-
-        const lumenCurve = new THREE.CatmullRomCurve3(curvePointsLumen);
-        const darkusCurve = new THREE.CatmullRomCurve3(curvePointsDarkus);
-
-        // 1. Razor-Thin Luminous Lúmen Spiral Filament (Tube + Core Line)
-        const lumenTubeGeo = new THREE.TubeGeometry(lumenCurve, 420, 0.055 * invScale, 6, false);
-        const lumenTubeMat = new THREE.MeshBasicMaterial({
-          color: primary,
-          transparent: true,
-          opacity: 0.92,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        });
-        group.add(new THREE.Mesh(lumenTubeGeo, lumenTubeMat));
-
-        const lumenLineGeo = new THREE.BufferGeometry().setFromPoints(lumenCurve.getPoints(500));
-        const lumenLineMat = new THREE.LineBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.95
-        });
-        group.add(new THREE.Line(lumenLineGeo, lumenLineMat));
-
-        // 2. Razor-Thin Intertwined Darkus Spiral Filament
-        const darkusTubeGeo = new THREE.TubeGeometry(darkusCurve, 420, 0.055 * invScale, 6, false);
-        const darkusTubeMat = new THREE.MeshBasicMaterial({
-          color: 0xa855f7,
-          transparent: true,
-          opacity: 0.85,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        });
-        group.add(new THREE.Mesh(darkusTubeGeo, darkusTubeMat));
-
-        // 3. Delicate Shimmering Dust Strictly Hugging the Thin Spiral Line
-        const shimmerCount = 900;
-        const shPositions = new Float32Array(shimmerCount * 3);
-        const shColors = new Float32Array(shimmerCount * 3);
-        const lumenCol = new THREE.Color(0xfef08a);
-        const darkusCol = new THREE.Color(0xa855f7);
-        const whiteCol = new THREE.Color(0xffffff);
-        const cTmp = new THREE.Color();
-
-        for (let i = 0; i < shimmerCount; i++) {
-          const i3 = i * 3;
-          const u = i / (shimmerCount - 1);
-          const pt = (i % 2 === 0 ? lumenCurve : darkusCurve).getPointAt(u);
-          shPositions[i3] = pt.x + (Math.random() - 0.5) * 0.12;
-          shPositions[i3 + 1] = pt.y + (Math.random() - 0.5) * 0.12;
-          shPositions[i3 + 2] = pt.z + (Math.random() - 0.5) * 0.12;
-
-          if (i % 2 === 0) {
-            cTmp.copy(lumenCol).lerp(whiteCol, 0.45);
-          } else {
-            cTmp.copy(darkusCol).lerp(secondary, 0.35);
-          }
-          shColors[i3] = cTmp.r;
-          shColors[i3 + 1] = cTmp.g;
-          shColors[i3 + 2] = cTmp.b;
-        }
-        const shimmerGeo = new THREE.BufferGeometry();
-        shimmerGeo.setAttribute('position', new THREE.BufferAttribute(shPositions, 3));
-        shimmerGeo.setAttribute('color', new THREE.BufferAttribute(shColors, 3));
-        const shimmerMat = new THREE.PointsMaterial({
-          size: 0.45,
-          map: glowTexture,
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.85,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        });
-        group.add(new THREE.Points(shimmerGeo, shimmerMat));
-
-        // 4. Compact Lúmen & Darkus Dual-Star Node Anchor at (0, 0, 0) where the Spiral passes through
-        const anchorRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.65, 0.035, 12, 36),
-          new THREE.MeshBasicMaterial({
-            color: primary,
-            transparent: true,
-            opacity: 0.9
-          })
-        );
-        anchorRing.rotation.x = Math.PI / 2;
-        anchorRing.userData.spinSpeedZ = 0.6;
-        group.add(anchorRing);
+        // ==================== CAMINHO ENTRE OS CAMINHOS: ESPIRAL TRÊMULA BRANCA E PRATA ====================
+        skipHaloSprite = true;
+        group.add(buildSpiralPathwayMonument(node.position, baseScale, glowTexture, dynamicShaders));
       } else if (node.visualType === 'black_hole' || node.visualType === 'mirror_macroverse') {
-        // ==================== MACROVERSO INVERSO (BURACO NEGRO) ====================
-        // Gargantua-Style Black Hole Singularity + Photon Ring + Gravitational Lensing Arch + Accretion Disc
-        const eventHorizon = new THREE.Mesh(
-          new THREE.SphereGeometry(1.85, 36, 36),
-          new THREE.MeshBasicMaterial({ color: 0x000000 })
-        );
-        group.add(eventHorizon);
+        // ==================== MACROVERSO INVERSO: BURACO NEGRO COM DISTORÇÃO GRAVITACIONAL DE LUZ ====================
+        skipHaloSprite = true;
+        group.add(buildGravitationalBlackHoleMonument(primary, secondary, dynamicShaders));
 
-        // Blazing Inner Photon Sphere Ring hugging the Black Hole Shadow
-        const photonRing = new THREE.Mesh(
-          new THREE.TorusGeometry(1.92, 0.08, 16, 64),
-          new THREE.MeshBasicMaterial({
-            color: 0xffffff
-          })
-        );
-        photonRing.rotation.x = Math.PI / 2.15;
-        group.add(photonRing);
-
-        // Relativistic Gravitational Lensing Light Arch (Top & Bottom Bent Light Halo)
-        const lensingArchA = new THREE.Mesh(
-          new THREE.TorusGeometry(2.05, 0.09, 16, 64),
-          new THREE.MeshBasicMaterial({
-            color: primary,
-            transparent: true,
-            opacity: 0.88
-          })
-        );
-        lensingArchA.rotation.x = 0.22;
-        lensingArchA.userData.spinSpeedZ = 0.35;
-        group.add(lensingArchA);
-
-        const lensingArchB = new THREE.Mesh(
-          new THREE.TorusGeometry(2.15, 0.06, 16, 64),
-          new THREE.MeshBasicMaterial({
-            color: secondary,
-            transparent: true,
-            opacity: 0.72
-          })
-        );
-        lensingArchB.rotation.y = Math.PI / 2;
-        lensingArchB.rotation.x = 0.22;
-        lensingArchB.userData.spinSpeedZ = -0.35;
-        group.add(lensingArchB);
-
-        // Glowing Equatorial Accretion Disc Plane
-        const accretionRing = new THREE.Mesh(
-          new THREE.RingGeometry(1.98, 4.9, 64),
-          new THREE.MeshBasicMaterial({
-            color: primary,
-            transparent: true,
-            opacity: 0.36,
-            side: THREE.DoubleSide
-          })
-        );
-        accretionRing.rotation.x = Math.PI / 2.15;
-        group.add(accretionRing);
-
-        // Swirling High-Velocity Accretion Disc Particles
+        // Swirling High-Velocity Accretion Dust Particles
         const accretionParticles = createSpiralGalaxyCloud({
-          count: 2400,
+          count: 1800,
           arms: 6,
           radius: 5.8,
           spin: -3.2,
-          thickness: 0.24,
+          thickness: 0.22,
           primary,
           secondary,
-          coreWhiteMix: 0.95,
-          pointSize: 0.72
+          coreWhiteMix: 0.72,
+          pointSize: 0.58
         });
         accretionParticles.rotation.x = 0.08;
         group.add(accretionParticles);
       } else if (node.visualType === 'chaos_network') {
         // ==================== NÚCLEO DA REDE DO CAOS ====================
-        // 3D Geodesic Neural Matrix Core + Radiating Conduit Struts + Synaptic Particle Cloud
         const nexusCore = new THREE.Mesh(
           new THREE.IcosahedronGeometry(1.35, 0),
           new THREE.MeshStandardMaterial({
             color: primary,
             emissive: primary,
-            emissiveIntensity: 0.9,
+            emissiveIntensity: 0.75,
             metalness: 0.75,
             roughness: 0.2,
             flatShading: true
@@ -2757,212 +2243,159 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
 
         group.add(
           createAmbientParticleAura({
-            count: 650,
+            count: 520,
             minRadius: 1.6,
             maxRadius: 4.8,
             verticalScale: 1.0,
             primary,
             secondary,
-            pointSize: 0.7
+            pointSize: 0.6
           })
         );
-      } else if (node.visualType === 'mecha_universe') {
-        // ==================== UNIVERSO TECMA & FÁBRICA DO VON ====================
-        // Hybrid: 3-Arm Particle Spiral Galaxy + Hexagonal 3D Dyson-Ring Megastructure & Pylons
-        const mechaSpiral = createSpiralGalaxyCloud({
-          count: 1450,
-          arms: 3,
-          radius: 4.9,
-          spin: 1.45,
-          thickness: 0.6,
-          primary,
-          secondary,
-          coreWhiteMix: 0.8,
-          pointSize: 0.72
-        });
-        mechaSpiral.rotation.x = 0.14;
-        group.add(mechaSpiral);
-
-        // Central Reactor Sun Core
-        const reactorCore = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.95, 1),
-          new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            emissive: primary,
-            emissiveIntensity: 1.1,
-            metalness: 0.85,
-            roughness: 0.15,
-            flatShading: true
-          })
-        );
-        reactorCore.userData.spinSpeedY = 0.5;
-        group.add(reactorCore);
-
-        // Hexagonal Dyson-Sphere Megastructure Frame
-        const dysonRing = new THREE.Mesh(
-          new THREE.TorusGeometry(3.15, 0.12, 8, 6),
-          new THREE.MeshStandardMaterial({
-            color: primary,
-            emissive: secondary,
-            emissiveIntensity: 0.75,
-            metalness: 0.9,
-            roughness: 0.2,
-            flatShading: true
-          })
-        );
-        dysonRing.rotation.x = Math.PI / 2.3;
-        dysonRing.userData.spinSpeedZ = -0.3;
-        group.add(dysonRing);
-
-        // 6 Orbital Industrial Nodes around the Dyson Ring
-        const pylonsGroup = new THREE.Group();
-        pylonsGroup.userData.spinSpeedY = 0.25;
-        for (let i = 0; i < 6; i++) {
-          const ang = (i / 6) * Math.PI * 2;
-          const nodeBox = new THREE.Mesh(
-            new THREE.BoxGeometry(0.38, 0.38, 0.38),
-            new THREE.MeshStandardMaterial({
-              color: secondary,
-              emissive: primary,
-              emissiveIntensity: 0.85
-            })
-          );
-          nodeBox.position.set(Math.cos(ang) * 3.15, 0, Math.sin(ang) * 3.15);
-          pylonsGroup.add(nodeBox);
-        }
-        group.add(pylonsGroup);
       } else {
-        // ==================== UNIVERSOS (PRIMORDIAL & PARALELOS) ====================
-        // Hybrid: Logarithmic Particle Spiral Galaxy + Sculpted 3D Galactic Core & Orbital Rings
-        const isPrimordial = node.id === 'node_universo_principal' || node.category === 'universo_principal';
+        // ==================== UNIVERSOS (PRIMORDIAL & PARALELOS COM SÍMBOLO 3D NO CENTRO DA GALÁXIA) ====================
+        const sig = resolveUniverseSignature(node);
+        const galPrimary = sig.overridePrimary ? new THREE.Color(sig.overridePrimary) : primary;
+        const galSecondary = sig.overrideSecondary ? new THREE.Color(sig.overrideSecondary) : secondary;
+        const isPrimordial = sig.key === 'primordial';
+        const isFallenGods = sig.key === 'fallen_gods';
         const armCount = isPrimordial ? 5 : 4;
-        const galaxyRadius = isPrimordial ? 6.2 : 5.0;
+        const galaxyRadius = isPrimordial ? 6.4 : 5.2;
 
         const spiralGalaxy = createSpiralGalaxyCloud({
-          count: isPrimordial ? 2300 : 1650,
+          count: isPrimordial ? 2200 : 1650,
           arms: armCount,
           radius: galaxyRadius,
           spin: 1.65,
-          thickness: 0.7,
-          primary,
-          secondary,
-          coreWhiteMix: 0.85,
-          pointSize: 0.74
+          thickness: 0.65,
+          primary: galPrimary,
+          secondary: isFallenGods ? new THREE.Color(0x3b0764) : galSecondary,
+          coreWhiteMix: isFallenGods ? 0.12 : sig.key === 'lua' ? 0.92 : 0.45,
+          pointSize: 0.66
         });
         spiralGalaxy.rotation.x = 0.15;
         spiralGalaxy.rotation.z = -0.08;
         group.add(spiralGalaxy);
 
-        const nebulaCloud = createNebulaHazeCloud(280, galaxyRadius * 0.88, primary, secondary);
+        // Fallen Gods gets an extra swirling pitch-black dark-matter spiral cloud intertwined with purple!
+        if (isFallenGods) {
+          const darkCount = 520;
+          const dPos = new Float32Array(darkCount * 3);
+          for (let i = 0; i < darkCount; i++) {
+            const arm = i % 4;
+            const r = 1.4 + Math.pow(Math.random(), 0.9) * (galaxyRadius * 0.9);
+            const ang = (arm / 4) * Math.PI * 2 + r * 0.42 + (Math.random() - 0.5) * 0.55;
+            dPos[i * 3] = Math.cos(ang) * r;
+            dPos[i * 3 + 1] = (Math.random() - 0.5) * 0.65;
+            dPos[i * 3 + 2] = Math.sin(ang) * r;
+          }
+          const dGeo = new THREE.BufferGeometry();
+          dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+          const dMat = new THREE.PointsMaterial({
+            color: 0x050208,
+            size: 1.35,
+            map: glowTexture,
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false
+          });
+          const darkSwirl = new THREE.Points(dGeo, dMat);
+          darkSwirl.rotation.x = 0.15;
+          darkSwirl.rotation.z = -0.08;
+          darkSwirl.userData.isSwirlingGalaxy = true;
+          group.add(darkSwirl);
+        }
+
+        const nebulaCloud = createNebulaHazeCloud(
+          220,
+          galaxyRadius * 0.85,
+          galPrimary,
+          isFallenGods ? new THREE.Color(0x2e0a4d) : galSecondary
+        );
         nebulaCloud.rotation.x = 0.15;
         nebulaCloud.rotation.z = -0.08;
         group.add(nebulaCloud);
 
-        // 3D Sculpted Galactic Sun Nucleus
-        const galacticCore = new THREE.Mesh(
-          new THREE.SphereGeometry(isPrimordial ? 1.05 : 0.78, 24, 24),
-          new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            emissive: primary,
-            emissiveIntensity: 1.2,
-            roughness: 0.15,
-            metalness: 0.2
-          })
-        );
-        group.add(galacticCore);
+        // Place each Universe's Sculpted 3D Emblem right in the center of its Galaxy!
+        if (sig.key === 'primordial') {
+          skipHaloSprite = true;
+          group.add(buildPrimordialThroneEmblem());
 
-        if (isPrimordial) {
-          // Primordial Universe Crown: Dual Interlocking Golden Celestial Astrolabe Rings
+          // Subtle Primordial Crimson-Gold Astrolabe Crown Ring framing the Throne
           const outerAstrolabe = new THREE.Mesh(
-            new THREE.TorusGeometry(3.6, 0.08, 12, 64),
-            new THREE.MeshStandardMaterial({
+            new THREE.TorusGeometry(3.85, 0.07, 14, 72),
+            new THREE.MeshPhysicalMaterial({
               color: goldColor,
-              emissive: goldColor,
-              emissiveIntensity: 0.85,
-              metalness: 0.9,
-              roughness: 0.15
+              emissive: 0x7f1d1d,
+              emissiveIntensity: 0.35,
+              metalness: 0.94,
+              roughness: 0.18,
+              clearcoat: 0.8
             })
           );
           outerAstrolabe.rotation.x = Math.PI / 2.6;
-          outerAstrolabe.userData.spinSpeedZ = 0.28;
+          outerAstrolabe.userData.spinSpeedZ = 0.22;
           group.add(outerAstrolabe);
-
-          const innerAstrolabe = new THREE.Mesh(
-            new THREE.TorusGeometry(2.35, 0.06, 12, 48),
-            new THREE.MeshStandardMaterial({
-              color: secondary,
-              emissive: primary,
-              emissiveIntensity: 0.8,
-              metalness: 0.85,
-              roughness: 0.2
-            })
-          );
-          innerAstrolabe.rotation.x = -Math.PI / 3.2;
-          innerAstrolabe.userData.spinSpeedZ = -0.38;
-          group.add(innerAstrolabe);
+        } else if (sig.key === 'heroico') {
+          skipHaloSprite = true;
+          group.add(buildHeroShieldEmblem());
+        } else if (sig.key === 'lua') {
+          skipHaloSprite = true;
+          group.add(buildFullMoonEmblem());
+        } else if (sig.key === 'tecma') {
+          skipHaloSprite = true;
+          group.add(buildMechHeadEmblem());
+        } else if (sig.key === 'fabrica') {
+          skipHaloSprite = true;
+          group.add(buildFactoryIndustryEmblem());
+        } else if (sig.key === 'arkham') {
+          skipHaloSprite = true;
+          group.add(buildArkhamEmblem());
+        } else if (sig.key === 'fallen_gods') {
+          skipHaloSprite = true;
+          group.add(buildFallenGodsHornedHeadEmblem());
         } else {
-          // Parallel Universe: Subtle Tilted Planetary Orbit Ring + 2 Orbiting Worlds
-          const orbitGroup = new THREE.Group();
-          orbitGroup.rotation.x = 0.38;
-          orbitGroup.rotation.z = 0.22;
-          orbitGroup.userData.spinSpeedY = 0.35;
-
-          const orbitTrack = new THREE.Mesh(
-            new THREE.TorusGeometry(2.45, 0.04, 10, 48),
-            new THREE.MeshBasicMaterial({
-              color: secondary,
-              transparent: true,
-              opacity: 0.55
-            })
-          );
-          orbitTrack.rotation.x = Math.PI / 2;
-          orbitGroup.add(orbitTrack);
-
-          const planetA = new THREE.Mesh(
-            new THREE.SphereGeometry(0.24, 16, 16),
+          // Generic newly created custom universe: glowing sun nucleus + Fresnel corona + orbiting worlds
+          const galacticCore = new THREE.Mesh(
+            new THREE.SphereGeometry(0.78, 24, 24),
             new THREE.MeshStandardMaterial({
-              color: 0xffffff,
-              emissive: secondary,
-              emissiveIntensity: 0.9
+              color: 0xfff8e7,
+              emissive: galPrimary,
+              emissiveIntensity: 1.0,
+              roughness: 0.18,
+              metalness: 0.2
             })
           );
-          planetA.position.set(2.45, 0, 0);
-          orbitGroup.add(planetA);
+          group.add(galacticCore);
 
-          const planetB = new THREE.Mesh(
-            new THREE.SphereGeometry(0.17, 16, 16),
-            new THREE.MeshStandardMaterial({
-              color: primary,
-              emissive: primary,
-              emissiveIntensity: 0.85
-            })
-          );
-          planetB.position.set(-2.45, 0, 0);
-          orbitGroup.add(planetB);
-
-          group.add(orbitGroup);
+          const coronaMat = createStellarCoronaMaterial(galPrimary, galSecondary, 1.05);
+          dynamicShaders.push(coronaMat);
+          group.add(new THREE.Mesh(new THREE.SphereGeometry(1.12, 24, 24), coronaMat));
         }
       }
 
-      // Soft Galactic/Landmark Glow Halo Sprite
-      const isThinSpiralPath = node.visualType === 'pathway_of_doors';
-      const haloSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: glowTexture,
-          color: primary,
-          transparent: true,
-          opacity: isThinSpiralPath ? 0.22 : 0.42,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      haloSprite.scale.set(isThinSpiralPath ? 3.2 : 9.5, isThinSpiralPath ? 3.2 : 9.5, 1);
-      group.add(haloSprite);
+      // Subtle Glow Halo Sprite ONLY on generic landmarks (disabled on sculpted 3D monuments/emblems so silhouettes stay razor-sharp)
+      if (!skipHaloSprite) {
+        const haloSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: glowTexture,
+            color: primary,
+            transparent: true,
+            opacity: 0.22,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        haloSprite.scale.set(7.5, 7.5, 1);
+        group.add(haloSprite);
+      }
 
       return group;
     };
 
     const rebuildNodes = () => {
+      dynamicShaders.length = 0;
+
       nodesContainer.traverse((obj) => {
         const anyObj = obj as any;
         if (anyObj.geometry) anyObj.geometry.dispose();
@@ -2974,10 +2407,11 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       nodesContainer.clear();
 
       connectionLinesGroup.traverse((obj) => {
-        if ((obj as THREE.Line).isLine) {
-          const l = obj as THREE.Line;
-          l.geometry?.dispose();
-          (l.material as THREE.Material)?.dispose();
+        const anyObj = obj as any;
+        if (anyObj.geometry) anyObj.geometry.dispose();
+        if (anyObj.material) {
+          if (Array.isArray(anyObj.material)) anyObj.material.forEach((mt: any) => mt.dispose());
+          else anyObj.material.dispose();
         }
       });
       connectionLinesGroup.clear();
@@ -3014,8 +2448,10 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         sceneObjectsRef.current.clickableProxies.push(proxy);
       });
 
-      // Subtle Cosmic Leyline Filaments between connected nodes
+      // Radiant 3D Cosmic Leyline Filament Tubes + Traveling Aether Sparks between connected nodes
       const drawnPairs = new Set<string>();
+      const antiqueGold = new THREE.Color(0xd4af37);
+      const sparkGeo = new THREE.SphereGeometry(0.18, 8, 8);
       activeList.forEach((node) => {
         if (node.isTravelingShip || node.isWandering) return;
         (node.connectedNodeIds || []).forEach((targetId) => {
@@ -3028,19 +2464,37 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
           const start = new THREE.Vector3(node.position.x, node.position.y, node.position.z);
           const end = new THREE.Vector3(target.position.x, target.position.y, target.position.z);
           const mid = start.clone().lerp(end, 0.5);
-          mid.y += 3.5;
+          mid.y += 3.8;
 
           const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-          const points = curve.getPoints(36);
-          const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
-          const lineMat = new THREE.LineBasicMaterial({
-            color: new THREE.Color(node.primaryColor || '#a855f7'),
+          const leyColor = new THREE.Color(node.primaryColor || '#d4af37').lerp(antiqueGold, 0.45);
+          const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.065, 6, false);
+          const tubeMat = new THREE.MeshBasicMaterial({
+            color: leyColor,
             transparent: true,
-            opacity: 0.24
+            opacity: 0.34,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
           });
-          connectionLinesGroup.add(new THREE.Line(lineGeo, lineMat));
+          connectionLinesGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+          // 2 Animated Traveling Energy Sparks gliding along each leyline
+          for (let s = 0; s < 2; s++) {
+            const sparkMat = new THREE.MeshBasicMaterial({
+              color: s === 0 ? 0xfff3ce : leyColor,
+              transparent: true,
+              opacity: 0.9,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            });
+            const spark = new THREE.Mesh(sparkGeo.clone(), sparkMat);
+            spark.userData.leylineCurve = curve;
+            spark.userData.pulseOffset = (s * 0.5 + drawnPairs.size * 0.17) % 1;
+            connectionLinesGroup.add(spark);
+          }
         });
       });
+      sparkGeo.dispose();
     };
 
     // Build Helldivers-Style Galactic Polar Sector War-Table Map
@@ -3100,7 +2554,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         return new THREE.Vector3(node.position.x, node.position.y, node.position.z);
       };
 
-      // 1. Luminous Golden-Cyan Beacon Rings around every location visited by the character
+      // 1. Luminous Forged-Gold Beacon Rings around every location visited by the character
       stops.forEach((stopNode, idx) => {
         const pos = getStopPos(stopNode);
         const beaconGroup = new THREE.Group();
@@ -3111,7 +2565,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         const ringGeo = new THREE.TorusGeometry(ringRadius, 0.11, 14, 56);
         ringGeo.rotateX(Math.PI / 2);
         const ringMat = new THREE.MeshBasicMaterial({
-          color: idx === 0 ? 0x38bdf8 : idx === stops.length - 1 ? 0xfbbf24 : 0xd4af37,
+          color: idx === 0 ? 0xfff3ce : idx === stops.length - 1 ? 0xf5d47a : 0xd4af37,
           transparent: true,
           opacity: 0.92,
           blending: THREE.AdditiveBlending,
@@ -3123,9 +2577,9 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         const outerHaloGeo = new THREE.TorusGeometry(ringRadius * 1.18, 0.05, 10, 48);
         outerHaloGeo.rotateX(Math.PI / 2);
         const outerHaloMat = new THREE.MeshBasicMaterial({
-          color: 0x38bdf8,
+          color: 0xe8c367,
           transparent: true,
-          opacity: 0.55,
+          opacity: 0.52,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         });
@@ -3145,22 +2599,22 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
 
         const curve = new THREE.QuadraticBezierCurve3(startPos, midPos, endPos);
 
-        // Glowing Core Tube
+        // Glowing Forged-Gold Core Tube
         const tubeGeo = new THREE.TubeGeometry(curve, 56, 0.16, 8, false);
         const tubeMat = new THREE.MeshBasicMaterial({
-          color: 0xfbbf24,
+          color: 0xf5d47a,
           transparent: true,
-          opacity: 0.85,
+          opacity: 0.88,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         });
         const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
         trajectoryGroup.add(tubeMesh);
 
-        // Outer Cyan Aura Tube
+        // Outer Warm Gold Aura Tube
         const auraTubeGeo = new THREE.TubeGeometry(curve, 56, 0.36, 8, false);
         const auraTubeMat = new THREE.MeshBasicMaterial({
-          color: 0x38bdf8,
+          color: 0xd4af37,
           transparent: true,
           opacity: 0.32,
           blending: THREE.AdditiveBlending,
@@ -3173,7 +2627,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         for (let p = 0; p < 3; p++) {
           const pulseGeo = new THREE.SphereGeometry(0.42, 12, 12);
           const pulseMat = new THREE.MeshBasicMaterial({
-            color: 0xffffff,
+            color: 0xfff6dc,
             transparent: true,
             opacity: 0.95,
             blending: THREE.AdditiveBlending,
@@ -3286,6 +2740,8 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      if (composer) composer.setSize(w, h);
+      if (bloomPass) bloomPass.resolution.set(w, h);
     };
     window.addEventListener('resize', onResize);
 
@@ -3374,8 +2830,8 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                 const nozzleX = sides[i] * (1 - p * 0.18);
 
                 const px = nozzleX + Math.cos(swirlAngle) * coneRadius;
-                const py = -0.05 + Math.sin(swirlAngle) * coneRadius * 0.55 + Math.sin(p * 10 - elapsed * 8) * 0.14 * p;
-                const pz = -1.1 - p * 8.4;
+                const py = Math.sin(swirlAngle) * coneRadius * 0.65 + Math.sin(p * 10 - elapsed * 8) * 0.12 * p;
+                const pz = -2.25 - p * 8.2;
                 posAttr.setXYZ(i, px, py, pz);
 
                 // Gradiente de combustão: núcleo branco/ciano incandescente -> plasma dourado/primário -> cauda púrpura/secundária
@@ -3450,7 +2906,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
           }
         }
 
-        // Animate both spiral particle galaxies and 3D sculptural structures (rings, cages, citadels, relics)
+        // Animate spiral galaxies, sculpted emblems, clawing abyss hands & camera-facing gravitational lensing shells
         group.traverse((child) => {
           if (child === group) return;
           if (child.userData.isSwirlingGalaxy) {
@@ -3468,7 +2924,35 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
           if (child.userData.floatBob) {
             child.position.y = Math.sin(elapsed * 1.4) * 0.25;
           }
+          if (child.userData.faceCamera) {
+            child.quaternion.copy(camera.quaternion);
+          }
+          if (typeof child.userData.clawSwayPhase === 'number') {
+            child.rotation.z = Math.sin(elapsed * 2.1 + child.userData.clawSwayPhase) * 0.14;
+          }
         });
+      });
+
+      // Update Custom GLSL Shader Time Uniforms (Nebula Dome, Twinkling Stars, Accretion Discs, Portals, Coronas)
+      for (let i = 0; i < persistentShaders.length; i++) {
+        if (persistentShaders[i].uniforms.uTime) {
+          persistentShaders[i].uniforms.uTime.value = elapsed;
+        }
+      }
+      for (let i = 0; i < dynamicShaders.length; i++) {
+        if (dynamicShaders[i].uniforms.uTime) {
+          dynamicShaders[i].uniforms.uTime.value = elapsed;
+        }
+      }
+
+      // Animate glowing leyline energy sparks gliding between connected realms
+      connectionLinesGroup.children.forEach((child) => {
+        if (child.userData.leylineCurve) {
+          const curve = child.userData.leylineCurve as THREE.QuadraticBezierCurve3;
+          const offset = child.userData.pulseOffset || 0;
+          const t = (elapsed * 0.22 + offset) % 1;
+          curve.getPoint(t, child.position);
+        }
       });
 
       // Animate character trajectory directional energy pulses & follow moving nodes
@@ -3487,8 +2971,14 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         }
       });
 
-      starField.rotation.y += delta * 0.008;
-      astrolabeGroup.rotation.y -= delta * 0.006;
+      starField.rotation.y += delta * 0.006;
+      astrolabeGroup.rotation.y -= delta * 0.005;
+      astrolabeGroup.traverse((child) => {
+        if (child !== astrolabeGroup && child.userData.spinSpeedY) {
+          child.rotation.y += delta * child.userData.spinSpeedY;
+        }
+      });
+      orreryCoreLight.intensity = 20 + Math.sin(elapsed * 1.4) * 3.5;
 
       if (cameraFlightRef.current.active) {
         const dampFactor = 1 - Math.exp(-4.2 * delta);
@@ -3503,7 +2993,11 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       }
 
       controls.update();
-      renderer.render(scene, camera);
+      if (composer && !isSoftwareGl) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
 
       labelUpdateCounter++;
       if (labelUpdateCounter % 2 === 0 && container) {
@@ -3557,6 +3051,17 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
       glowTexture.dispose();
       bgStarGeo.dispose();
       bgStarMat.dispose();
+      nebulaDomeGeo.dispose();
+      nebulaDomeMat.dispose();
+      astrolabeGroup.traverse((obj) => {
+        const anyObj = obj as any;
+        if (anyObj.geometry) anyObj.geometry.dispose();
+        if (anyObj.material) {
+          if (Array.isArray(anyObj.material)) anyObj.material.forEach((mt: any) => mt.dispose());
+          else anyObj.material.dispose();
+        }
+      });
+      composer?.dispose();
       renderer.dispose();
     };
   }, []);
@@ -3823,7 +3328,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
     PLANE_DEFINITIONS.find((p) => p.id === activePlane) || PLANE_DEFINITIONS[0];
 
   return (
-    <div className="relative w-full h-screen bg-[#030308] overflow-hidden select-none">
+    <div className="relative w-full h-screen bg-[#07050b] overflow-hidden select-none">
       {/* Dedicated Empty WebGL Canvas Container */}
       <div ref={canvasMountRef} className="w-full h-full" />
 
@@ -3843,8 +3348,6 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
           const isInTrajectory = Boolean(trajectoryStep);
           const showTitle =
             pinDisplayMode !== 'minimal' || isSelected || isHovered || isInTrajectory;
-          const showSubtitle =
-            pinDisplayMode === 'full' || isSelected || isHovered || isInTrajectory;
 
           return (
             <div
@@ -3857,7 +3360,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelectNode(node)}
-                className={`group flex flex-col items-center transition-transform duration-200 ${
+                className={`group flex flex-col items-center transition-transform duration-200 cursor-pointer ${
                   isSelected || isInTrajectory
                     ? 'scale-110 z-20'
                     : isHovered
@@ -3869,7 +3372,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
               >
                 {/* Character Trajectory Step Badge above Pin */}
                 {isInTrajectory && trackedCard && (
-                  <div className="mb-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-cyan-400 text-slate-950 font-cinzel font-black text-[10px] tracking-wider uppercase shadow-[0_0_16px_rgba(251,191,36,0.9)] flex items-center gap-1 border border-white">
+                  <div className="mb-1 px-2 py-0.5 rounded-[2px] bg-gradient-to-r from-[#e2be67] via-[#f2d68a] to-[#c89d42] text-[#140e07] font-cinzel font-black text-[10px] tracking-wider uppercase shadow-[0_0_16px_rgba(212,175,55,0.75)] flex items-center gap-1 border border-[#fff3ce]">
                     <span>
                       {trackedCardTrajectory.length > 1
                         ? `${trajectoryStep}º LOCAL`
@@ -3878,18 +3381,18 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                   </div>
                 )}
 
-                {/* Luminous Star Pin Marker */}
+                {/* Luminous Celestial Pin Marker */}
                 <div
                   className={`w-4 h-4 rounded-full flex items-center justify-center border transition-all shadow-md ${
                     isInTrajectory
-                      ? 'bg-amber-950 border-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.95)] scale-125'
+                      ? 'bg-[#2a1d0b] border-[#f4d680] shadow-[0_0_16px_rgba(212,175,55,0.85)] scale-125'
                       : isSelected
-                      ? 'bg-[#12101b] border-[#d4af37] shadow-[0_0_16px_rgba(212,175,55,0.8)]'
-                      : 'bg-[#090912]/90 border-white/30 group-hover:border-[#d4af37]'
+                      ? 'bg-[#17121e] border-[#d4af37] shadow-[0_0_16px_rgba(212,175,55,0.8)]'
+                      : 'bg-[#100c15]/92 border-[#c8a252]/45 group-hover:border-[#e8c367]'
                   }`}
                   style={{
                     borderColor: isInTrajectory
-                      ? '#fbbf24'
+                      ? '#f4d680'
                       : isSelected
                       ? '#d4af37'
                       : node.primaryColor
@@ -3898,30 +3401,25 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                   <div
                     className="w-1.5 h-1.5 rounded-full"
                     style={{
-                      backgroundColor: isInTrajectory ? '#fde047' : node.primaryColor
+                      backgroundColor: isInTrajectory ? '#f4d680' : node.primaryColor
                     }}
                   />
                 </div>
 
-                {/* Compact Title Plate */}
+                {/* Compact Engraved Stone Title Plate */}
                 {showTitle && (
                   <div
-                    className={`mt-1.5 px-2 py-0.5 rounded border text-center transition-all ${
+                    className={`mt-1.5 px-2.5 py-0.5 rounded-[2px] border text-center transition-all ${
                       isInTrajectory
-                        ? 'bg-[#141008]/95 border-amber-400 text-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.45)]'
+                        ? 'bg-[#1b140b]/95 border-[#d4af37] text-[#f8e7b8] shadow-[0_4px_16px_rgba(0,0,0,0.85)]'
                         : isSelected
-                        ? 'bg-[#0c0a14]/95 border-[#d4af37] text-white shadow-xl'
-                        : 'bg-[#06060c]/80 border-white/15 text-slate-200 group-hover:border-white/40'
+                        ? 'bg-[#140f1a]/95 border-[#d4af37] text-[#f5ecda] shadow-xl'
+                        : 'bg-[#0e0a13]/90 border-[#c8a252]/30 text-[#e8dec9] group-hover:border-[#d4af37]/70'
                     }`}
                   >
                     <span className="font-cinzel text-[10px] font-bold tracking-wider uppercase whitespace-nowrap block">
                       {node.name}
                     </span>
-                    {showSubtitle && (
-                      <span className="text-[9px] text-slate-400 tracking-wide whitespace-nowrap block">
-                        {CATEGORY_LABELS[node.category] || node.category}
-                      </span>
-                    )}
                   </div>
                 )}
               </button>
@@ -3930,995 +3428,1122 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         })}
       </div>
 
-      {/* TOP-LEFT RETRACTABLE MENUS (Standalone Map Controls + Voltar + Macroverse Switcher) */}
-      <div className="absolute top-3 left-3 z-20 pointer-events-auto flex flex-col items-start gap-2 max-w-2xl">
-        {/* Compact Retractable Menu Triggers */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="cyber-arcane-btn px-3 py-1.5 bg-[#120e24]/95 hover:bg-amber-500/20 border border-amber-500/50 text-amber-300 hover:text-white text-[11px] font-cinzel font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg transition"
-              title="Voltar ao Archivum"
-            >
-              <X size={13} />
-              <span>Voltar</span>
-            </button>
-          )}
-
-          {onSelectMacroverse && (
-            <div className="flex items-center bg-[#080712]/95 border border-amber-500/35 p-0.5 cyber-arcane-btn shadow-lg">
-              <button
-                type="button"
-                onClick={() => onSelectMacroverse('macroverso_13')}
-                className={`px-2 py-1 text-[10px] font-cinzel font-black uppercase tracking-wider transition ${
-                  selectedMacroverse === 'macroverso_13'
-                    ? 'bg-amber-500 text-slate-950 shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                M13
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectMacroverse('macroverso_1')}
-                className={`px-2 py-1 text-[10px] font-cinzel font-black uppercase tracking-wider transition ${
-                  selectedMacroverse === 'macroverso_1'
-                    ? 'bg-cyan-500 text-slate-950 shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                M1
-              </button>
-            </div>
-          )}
-
-          {/* 1. Mudar de Plano Dimensional */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsPlaneMenuOpen(!isPlaneMenuOpen);
-              setIsTerritoryMenuOpen(false);
-              setIsIndexOpen(false);
-              setIsTrajectoryMenuOpen(false);
-            }}
-            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-lg transition ${
-              isPlaneMenuOpen
-                ? 'bg-[#12101d]/95 border-[#d4af37] text-[#d4af37]'
-                : 'bg-[#080811]/90 border-white/15 text-slate-200 hover:border-[#d4af37]/60 hover:text-white'
-            }`}
-          >
-            <Orbit size={13} style={{ color: currentPlaneInfo.accentColor }} />
-            <span>Plano: {currentPlaneInfo.shortLabel}</span>
-            {isPlaneMenuOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-          </button>
-
-          {/* 2. Territórios & Setores (Helldivers Style) */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsTerritoryMenuOpen(!isTerritoryMenuOpen);
-              setIsPlaneMenuOpen(false);
-              setIsIndexOpen(false);
-              setIsTrajectoryMenuOpen(false);
-            }}
-            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 shadow-lg transition ${
-              isTerritoryMenuOpen
-                ? 'bg-red-950/90 border-red-400 text-red-200 font-bold'
-                : 'bg-[#080811]/90 border-white/15 text-slate-200 hover:border-white/35 hover:text-white'
-            }`}
-          >
-            <Shield size={13} className="text-red-400" />
-            <span>Setores ({visibleTerritories.length})</span>
-            {isTerritoryMenuOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-          </button>
-
-          {/* 3. Índice de Universos & Filtros */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsIndexOpen(!isIndexOpen);
-              setIsPlaneMenuOpen(false);
-              setIsTerritoryMenuOpen(false);
-              setIsTrajectoryMenuOpen(false);
-            }}
-            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 shadow-lg transition ${
-              isIndexOpen
-                ? 'bg-[#d4af37] border-[#d4af37] text-slate-950 font-bold'
-                : 'bg-[#080811]/90 border-white/15 text-slate-200 hover:border-white/35 hover:text-white'
-            }`}
-          >
-            <Layers size={13} />
-            <span>Universos ({filteredNodes.length})</span>
-            {isIndexOpen ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}
-          </button>
-
-          {/* 4. Trajetória de Personagens / Cartas */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsTrajectoryMenuOpen(!isTrajectoryMenuOpen);
-              setIsPlaneMenuOpen(false);
-              setIsTerritoryMenuOpen(false);
-              setIsIndexOpen(false);
-            }}
-            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 shadow-lg transition ${
-              trackedCard || isTrajectoryMenuOpen
-                ? 'bg-amber-500/95 border-amber-300 text-slate-950 font-bold'
-                : 'bg-[#080811]/90 border-white/15 text-slate-200 hover:border-amber-400/50 hover:text-white'
-            }`}
-          >
-            <Compass size={13} className={trackedCard || isTrajectoryMenuOpen ? 'text-slate-950' : 'text-amber-400'} />
-            <span>
-              {trackedCard ? `Trajetória: ${trackedCard.name}` : 'Trajetórias'}
-            </span>
-            {isTrajectoryMenuOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-          </button>
-        </div>
-
-        {/* RETRACTABLE PANEL 4: SELECIONAR PERSONAGEM PARA VER TRAJETÓRIA OU VINCULAR A MÚLTIPLOS LOCAIS */}
-        {isTrajectoryMenuOpen && (
-          <div className="bg-[#080811]/95 border border-amber-400/45 p-3 rounded-xl shadow-2xl space-y-2.5 w-80 sm:w-96 max-h-[72vh] flex flex-col animate-fade-in">
-            <div className="flex items-center justify-between border-b border-white/10 pb-1.5 shrink-0">
-              <span className="text-[10px] font-cinzel font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
-                <Compass size={13} /> Trajetória de Personagens pelo Cosmos
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsTrajectoryMenuOpen(false)}
-                className="text-[10px] text-slate-400 hover:text-white flex items-center gap-0.5"
-              >
-                <ChevronUp size={12} /> Recolher
-              </button>
-            </div>
-
-            <p className="text-[11px] text-slate-300 leading-snug shrink-0">
-              Escolha qualquer carta/personagem abaixo para traçar no mapa 3D todos os locais onde esteve (1º ➔ 2º ➔ 3º...) ou adicionar novos locais à sua jornada.
-            </p>
-
-            <div className="relative shrink-0">
-              <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400" />
-              <input
-                type="text"
-                value={trajectorySearchQuery}
-                onChange={(e) => setTrajectorySearchQuery(e.target.value)}
-                placeholder="Buscar personagem ou carta..."
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-white"
-              />
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-1 pr-1 custom-scrollbar max-h-60">
-              {cards
-                .filter((c) => {
-                  if (c.isHidden) return false;
-                  if (trajectorySearchQuery.trim()) {
-                    const q = trajectorySearchQuery.toLowerCase();
-                    return (
-                      c.name.toLowerCase().includes(q) ||
-                      c.code.toLowerCase().includes(q) ||
-                      (c.collection || '').toLowerCase().includes(q)
-                    );
-                  }
-                  // Default when no search: show cards that already have explicit locations first, then others
-                  return true;
-                })
-                .sort((a, b) => {
-                  const aExplicitCount = nodes.filter((n) =>
-                    (n.linkedCardCodes || []).includes(a.code)
-                  ).length;
-                  const bExplicitCount = nodes.filter((n) =>
-                    (n.linkedCardCodes || []).includes(b.code)
-                  ).length;
-                  if (aExplicitCount !== bExplicitCount) return bExplicitCount - aExplicitCount;
-                  return a.name.localeCompare(b.name);
-                })
-                .slice(0, 40)
-                .map((c) => {
-                  const isAct = trackedCard?.code === c.code;
-                  const explicitStopCount = nodes.filter((n) =>
-                    (n.linkedCardCodes || []).includes(c.code)
-                  ).length;
-                  return (
-                    <button
-                      key={c.code}
-                      type="button"
-                      onClick={() => {
-                        handleSelectCardTrajectory(c);
-                        setIsTrajectoryMenuOpen(false);
-                      }}
-                      className={`w-full p-1.5 rounded-lg border text-left flex items-center justify-between gap-2 transition ${
-                        isAct
-                          ? 'bg-amber-500/20 border-amber-400 text-white'
-                          : 'bg-slate-950/80 border-white/10 text-slate-200 hover:border-amber-400/50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {c.imageUrl ? (
-                          <img
-                            src={c.imageUrl}
-                            alt=""
-                            className="w-7 h-9 object-cover rounded shrink-0 border border-white/15"
-                          />
-                        ) : (
-                          <div className="w-7 h-9 rounded bg-slate-900 shrink-0" />
-                        )}
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-white truncate">{c.name}</div>
-                          <div className="text-[10px] text-slate-400 truncate">
-                            {c.collection || c.type}
-                          </div>
-                        </div>
-                      </div>
-                      {explicitStopCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[10px] font-bold shrink-0">
-                          {explicitStopCount} {explicitStopCount === 1 ? 'local' : 'locais'}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-            </div>
-          </div>
-        )}
-
-        {/* FLOATING ACTIVE TRAJECTORY HUD (Shows ordered stops 1º ➔ 2º ➔ 3º + Admin Multi-Location Editor) */}
-        {trackedCard && (
-          <div className="bg-[#090913]/95 border-2 border-amber-400/70 p-3.5 rounded-xl shadow-[0_0_30px_rgba(251,191,36,0.25)] space-y-3 w-80 sm:w-96 animate-fade-in">
-            <div className="flex items-start justify-between gap-2.5 border-b border-white/10 pb-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {trackedCard.imageUrl && (
-                  <img
-                    src={trackedCard.imageUrl}
-                    alt={trackedCard.name}
-                    className="w-10 h-13 object-cover rounded-lg border border-amber-400 shrink-0 shadow-md"
-                  />
-                )}
-                <div className="min-w-0">
-                  <span className="text-[10px] font-cinzel font-bold uppercase tracking-widest text-amber-300 block">
-                    Trajetória no Macroverso
-                  </span>
-                  <h4 className="font-cinzel text-sm font-black text-white truncate">
-                    {trackedCard.name}
-                  </h4>
-                  <div className="flex items-center gap-2 mt-1">
-                    {onSelectCard && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectCard(trackedCard)}
-                        className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-white/15 text-[10px] text-amber-200 font-semibold transition"
-                      >
-                        Inspecionar Carta
-                      </button>
-                    )}
-                    <span className="text-[10px] text-slate-400">
-                      {trackedCardTrajectory.length}{' '}
-                      {trackedCardTrajectory.length === 1 ? 'parada' : 'paradas'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setTrackedCard(null)}
-                className="p-1 rounded-lg bg-slate-900 hover:bg-red-950/70 text-slate-400 hover:text-white border border-white/10 shrink-0"
-                title="Fechar visualização de trajetória"
-              >
-                <X size={14} />
-              </button>
-            </div>
-
-            {/* Ordered List of Visited Locations (1º ➔ 2º ➔ 3º...) */}
-            {trackedCardTrajectory.length > 0 ? (
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
-                {trackedCardTrajectory.map((stopNode, idx) => {
-                  const isCurrentSelected = selectedNodeId === stopNode.id;
-                  return (
-                    <div
-                      key={stopNode.id}
-                      className={`p-2 rounded-lg border flex items-center justify-between gap-2 transition ${
-                        isCurrentSelected
-                          ? 'bg-amber-500/20 border-amber-400 text-white'
-                          : 'bg-slate-950/85 border-white/10 text-slate-200 hover:border-amber-400/50'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (
-                            stopNode.planeId &&
-                            activePlane !== 'all' &&
-                            stopNode.planeId !== activePlane
-                          ) {
-                            setActivePlane('all');
-                          }
-                          handleSelectNode(stopNode);
-                        }}
-                        className="flex items-center gap-2 min-w-0 flex-1 text-left"
-                      >
-                        <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-cinzel font-black text-[10px] shrink-0">
-                          {idx + 1}º
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-cinzel font-bold truncate">
-                            {stopNode.name}
-                          </div>
-                          <div className="text-[10px] text-slate-400 truncate">
-                            {CATEGORY_LABELS[stopNode.category] || stopNode.category}
-                          </div>
-                        </div>
-                      </button>
-
-                      {isAdmin && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0 || savingTrajectory}
-                            onClick={() => handleMoveTrajectoryStop(idx, -1)}
-                            className="p-1 rounded bg-slate-900 hover:bg-slate-800 disabled:opacity-30 text-slate-300"
-                            title="Mover para antes na trajetória"
-                          >
-                            <ArrowUp size={11} />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={
-                              idx === trackedCardTrajectory.length - 1 || savingTrajectory
-                            }
-                            onClick={() => handleMoveTrajectoryStop(idx, 1)}
-                            className="p-1 rounded bg-slate-900 hover:bg-slate-800 disabled:opacity-30 text-slate-300"
-                            title="Mover para depois na trajetória"
-                          >
-                            <ArrowDown size={11} />
-                          </button>
-                          {(stopNode.linkedCardCodes || []).includes(trackedCard.code) && (
-                            <button
-                              type="button"
-                              disabled={savingTrajectory}
-                              onClick={() => handleRemoveCardFromNode(trackedCard, stopNode)}
-                              className="p-1 rounded bg-red-950/70 hover:bg-red-900 text-red-300"
-                              title="Remover personagem deste local"
-                            >
-                              <Trash2 size={11} />
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="text-xs text-slate-400 bg-slate-950/80 border border-white/10 rounded-lg p-2.5 text-center">
-                Este personagem ainda não possui locais vinculados no mapa.
-              </div>
-            )}
-
-            {/* Admin Multi-Location Adder ("Personagem X esteve aqui, aqui e ali") */}
-            {isAdmin && (
-              <div className="pt-2 border-t border-white/10 space-y-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 block">
-                  + Adicionar Local à Trajetória de {trackedCard.name}:
-                </span>
-                <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto p-1.5 bg-slate-950 rounded-lg border border-slate-800 custom-scrollbar">
-                  {nodes
-                    .filter((n) => !trackedNodeStepMap.has(n.id))
-                    .map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        disabled={savingTrajectory}
-                        onClick={() => handleAddCardToNode(trackedCard, n)}
-                        className="px-2 py-1 rounded bg-slate-900 hover:bg-amber-500 hover:text-slate-950 border border-white/10 text-[10px] text-slate-300 font-semibold transition flex items-center gap-1"
-                      >
-                        <Plus size={10} />
-                        <span>{n.name}</span>
-                      </button>
-                    ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* RETRACTABLE PANEL 1: MUDAR DE PLANO DIMENSIONAL */}
-        {isPlaneMenuOpen && (
-          <div className="bg-[#080811]/95 border border-[#d4af37]/35 p-3 rounded-xl shadow-2xl space-y-2.5 w-76 sm:w-84 animate-fade-in">
-            <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
-              <span className="text-[10px] font-cinzel font-bold uppercase tracking-widest text-[#d4af37]">
-                Mudar de Plano Dimensional
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsPlaneMenuOpen(false)}
-                className="text-[10px] text-slate-400 hover:text-white flex items-center gap-0.5"
-              >
-                <ChevronUp size={12} /> Recolher
-              </button>
-            </div>
-
-            <div className="space-y-1.5">
-              {PLANE_DEFINITIONS.map((pl) => {
-                const isAct = activePlane === pl.id;
-                return (
-                  <button
-                    key={pl.id}
-                    type="button"
-                    onClick={() => handleSwitchPlane(pl.id)}
-                    className={`w-full p-2 rounded-lg text-left border transition flex flex-col gap-0.5 ${
-                      isAct
-                        ? 'bg-white/10 border-[#d4af37] text-white'
-                        : 'bg-slate-950/70 border-white/10 text-slate-300 hover:border-white/30'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-cinzel text-xs font-bold flex items-center gap-2">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: pl.accentColor }}
-                        />
-                        {pl.label}
-                      </span>
-                      {isAct && (
-                        <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#d4af37] text-slate-950 font-bold">
-                          Ativo
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[10px] text-slate-400 leading-snug">{pl.description}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {isAdmin && (
-              <div className="pt-1.5 border-t border-white/10">
+      {/* SOLID FULL-HEIGHT RETRACTABLE LEFT COMMAND SIDEBAR */}
+      <div className="absolute inset-y-0 left-0 z-30 pointer-events-none flex items-stretch">
+        <aside
+          className={`pointer-events-auto h-full bg-[#0e0b13] flex flex-col transition-all duration-200 overflow-hidden ${
+            isHudCollapsed
+              ? 'w-0 border-r-0 shadow-none'
+              : activeLeftTab
+              ? 'w-[292px] sm:w-[310px] border-r border-[#c8a252]/45 shadow-[8px_0_32px_rgba(0,0,0,0.92)]'
+              : 'w-[236px] sm:w-[248px] border-r border-[#c8a252]/45 shadow-[8px_0_32px_rgba(0,0,0,0.92)]'
+          }`}
+        >
+          {/* 1. Cabeçalho Sólido da Barra Lateral: Voltar + M13/M1 + Recolher */}
+          <div className="px-3 py-2.5 bg-[#16111e] border-b border-[#c8a252]/30 flex items-center justify-between gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {onClose && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setPlacementMode(placementMode === 'corrupted_well' ? null : 'corrupted_well');
-                    setIsPlaneMenuOpen(false);
-                  }}
-                  className="w-full py-1.5 px-2.5 rounded-lg bg-red-950/80 hover:bg-red-900 border border-red-500/50 text-red-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                >
-                  <Flame size={13} /> + Colar Poço da Corrupção no Mapa
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* RETRACTABLE PANEL 2: GRADE POLAR DE SETORES (ESTILO HELLDIVERS) */}
-        {isTerritoryMenuOpen && (
-          <div className="bg-[#080811]/95 border border-white/15 p-3 rounded-xl shadow-2xl space-y-3 w-80 sm:w-92 max-h-[76vh] flex flex-col animate-fade-in">
-            <div className="flex items-center justify-between border-b border-white/10 pb-1.5 shrink-0">
-              <span className="text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#d4af37] flex items-center gap-1.5">
-                <Shield size={13} className="text-red-400" /> Grade de Setores (Asmonious · Caos · Aliança)
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsTerritoryMenuOpen(false)}
-                className="text-[10px] text-slate-400 hover:text-white flex items-center gap-0.5"
-              >
-                <ChevronUp size={12} /> Recolher
-              </button>
-            </div>
-
-            {/* Toggle Visibility */}
-            <div className="flex items-center justify-between bg-slate-950/80 px-2.5 py-1.5 rounded-lg border border-white/10 shrink-0">
-              <span className="text-xs text-slate-300">Exibir Grade de Setores no Mapa</span>
-              <button
-                type="button"
-                onClick={() => setShowTerritories(!showTerritories)}
-                className={`px-2.5 py-0.5 rounded text-[11px] font-bold transition ${
-                  showTerritories ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-400'
-                }`}
-              >
-                {showTerritories ? 'Visível' : 'Oculto'}
-              </button>
-            </div>
-
-            {/* Faction Legend Pills */}
-            <div className="grid grid-cols-4 gap-1 shrink-0">
-              {(['Asmonious', 'Caos', 'Aliança', 'Neutro'] as CosmicFactionId[]).map((fac) => {
-                const preset = FACTION_PRESETS[fac];
-                const count = visibleTerritories.filter((t) => t.faction === fac).length;
-                return (
-                  <div
-                    key={fac}
-                    className="p-1.5 rounded-lg bg-slate-950 border border-white/10 flex flex-col items-center text-center"
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full mb-0.5 border border-white/30"
-                      style={{ backgroundColor: preset.color }}
-                    />
-                    <span className="text-[10px] font-bold text-white">{fac}</span>
-                    <span className="text-[9px] text-slate-400">{count} set.</span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Admin Interactive Sector Painter & Wedge Creator */}
-            {isAdmin && (
-              <div className="bg-slate-900/90 border border-white/10 rounded-lg p-2.5 space-y-2 shrink-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4af37] block">
-                  Pintar Setores Direto no Mapa 3D
-                </span>
-                <div className="grid grid-cols-4 gap-1">
-                  {(['Asmonious', 'Caos', 'Aliança', 'Neutro'] as CosmicFactionId[]).map((fac) => (
-                    <button
-                      key={fac}
-                      type="button"
-                      onClick={() => setNewTerritoryFaction(fac)}
-                      className={`py-1 rounded text-[10px] font-bold border transition ${
-                        newTerritoryFaction === fac
-                          ? 'bg-white/15 border-white text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {fac}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPlacementMode(placementMode === 'territory' ? null : 'territory');
-                    }}
-                    className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition border ${
-                      placementMode === 'territory'
-                        ? 'bg-amber-500 text-slate-950 border-amber-300'
-                        : 'bg-purple-600 hover:bg-purple-500 text-white border-purple-400'
-                    }`}
-                  >
-                    <Edit3 size={12} />
-                    {placementMode === 'territory'
-                      ? `Clique nos Setores para Pintar (${newTerritoryFaction})`
-                      : `Modo Pintar Setores (${newTerritoryFaction})`}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const newSec = makePolarSector(
-                        `sec_custom_${Date.now()}`,
-                        `Setor ${territories.length + 1}`,
-                        2,
-                        23,
-                        37,
-                        0,
-                        40,
-                        newTerritoryFaction,
-                        newTerritoryFaction === 'Neutro' ? 0 : 95
-                      );
-                      const nextList = [...territories, newSec];
-                      setSelectedTerritoryId(newSec.id);
-                      await onSaveTerritories(nextList);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-[11px] font-bold flex items-center gap-1"
-                    title="Adicionar Nova Fatia de Setor Polar"
-                  >
-                    <Plus size={12} /> Setor
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* List of Polar Sectors & Live Angular/Radial Wedge Editor */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar space-y-1.5 pr-0.5">
-              {visibleTerritories.map((terr) => {
-                const isSel = selectedTerritoryId === terr.id;
-                return (
-                  <div
-                    key={terr.id}
-                    className={`rounded-lg border p-2 transition ${
-                      isSel
-                        ? 'bg-slate-900 border-[#d4af37]'
-                        : 'bg-slate-950/70 border-white/10 hover:border-white/25'
-                    }`}
-                  >
-                    <div
-                      onClick={() => {
-                        if (isAdmin) setSelectedTerritoryId(isSel ? null : terr.id);
-                      }}
-                      className={`flex items-center justify-between gap-2 ${isAdmin ? 'cursor-pointer' : ''}`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30"
-                          style={{ backgroundColor: FACTION_PRESETS[terr.faction]?.color || terr.color }}
-                        />
-                        <div className="truncate">
-                          <div className="text-xs font-bold text-white truncate">{terr.name}</div>
-                          <div className="text-[10px] text-slate-400">
-                            {isAdmin
-                              ? `${terr.faction} · Anel ${terr.innerRadius ?? 10}–${terr.outerRadius ?? 24} · ${terr.startAngleDeg ?? 0}°–${terr.endAngleDeg ?? 45}°`
-                              : `Domínio: ${terr.faction}`}
-                          </div>
-                        </div>
-                      </div>
-                      {isAdmin && (
-                        <ChevronDown
-                          size={13}
-                          className={`text-slate-400 transition-transform ${isSel ? 'rotate-180' : ''}`}
-                        />
-                      )}
-                    </div>
-
-                    {/* Admin Polar Sector Wedge Editor */}
-                    {isAdmin && isSel && (
-                      <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-2.5">
-                        <div>
-                          <label className="text-[10px] text-slate-400 block mb-0.5">Nome do Setor</label>
-                          <input
-                            type="text"
-                            value={terr.name}
-                            onChange={(e) => updateTerritory(terr.id, { name: e.target.value })}
-                            className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-4 gap-1">
-                          {(['Asmonious', 'Caos', 'Aliança', 'Neutro'] as CosmicFactionId[]).map((fac) => (
-                            <button
-                              key={fac}
-                              type="button"
-                              onClick={() =>
-                                updateTerritory(terr.id, {
-                                  faction: fac,
-                                  controlPercent: fac === 'Neutro' ? 0 : 95
-                                })
-                              }
-                              className={`py-1 rounded text-[10px] font-bold border ${
-                                terr.faction === fac
-                                  ? 'bg-[#d4af37] text-slate-950 border-[#d4af37]'
-                                  : 'bg-slate-950 border-slate-800 text-slate-400'
-                              }`}
-                            >
-                              {fac}
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="text-[10px] text-slate-400 block">
-                              Raio Interno: {terr.innerRadius ?? 10}
-                            </label>
-                            <input
-                              type="range"
-                              min="8"
-                              max="60"
-                              step="1"
-                              value={terr.innerRadius ?? 10}
-                              onChange={(e) =>
-                                updateTerritory(terr.id, { innerRadius: Number(e.target.value) })
-                              }
-                              className="w-full accent-[#d4af37]"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[10px] text-slate-400 block">
-                              Raio Externo: {terr.outerRadius ?? 24}
-                            </label>
-                            <input
-                              type="range"
-                              min="14"
-                              max="66"
-                              step="1"
-                              value={terr.outerRadius ?? 24}
-                              onChange={(e) =>
-                                updateTerritory(terr.id, { outerRadius: Number(e.target.value) })
-                              }
-                              className="w-full accent-[#d4af37]"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="text-[10px] text-slate-400 block">
-                              Ângulo Inicial: {terr.startAngleDeg ?? 0}°
-                            </label>
-                            <input
-                              type="range"
-                              min="0"
-                              max="360"
-                              step="2"
-                              value={terr.startAngleDeg ?? 0}
-                              onChange={(e) =>
-                                updateTerritory(terr.id, { startAngleDeg: Number(e.target.value) })
-                              }
-                              className="w-full accent-purple-400"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[10px] text-slate-400 block">
-                              Ângulo Final: {terr.endAngleDeg ?? 45}°
-                            </label>
-                            <input
-                              type="range"
-                              min="10"
-                              max="400"
-                              step="2"
-                              value={terr.endAngleDeg ?? 45}
-                              onChange={(e) =>
-                                updateTerritory(terr.id, { endAngleDeg: Number(e.target.value) })
-                              }
-                              className="w-full accent-purple-400"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex justify-end pt-1">
-                          <button
-                            type="button"
-                            onClick={() => deleteTerritory(terr.id)}
-                            className="px-2.5 py-1 rounded bg-red-950/60 hover:bg-red-900 text-red-300 border border-red-500/30 text-[10px] font-bold flex items-center gap-1"
-                          >
-                            <Trash2 size={11} /> Excluir Setor
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* RETRACTABLE PANEL 3: NAVEGADOR DE UNIVERSOS & FILTROS */}
-        {isIndexOpen && (
-          <div className="bg-[#080811]/95 border border-white/15 rounded-xl p-3 shadow-2xl w-72 sm:w-80 max-h-[68vh] flex flex-col gap-2.5 animate-fade-in">
-            <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
-              <span className="text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#d4af37]">
-                Universos & Locais ({filteredNodes.length})
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsIndexOpen(false)}
-                className="text-[10px] text-slate-400 hover:text-white flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-900"
-              >
-                <ChevronLeft size={12} /> Recolher
-              </button>
-            </div>
-
-            <div className="relative">
-              <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar universo, local, personagem..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-7 pr-6 py-1.5 text-xs text-white placeholder-slate-500 focus:border-[#d4af37] outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  onClick={onClose}
+                  className="px-2.5 py-1 rounded-[2px] bg-[#1e1728] hover:bg-[#3b151e] border border-[#c8a252]/55 text-[#f3d997] hover:text-[#f5ecda] text-[10px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer shrink-0"
+                  title="Voltar ao Archivum"
                 >
                   <X size={12} />
+                  <span>Voltar</span>
                 </button>
+              )}
+
+              {onSelectMacroverse && (
+                <div className="flex items-center bg-[#0c0910] border border-[#c8a252]/40 p-0.5 rounded-[2px] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelectMacroverse('macroverso_13')}
+                    className={`px-2 py-0.5 rounded-[1px] text-[10px] font-cinzel font-black uppercase tracking-wider transition cursor-pointer ${
+                      selectedMacroverse === 'macroverso_13'
+                        ? 'bg-gradient-to-r from-[#e2be67] to-[#b88b32] text-[#140e07]'
+                        : 'text-[#b8aa93] hover:text-[#f5ecda]'
+                    }`}
+                  >
+                    M13
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectMacroverse('macroverso_1')}
+                    className={`px-2 py-0.5 rounded-[1px] text-[10px] font-cinzel font-black uppercase tracking-wider transition cursor-pointer ${
+                      selectedMacroverse === 'macroverso_1'
+                        ? 'bg-[#4b1d28] text-[#f5ecda] border border-[#d4af37]/60'
+                        : 'text-[#b8aa93] hover:text-[#f5ecda]'
+                    }`}
+                  >
+                    M1
+                  </button>
+                </div>
               )}
             </div>
 
-            <div className="flex flex-wrap gap-1">
-              {[
-                { id: 'all', label: 'Todos' },
-                { id: 'universo_principal', label: 'Primordial' },
-                { id: 'universo_paralelo', label: 'Universos' },
-                { id: 'porta_corrupcao', label: 'Poços (Portas)' },
-                { id: 'plano_paralelo', label: 'Planos Paralelos' },
-                { id: 'borda_macroversal', label: 'Fronteira' },
-                { id: 'extraverso', label: 'Extraverso & Véu' },
-                { id: 'anomalia_errante', label: 'Nave & Zona' }
-              ].map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setFilterCategory(cat.id)}
-                  className={`px-2 py-1 rounded text-[10px] font-medium transition ${
-                    filterCategory === cat.id
-                      ? 'bg-[#d4af37] text-slate-950 font-bold'
-                      : 'bg-slate-900 text-slate-300 hover:text-white hover:bg-slate-800'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex-1 overflow-y-auto custom-scrollbar space-y-1 pr-0.5">
-              {filteredNodes.map((n) => {
-                const isSel = selectedNodeId === n.id;
-                return (
-                  <button
-                    key={n.id}
-                    type="button"
-                    onClick={() => handleSelectNode(n)}
-                    className={`w-full px-2.5 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 transition border ${
-                      isSel
-                        ? 'bg-white/15 border-[#d4af37] text-white'
-                        : 'bg-slate-950/70 border-white/5 text-slate-300 hover:text-white hover:border-white/20'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: n.primaryColor }}
-                      />
-                      <div className="truncate">
-                        <div className="text-xs font-bold truncate">{n.name}</div>
-                        <div className="text-[10px] text-slate-400 truncate">
-                          {CATEGORY_LABELS[n.category] || n.category}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight size={13} className={isSel ? 'text-[#d4af37] shrink-0' : 'text-slate-600 shrink-0'} />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Active 3D Placement Banner */}
-        {placementMode && (
-          <div className="bg-purple-950/95 border border-purple-400 px-3 py-2 rounded-lg shadow-xl flex items-center justify-between gap-2 w-72 sm:w-80">
-            <div className="text-[11px] text-purple-100">
-              <strong className="block font-bold text-white">
-                {placementMode === 'corrupted_well'
-                  ? 'Colar Poço da Corrupção'
-                  : placementMode === 'territory'
-                  ? `Posicionar Território (${newTerritoryFaction})`
-                  : placementMode === 'move_territory'
-                  ? 'Mover Território Selecionado'
-                  : 'Posicionar Novo Universo'}
-              </strong>
-              Clique em qualquer ponto do espaço 3D.
-            </div>
             <button
               type="button"
-              onClick={() => setPlacementMode(null)}
-              className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-200 rounded border border-slate-700 shrink-0"
+              onClick={() => setIsHudCollapsed(true)}
+              className="p-1.5 rounded-[2px] bg-[#1c1626] hover:bg-[#2a2038] text-[#d4af37] hover:text-[#fff3ce] border border-[#c8a252]/35 transition cursor-pointer shrink-0"
+              title="Recolher barra lateral"
             >
-              Cancelar
+              <ChevronLeft size={14} />
             </button>
           </div>
-        )}
-      </div>
 
-      {/* BOTTOM RETRACTABLE QUICK CONTROL BAR (Elevated above the M13 Timeline tab so they never overlap) */}
-      <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex flex-col items-center">
-        {isHudCollapsed ? (
-          <button
-            type="button"
-            onClick={() => setIsHudCollapsed(false)}
-            className="cyber-arcane-btn bg-[#080712]/95 hover:bg-[#131026] border border-[#d4af37]/50 px-4 py-1.5 text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#d4af37] hover:text-white flex items-center gap-1.5 shadow-[0_0_20px_rgba(0,0,0,0.85)] transition"
-          >
-            <ChevronUp size={13} className="text-cyan-400" />
-            <span>Controles do Mapa</span>
-          </button>
-        ) : (
-          <div className="cyber-arcane-box-sm bg-[#070610]/95 border border-[#d4af37]/35 px-3.5 py-2 shadow-[0_0_30px_rgba(0,0,0,0.9)] flex flex-wrap items-center justify-center gap-1.5 max-w-[95vw]">
-            <button
-              type="button"
-              onClick={() => handleSelectNode(null)}
-              className="px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[11px] text-slate-200 font-medium flex items-center gap-1 transition"
-            >
-              <RotateCcw size={12} />
-              <span>Visão Geral</span>
-            </button>
+          {/* Corpo Principal Rolável da Barra Lateral */}
+          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col pb-16">
+            {/* 2. Lista Vertical de Comandos do Mapa */}
+            <div className="px-2.5 py-2.5 bg-[#120e18] border-b border-[#c8a252]/20 space-y-1.5 shrink-0">
+              <div className="text-[9px] font-cinzel font-bold uppercase tracking-widest text-[#b8aa93] px-1">
+                Comandos do Mapa
+              </div>
 
-            <button
-              type="button"
-              onClick={() => setShowTerritories(!showTerritories)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-medium flex items-center gap-1 border transition ${
-                showTerritories
-                  ? 'bg-red-950/70 border-red-500/50 text-red-200'
-                  : 'bg-slate-900 border-slate-700/80 text-slate-400'
-              }`}
-            >
-              <Shield size={12} />
-              <span>Territórios: {showTerritories ? 'ON' : 'OFF'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => handleSelectNode(null)}
+                className="w-full px-2.5 py-1.5 rounded-[2px] bg-[#181322] hover:bg-[#231c31] border border-[#c8a252]/30 text-[11px] text-[#e8dec9] font-cinzel font-bold uppercase tracking-wider flex items-center justify-between transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <RotateCcw size={12} className="text-[#d4af37]" />
+                  <span>Visão Geral</span>
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                setPinDisplayMode((prev) =>
-                  prev === 'compact' ? 'full' : prev === 'full' ? 'minimal' : 'compact'
-                )
-              }
-              className="px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[11px] text-slate-200 font-medium flex items-center gap-1 transition"
-            >
-              {pinDisplayMode === 'minimal' ? <EyeOff size={12} /> : <Eye size={12} />}
-              <span>
-                Nomes:{' '}
-                {pinDisplayMode === 'compact'
-                  ? 'Compactos'
-                  : pinDisplayMode === 'full'
-                  ? 'Completos'
-                  : 'Ocultos'}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setPinDisplayMode((prev) => (prev === 'compact' ? 'minimal' : 'compact'))
+                }
+                className="w-full px-2.5 py-1.5 rounded-[2px] bg-[#181322] hover:bg-[#231c31] border border-[#c8a252]/30 text-[11px] text-[#e8dec9] font-cinzel font-bold uppercase tracking-wider flex items-center justify-between transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  {pinDisplayMode === 'minimal' ? (
+                    <EyeOff size={12} className="text-[#d4af37]" />
+                  ) : (
+                    <Eye size={12} className="text-[#d4af37]" />
+                  )}
+                  <span>Nomes</span>
+                </span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-[2px] bg-[#0e0b13] border border-[#c8a252]/30 text-[#f3d997]">
+                  {pinDisplayMode === 'compact' ? 'Compactos' : 'Ocultos'}
+                </span>
+              </button>
 
-            {isAdmin && (
-              <>
+              {!isMacroverso1 && (
                 <button
                   type="button"
-                  onClick={() =>
-                    setPlacementMode(placementMode === 'node' ? null : 'node')
-                  }
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 border transition ${
-                    placementMode === 'node'
-                      ? 'bg-purple-600 text-white border-purple-400'
-                      : 'bg-purple-950/90 hover:bg-purple-900 text-purple-200 border-purple-700/70'
+                  onClick={() => setShowTerritories(!showTerritories)}
+                  className={`w-full px-2.5 py-1.5 rounded-[2px] border text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-between transition cursor-pointer ${
+                    showTerritories
+                      ? 'bg-[#2c121a] border-[#c8a252]/50 text-[#f5ecda]'
+                      : 'bg-[#181322] border-[#c8a252]/25 text-[#9c8e78]'
                   }`}
                 >
-                  <Plus size={12} />
-                  <span>+ Universo</span>
+                  <span className="flex items-center gap-2">
+                    <Shield size={12} className={showTerritories ? 'text-[#e8c367]' : ''} />
+                    <span>Territórios</span>
+                  </span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-[2px] bg-[#0e0b13] border border-[#c8a252]/30">
+                    {showTerritories ? 'ON' : 'OFF'}
+                  </span>
                 </button>
+              )}
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPlacementMode(
-                      placementMode === 'corrupted_well' ? null : 'corrupted_well'
-                    )
-                  }
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 border transition ${
-                    placementMode === 'corrupted_well'
-                      ? 'bg-red-600 text-white border-red-400'
-                      : 'bg-red-950/90 hover:bg-red-900 text-red-200 border-red-700/70'
-                  }`}
-                  title="Clique para colar um Poço da Corrupção (Porta de Entrada) no mapa"
-                >
-                  <Flame size={12} />
-                  <span>+ Colar Poço</span>
-                </button>
+              {isAdmin && (
+                <div className="pt-1.5 mt-1.5 border-t border-[#c8a252]/15 space-y-1.5">
+                  <div className="text-[9px] font-cinzel font-bold uppercase tracking-widest text-[#d4af37] px-1">
+                    Administração
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPlacementMode(placementMode === 'node' ? null : 'node')}
+                      className={`px-2 py-1.5 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-center gap-1 border transition cursor-pointer ${
+                        placementMode === 'node'
+                          ? 'bg-[#d4af37] text-[#140e07] border-[#f4dc9b]'
+                          : 'bg-[#181322] hover:bg-[#231c31] text-[#f3d997] border-[#c8a252]/35'
+                      }`}
+                    >
+                      <Plus size={11} />
+                      <span>Universo</span>
+                    </button>
 
-                {onResetDefaultCosmology && (
-                  <button
-                    type="button"
-                    disabled={resettingCosmology}
-                    onClick={async () => {
-                      setResettingCosmology(true);
-                      try {
-                        await onResetDefaultCosmology();
-                        handleSelectNode(null);
-                      } finally {
-                        setResettingCosmology(false);
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPlacementMode(
+                          placementMode === 'corrupted_well' ? null : 'corrupted_well'
+                        )
                       }
-                    }}
-                    className="px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1"
-                    title="Sincronizar universos e planos padrões"
+                      className={`px-2 py-1.5 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-center gap-1 border transition cursor-pointer ${
+                        placementMode === 'corrupted_well'
+                          ? 'bg-[#6b1a24] text-[#fff0f2] border-[#e04856]'
+                          : 'bg-[#251016] hover:bg-[#381620] text-[#f2b8bf] border-[#c83e4d]/45'
+                      }`}
+                      title="Clique para colar um Poço da Corrupção no mapa"
+                    >
+                      <Flame size={11} />
+                      <span>+ Poço</span>
+                    </button>
+                  </div>
+
+                  {onResetDefaultCosmology && (
+                    <button
+                      type="button"
+                      disabled={resettingCosmology}
+                      onClick={async () => {
+                        setResettingCosmology(true);
+                        try {
+                          await onResetDefaultCosmology();
+                          handleSelectNode(null);
+                        } finally {
+                          setResettingCosmology(false);
+                        }
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-[2px] bg-[#181322] hover:bg-[#231c31] text-[#e8c367] border border-[#c8a252]/35 text-[10px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
+                      title="Sincronizar universos e planos padrões"
+                    >
+                      {resettingCosmology ? (
+                        <Loader2 size={11} className="animate-spin" />
+                      ) : (
+                        <Sparkles size={11} />
+                      )}
+                      <span>Sincronizar Mapa</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Active 3D Placement Banner inside Solid Sidebar */}
+              {placementMode && (
+                <div className="bg-[#231138] border border-purple-400 px-2.5 py-2 rounded-[2px] flex items-center justify-between gap-2">
+                  <div className="text-[10px] text-purple-100 leading-tight">
+                    <strong className="block font-bold text-white">
+                      {placementMode === 'corrupted_well'
+                        ? 'Colar Poço da Corrupção'
+                        : placementMode === 'territory'
+                        ? `Pintar Setor (${newTerritoryFaction})`
+                        : placementMode === 'move_territory'
+                        ? 'Mover Território'
+                        : 'Posicionar Novo Universo'}
+                    </strong>
+                    Clique em qualquer ponto do espaço 3D.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPlacementMode(null)}
+                    className="px-2 py-1 bg-[#100c18] hover:bg-[#1c1528] text-[10px] text-slate-200 rounded-[2px] border border-purple-400/50 shrink-0 cursor-pointer"
                   >
-                    {resettingCosmology ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
-                    <span className="hidden sm:inline">Sincronizar</span>
+                    Cancelar
                   </button>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Seções Retráteis de Navegação (Acordeão Sólido) */}
+            <div className="px-2.5 py-2.5 bg-[#0e0b13] border-b border-[#c8a252]/20 space-y-1.5 shrink-0">
+              <div className="text-[9px] font-cinzel font-bold uppercase tracking-widest text-[#b8aa93] px-1">
+                Explorar
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveLeftTab((prev) => (prev === 'universos' ? null : 'universos'))
+                }
+                className={`w-full px-2.5 py-2 rounded-[2px] border text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-between transition cursor-pointer ${
+                  activeLeftTab === 'universos'
+                    ? 'bg-gradient-to-r from-[#e2be67] to-[#b88b32] border-[#f4dc9b] text-[#140e07] font-black'
+                    : 'bg-[#181322] border-[#c8a252]/30 text-[#e8dec9] hover:border-[#d4af37]/70'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Layers size={13} className="shrink-0" />
+                  <span className="truncate">Universos ({universeCount})</span>
+                </span>
+                {activeLeftTab === 'universos' ? (
+                  <ChevronUp size={13} className="shrink-0" />
+                ) : (
+                  <ChevronDown size={13} className="shrink-0" />
                 )}
+              </button>
+
+              {!isMacroverso1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveLeftTab((prev) => (prev === 'planos' ? null : 'planos'))
+                  }
+                  className={`w-full px-2.5 py-2 rounded-[2px] border text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-between transition cursor-pointer ${
+                    activeLeftTab === 'planos'
+                      ? 'bg-[#261c33] border-[#d4af37] text-[#f3d997]'
+                      : 'bg-[#181322] border-[#c8a252]/30 text-[#e8dec9] hover:border-[#d4af37]/70'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Orbit
+                      size={13}
+                      className="shrink-0"
+                      style={{ color: currentPlaneInfo.accentColor }}
+                    />
+                    <span className="truncate">Plano: {currentPlaneInfo.shortLabel}</span>
+                  </span>
+                  {activeLeftTab === 'planos' ? (
+                    <ChevronUp size={13} className="shrink-0" />
+                  ) : (
+                    <ChevronDown size={13} className="shrink-0" />
+                  )}
+                </button>
+              )}
+
+              {!isMacroverso1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveLeftTab((prev) => (prev === 'setores' ? null : 'setores'))
+                  }
+                  className={`w-full px-2.5 py-2 rounded-[2px] border text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-between transition cursor-pointer ${
+                    activeLeftTab === 'setores'
+                      ? 'bg-[#3b151e] border-[#d4af37]/80 text-[#f5ecda]'
+                      : 'bg-[#181322] border-[#c8a252]/30 text-[#e8dec9] hover:border-[#d4af37]/70'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Shield size={13} className="text-[#d96c75] shrink-0" />
+                    <span className="truncate">Setores ({visibleTerritories.length})</span>
+                  </span>
+                  {activeLeftTab === 'setores' ? (
+                    <ChevronUp size={13} className="shrink-0" />
+                  ) : (
+                    <ChevronDown size={13} className="shrink-0" />
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveLeftTab((prev) => (prev === 'trajetoria' ? null : 'trajetoria'))
+                }
+                className={`w-full px-2.5 py-2 rounded-[2px] border text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-between transition cursor-pointer ${
+                  activeLeftTab === 'trajetoria'
+                    ? 'bg-gradient-to-r from-[#e2be67] to-[#b88b32] border-[#f4dc9b] text-[#140e07] font-black'
+                    : trackedCard
+                    ? 'bg-[#2a1f10] border-[#d4af37] text-[#f3d997]'
+                    : 'bg-[#181322] border-[#c8a252]/30 text-[#e8dec9] hover:border-[#d4af37]/70'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Compass
+                    size={13}
+                    className={
+                      activeLeftTab === 'trajetoria'
+                        ? 'text-[#140e07] shrink-0'
+                        : 'text-[#d4af37] shrink-0'
+                    }
+                  />
+                  <span className="truncate">
+                    {trackedCard ? `Trajetória: ${trackedCard.name}` : 'Trajetórias'}
+                  </span>
+                </span>
+                {activeLeftTab === 'trajetoria' ? (
+                  <ChevronUp size={13} className="shrink-0" />
+                ) : (
+                  <ChevronDown size={13} className="shrink-0" />
+                )}
+              </button>
+            </div>
+
+            {/* 4. Painel Sólido da Seção Expandida */}
+            {activeLeftTab && (
+              <div className="p-3 bg-[#0e0b13] space-y-2.5 flex-1">
+                {/* ABA 1: UNIVERSOS & LOCAIS */}
+                {activeLeftTab === 'universos' && (
+                  <>
+                    <div className="relative">
+                      <Search
+                        size={12}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Buscar universo, local, personagem..."
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-7 pr-6 py-1.5 text-xs text-white placeholder-slate-500 focus:border-[#d4af37] outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+
+                {!isMacroverso1 && (
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      { id: 'all', label: 'Todos' },
+                      { id: 'universos', label: `Universos (${universeCount})` },
+                      { id: 'porta_corrupcao', label: 'Poços (Portas)' },
+                      { id: 'plano_paralelo', label: 'Planos Paralelos' },
+                      { id: 'borda_macroversal', label: 'Fronteira' },
+                      { id: 'extraverso', label: 'Extraverso & Véu' },
+                      { id: 'anomalia_errante', label: 'Nave & Zona' }
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setFilterCategory(cat.id)}
+                        className={`px-2 py-1 rounded text-[10px] font-medium transition cursor-pointer ${
+                          filterCategory === cat.id
+                            ? 'bg-[#d4af37] text-slate-950 font-bold'
+                            : 'bg-slate-900 text-slate-300 hover:text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {filteredUniverseNodes.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-[9px] font-cinzel font-bold uppercase tracking-widest text-[#d4af37]/85 px-1">
+                        Universos ({filteredUniverseNodes.length})
+                      </div>
+                      {filteredUniverseNodes.map((n) => {
+                        const isSel = selectedNodeId === n.id;
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => handleSelectNode(n)}
+                            className={`w-full px-2.5 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 transition border cursor-pointer ${
+                              isSel
+                                ? 'bg-white/15 border-[#d4af37] text-white'
+                                : 'bg-slate-950/70 border-white/5 text-slate-300 hover:text-white hover:border-white/20'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: n.primaryColor }}
+                              />
+                              <div className="truncate">
+                                <div className="text-xs font-bold truncate">{n.name}</div>
+                                <div className="text-[10px] text-slate-400 truncate">
+                                  {CATEGORY_LABELS[n.category] || n.category}
+                                </div>
+                              </div>
+                            </div>
+                            <ChevronRight
+                              size={13}
+                              className={isSel ? 'text-[#d4af37] shrink-0' : 'text-slate-600 shrink-0'}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {filteredOtherNodes.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-[9px] font-cinzel font-bold uppercase tracking-widest text-[#b8aa93]/75 px-1 pt-1.5 border-t border-white/10">
+                        Locais & Estruturas ({filteredOtherNodes.length})
+                      </div>
+                      {filteredOtherNodes.map((n) => {
+                        const isSel = selectedNodeId === n.id;
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => handleSelectNode(n)}
+                            className={`w-full px-2.5 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 transition border cursor-pointer ${
+                              isSel
+                                ? 'bg-white/15 border-[#d4af37] text-white'
+                                : 'bg-slate-950/70 border-white/5 text-slate-300 hover:text-white hover:border-white/20'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: n.primaryColor }}
+                              />
+                              <div className="truncate">
+                                <div className="text-xs font-bold truncate">{n.name}</div>
+                                <div className="text-[10px] text-slate-400 truncate">
+                                  {CATEGORY_LABELS[n.category] || n.category}
+                                </div>
+                              </div>
+                            </div>
+                            <ChevronRight
+                              size={13}
+                              className={isSel ? 'text-[#d4af37] shrink-0' : 'text-slate-600 shrink-0'}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </>
             )}
 
+            {/* ABA 2: PLANO DIMENSIONAL (M13) */}
+            {activeLeftTab === 'planos' && !isMacroverso1 && (
+              <div className="space-y-2">
+                <div className="text-[10px] font-cinzel font-bold uppercase tracking-widest text-[#d4af37]">
+                  Mudar de Plano Dimensional
+                </div>
+
+                <div className="space-y-1.5">
+                  {PLANE_DEFINITIONS.map((pl) => {
+                    const isAct = activePlane === pl.id;
+                    return (
+                      <button
+                        key={pl.id}
+                        type="button"
+                        onClick={() => handleSwitchPlane(pl.id)}
+                        className={`w-full p-2 rounded-lg text-left border transition flex flex-col gap-0.5 cursor-pointer ${
+                          isAct
+                            ? 'bg-white/10 border-[#d4af37] text-white'
+                            : 'bg-slate-950/70 border-white/10 text-slate-300 hover:border-white/30'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-cinzel text-xs font-bold flex items-center gap-2">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full"
+                              style={{ backgroundColor: pl.accentColor }}
+                            />
+                            {pl.label}
+                          </span>
+                          {isAct && (
+                            <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#d4af37] text-slate-950 font-bold">
+                              Ativo
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400 leading-snug">
+                          {pl.description}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {isAdmin && (
+                  <div className="pt-2 border-t border-white/10">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPlacementMode(
+                          placementMode === 'corrupted_well' ? null : 'corrupted_well'
+                        )
+                      }
+                      className="w-full py-1.5 px-2.5 rounded-lg bg-red-950/80 hover:bg-red-900 border border-red-500/50 text-red-200 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Flame size={13} /> + Colar Poço da Corrupção no Mapa
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ABA 3: GRADE POLAR DE SETORES (M13) */}
+            {activeLeftTab === 'setores' && !isMacroverso1 && (
+              <div className="space-y-2.5">
+                <div className="text-[10px] font-cinzel font-bold uppercase tracking-wider text-[#d4af37] flex items-center gap-1.5">
+                  <Shield size={12} className="text-red-400" /> Grade de Setores (Asmonious · Caos · Aliança)
+                </div>
+
+                {/* Toggle Visibility */}
+                <div className="flex items-center justify-between bg-slate-950/80 px-2.5 py-1.5 rounded-lg border border-white/10">
+                  <span className="text-xs text-slate-300">Exibir Grade no Mapa</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTerritories(!showTerritories)}
+                    className={`px-2.5 py-0.5 rounded text-[11px] font-bold transition cursor-pointer ${
+                      showTerritories ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {showTerritories ? 'Visível' : 'Oculto'}
+                  </button>
+                </div>
+
+                {/* Faction Legend Pills */}
+                <div className="grid grid-cols-4 gap-1">
+                  {(['Asmonious', 'Caos', 'Aliança', 'Neutro'] as CosmicFactionId[]).map((fac) => {
+                    const preset = FACTION_PRESETS[fac];
+                    const count = visibleTerritories.filter((t) => t.faction === fac).length;
+                    return (
+                      <div
+                        key={fac}
+                        className="p-1.5 rounded-lg bg-slate-950 border border-white/10 flex flex-col items-center text-center"
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full mb-0.5 border border-white/30"
+                          style={{ backgroundColor: preset.color }}
+                        />
+                        <span className="text-[10px] font-bold text-white">{fac}</span>
+                        <span className="text-[9px] text-slate-400">{count} set.</span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Admin Interactive Sector Painter & Wedge Creator */}
+                {isAdmin && (
+                  <div className="bg-slate-900/90 border border-white/10 rounded-lg p-2.5 space-y-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4af37] block">
+                      Pintar Setores Direto no Mapa 3D
+                    </span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(['Asmonious', 'Caos', 'Aliança', 'Neutro'] as CosmicFactionId[]).map(
+                        (fac) => (
+                          <button
+                            key={fac}
+                            type="button"
+                            onClick={() => setNewTerritoryFaction(fac)}
+                            className={`py-1 rounded text-[10px] font-bold border transition cursor-pointer ${
+                              newTerritoryFaction === fac
+                                ? 'bg-white/15 border-white text-white'
+                                : 'bg-slate-950 border-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {fac}
+                          </button>
+                        )
+                      )}
+                    </div>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPlacementMode(placementMode === 'territory' ? null : 'territory')
+                        }
+                        className={`flex-1 py-1.5 px-2 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition border cursor-pointer ${
+                          placementMode === 'territory'
+                            ? 'bg-amber-500 text-slate-950 border-amber-300'
+                            : 'bg-purple-600 hover:bg-purple-500 text-white border-purple-400'
+                        }`}
+                      >
+                        <Edit3 size={11} />
+                        {placementMode === 'territory'
+                          ? `Pintando (${newTerritoryFaction})`
+                          : `Pintar (${newTerritoryFaction})`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const newSec = makePolarSector(
+                            `sec_custom_${Date.now()}`,
+                            `Setor ${territories.length + 1}`,
+                            2,
+                            23,
+                            37,
+                            0,
+                            40,
+                            newTerritoryFaction,
+                            newTerritoryFaction === 'Neutro' ? 0 : 95
+                          );
+                          const nextList = [...territories, newSec];
+                          setSelectedTerritoryId(newSec.id);
+                          await onSaveTerritories(nextList);
+                        }}
+                        className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                        title="Adicionar Nova Fatia de Setor Polar"
+                      >
+                        <Plus size={11} /> Setor
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* List of Polar Sectors & Live Angular/Radial Wedge Editor */}
+                <div className="space-y-1.5">
+                  {visibleTerritories.map((terr) => {
+                    const isSel = selectedTerritoryId === terr.id;
+                    return (
+                      <div
+                        key={terr.id}
+                        className={`rounded-lg border p-2 transition ${
+                          isSel
+                            ? 'bg-slate-900 border-[#d4af37]'
+                            : 'bg-slate-950/70 border-white/10 hover:border-white/25'
+                        }`}
+                      >
+                        <div
+                          onClick={() => {
+                            if (isAdmin) setSelectedTerritoryId(isSel ? null : terr.id);
+                          }}
+                          className={`flex items-center justify-between gap-2 ${
+                            isAdmin ? 'cursor-pointer' : ''
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30"
+                              style={{
+                                backgroundColor:
+                                  FACTION_PRESETS[terr.faction]?.color || terr.color
+                              }}
+                            />
+                            <div className="truncate">
+                              <div className="text-xs font-bold text-white truncate">
+                                {terr.name}
+                              </div>
+                              <div className="text-[10px] text-slate-400">
+                                {isAdmin
+                                  ? `${terr.faction} · Anel ${terr.innerRadius ?? 10}–${
+                                      terr.outerRadius ?? 24
+                                    } · ${terr.startAngleDeg ?? 0}°–${terr.endAngleDeg ?? 45}°`
+                                  : `Domínio: ${terr.faction}`}
+                              </div>
+                            </div>
+                          </div>
+                          {isAdmin && (
+                            <ChevronDown
+                              size={13}
+                              className={`text-slate-400 transition-transform ${
+                                isSel ? 'rotate-180' : ''
+                              }`}
+                            />
+                          )}
+                        </div>
+
+                        {/* Admin Polar Sector Wedge Editor */}
+                        {isAdmin && isSel && (
+                          <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-2.5">
+                            <div>
+                              <label className="text-[10px] text-slate-400 block mb-0.5">
+                                Nome do Setor
+                              </label>
+                              <input
+                                type="text"
+                                value={terr.name}
+                                onChange={(e) =>
+                                  updateTerritory(terr.id, { name: e.target.value })
+                                }
+                                className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white"
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-4 gap-1">
+                              {(
+                                ['Asmonious', 'Caos', 'Aliança', 'Neutro'] as CosmicFactionId[]
+                              ).map((fac) => (
+                                <button
+                                  key={fac}
+                                  type="button"
+                                  onClick={() =>
+                                    updateTerritory(terr.id, {
+                                      faction: fac,
+                                      controlPercent: fac === 'Neutro' ? 0 : 95
+                                    })
+                                  }
+                                  className={`py-1 rounded text-[10px] font-bold border ${
+                                    terr.faction === fac
+                                      ? 'bg-[#d4af37] text-slate-950 border-[#d4af37]'
+                                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                                  }`}
+                                >
+                                  {fac}
+                                </button>
+                              ))}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="text-[10px] text-slate-400 block">
+                                  Raio Interno: {terr.innerRadius ?? 10}
+                                </label>
+                                <input
+                                  type="range"
+                                  min="8"
+                                  max="60"
+                                  step="1"
+                                  value={terr.innerRadius ?? 10}
+                                  onChange={(e) =>
+                                    updateTerritory(terr.id, {
+                                      innerRadius: Number(e.target.value)
+                                    })
+                                  }
+                                  className="w-full accent-[#d4af37]"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[10px] text-slate-400 block">
+                                  Raio Externo: {terr.outerRadius ?? 24}
+                                </label>
+                                <input
+                                  type="range"
+                                  min="14"
+                                  max="66"
+                                  step="1"
+                                  value={terr.outerRadius ?? 24}
+                                  onChange={(e) =>
+                                    updateTerritory(terr.id, {
+                                      outerRadius: Number(e.target.value)
+                                    })
+                                  }
+                                  className="w-full accent-[#d4af37]"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="text-[10px] text-slate-400 block">
+                                  Ângulo Inicial: {terr.startAngleDeg ?? 0}°
+                                </label>
+                                <input
+                                  type="range"
+                                  min="0"
+                                  max="360"
+                                  step="2"
+                                  value={terr.startAngleDeg ?? 0}
+                                  onChange={(e) =>
+                                    updateTerritory(terr.id, {
+                                      startAngleDeg: Number(e.target.value)
+                                    })
+                                  }
+                                  className="w-full accent-purple-400"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[10px] text-slate-400 block">
+                                  Ângulo Final: {terr.endAngleDeg ?? 45}°
+                                </label>
+                                <input
+                                  type="range"
+                                  min="10"
+                                  max="400"
+                                  step="2"
+                                  value={terr.endAngleDeg ?? 45}
+                                  onChange={(e) =>
+                                    updateTerritory(terr.id, {
+                                      endAngleDeg: Number(e.target.value)
+                                    })
+                                  }
+                                  className="w-full accent-purple-400"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="flex justify-end pt-1">
+                              <button
+                                type="button"
+                                onClick={() => deleteTerritory(terr.id)}
+                                className="px-2.5 py-1 rounded bg-red-950/60 hover:bg-red-900 text-red-300 border border-red-500/30 text-[10px] font-bold flex items-center gap-1"
+                              >
+                                <Trash2 size={11} /> Excluir Setor
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ABA 4: TRAJETÓRIA DE PERSONAGENS / CARTAS */}
+            {activeLeftTab === 'trajetoria' && (
+              <div className="space-y-3">
+                {/* Active Tracked Card Trajectory Panel */}
+                {trackedCard && (
+                  <div className="bg-[#090913]/95 border border-amber-400/70 p-2.5 rounded-lg space-y-2.5">
+                    <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {trackedCard.imageUrl && (
+                          <img
+                            src={trackedCard.imageUrl}
+                            alt={trackedCard.name}
+                            className="w-9 h-12 object-cover rounded border border-amber-400 shrink-0 shadow-md"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <span className="text-[9px] font-cinzel font-bold uppercase tracking-widest text-amber-300 block">
+                            Trajetória Ativa
+                          </span>
+                          <h4 className="font-cinzel text-xs font-black text-white truncate">
+                            {trackedCard.name}
+                          </h4>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            {onSelectCard && (
+                              <button
+                                type="button"
+                                onClick={() => onSelectCard(trackedCard)}
+                                className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-white/15 text-[10px] text-amber-200 font-semibold transition cursor-pointer"
+                              >
+                                Ver Carta
+                              </button>
+                            )}
+                            <span className="text-[10px] text-slate-400">
+                              {trackedCardTrajectory.length}{' '}
+                              {trackedCardTrajectory.length === 1 ? 'parada' : 'paradas'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setTrackedCard(null)}
+                        className="p-1 rounded bg-slate-900 hover:bg-red-950/70 text-slate-400 hover:text-white border border-white/10 shrink-0 cursor-pointer"
+                        title="Fechar visualização de trajetória"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+
+                    {trackedCardTrajectory.length > 0 ? (
+                      <div className="space-y-1.5">
+                        {trackedCardTrajectory.map((stopNode, idx) => {
+                          const isCurrentSelected = selectedNodeId === stopNode.id;
+                          return (
+                            <div
+                              key={stopNode.id}
+                              className={`p-1.5 rounded border flex items-center justify-between gap-1.5 transition ${
+                                isCurrentSelected
+                                  ? 'bg-amber-500/20 border-amber-400 text-white'
+                                  : 'bg-slate-950/85 border-white/10 text-slate-200 hover:border-amber-400/50'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (
+                                    stopNode.planeId &&
+                                    activePlane !== 'all' &&
+                                    stopNode.planeId !== activePlane
+                                  ) {
+                                    setActivePlane('all');
+                                  }
+                                  handleSelectNode(stopNode);
+                                }}
+                                className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
+                              >
+                                <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-cinzel font-black text-[10px] shrink-0">
+                                  {idx + 1}º
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="text-[11px] font-cinzel font-bold truncate">
+                                    {stopNode.name}
+                                  </div>
+                                  <div className="text-[9px] text-slate-400 truncate">
+                                    {CATEGORY_LABELS[stopNode.category] || stopNode.category}
+                                  </div>
+                                </div>
+                              </button>
+
+                              {isAdmin && (
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0 || savingTrajectory}
+                                    onClick={() => handleMoveTrajectoryStop(idx, -1)}
+                                    className="p-1 rounded bg-slate-900 hover:bg-slate-800 disabled:opacity-30 text-slate-300"
+                                    title="Mover para antes na trajetória"
+                                  >
+                                    <ArrowUp size={10} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      idx === trackedCardTrajectory.length - 1 ||
+                                      savingTrajectory
+                                    }
+                                    onClick={() => handleMoveTrajectoryStop(idx, 1)}
+                                    className="p-1 rounded bg-slate-900 hover:bg-slate-800 disabled:opacity-30 text-slate-300"
+                                    title="Mover para depois na trajetória"
+                                  >
+                                    <ArrowDown size={10} />
+                                  </button>
+                                  {(stopNode.linkedCardCodes || []).includes(trackedCard.code) && (
+                                    <button
+                                      type="button"
+                                      disabled={savingTrajectory}
+                                      onClick={() =>
+                                        handleRemoveCardFromNode(trackedCard, stopNode)
+                                      }
+                                      className="p-1 rounded bg-red-950/70 hover:bg-red-900 text-red-300"
+                                      title="Remover personagem deste local"
+                                    >
+                                      <Trash2 size={10} />
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-slate-400 bg-slate-950/80 border border-white/10 rounded p-2 text-center">
+                        Este personagem ainda não possui locais vinculados no mapa.
+                      </div>
+                    )}
+
+                    {isAdmin && (
+                      <div className="pt-2 border-t border-white/10 space-y-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 block">
+                          + Adicionar Local à Trajetória:
+                        </span>
+                        <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto p-1 bg-slate-950 rounded border border-slate-800 custom-scrollbar">
+                          {nodes
+                            .filter((n) => !trackedNodeStepMap.has(n.id))
+                            .map((n) => (
+                              <button
+                                key={n.id}
+                                type="button"
+                                disabled={savingTrajectory}
+                                onClick={() => handleAddCardToNode(trackedCard, n)}
+                                className="px-2 py-0.5 rounded bg-slate-900 hover:bg-amber-500 hover:text-slate-950 border border-white/10 text-[10px] text-slate-300 font-semibold transition flex items-center gap-1 cursor-pointer"
+                              >
+                                <Plus size={10} />
+                                <span>{n.name}</span>
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Character / Card Picker */}
+                <div className="space-y-2">
+                  <div className="text-[10px] font-cinzel font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                    <Compass size={12} /> Trajetória de Personagens
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-snug">
+                    Escolha um personagem para traçar no mapa 3D todos os locais onde esteve (1º ➔ 2º ➔ 3º...).
+                  </p>
+                  <div className="relative">
+                    <Search size={12} className="absolute left-2.5 top-2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={trajectorySearchQuery}
+                      onChange={(e) => setTrajectorySearchQuery(e.target.value)}
+                      placeholder="Buscar personagem ou carta..."
+                      className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-white"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    {cards
+                      .filter((c) => {
+                        if (c.isHidden) return false;
+                        if (trajectorySearchQuery.trim()) {
+                          const q = trajectorySearchQuery.toLowerCase();
+                          return (
+                            c.name.toLowerCase().includes(q) ||
+                            c.code.toLowerCase().includes(q) ||
+                            (c.collection || '').toLowerCase().includes(q)
+                          );
+                        }
+                        return true;
+                      })
+                      .sort((a, b) => {
+                        const aExplicitCount = nodes.filter((n) =>
+                          (n.linkedCardCodes || []).includes(a.code)
+                        ).length;
+                        const bExplicitCount = nodes.filter((n) =>
+                          (n.linkedCardCodes || []).includes(b.code)
+                        ).length;
+                        if (aExplicitCount !== bExplicitCount)
+                          return bExplicitCount - aExplicitCount;
+                        return a.name.localeCompare(b.name);
+                      })
+                      .slice(0, 40)
+                      .map((c) => {
+                        const isAct = trackedCard?.code === c.code;
+                        const explicitStopCount = nodes.filter((n) =>
+                          (n.linkedCardCodes || []).includes(c.code)
+                        ).length;
+                        return (
+                          <button
+                            key={c.code}
+                            type="button"
+                            onClick={() => handleSelectCardTrajectory(c)}
+                            className={`w-full p-1.5 rounded-lg border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                              isAct
+                                ? 'bg-amber-500/20 border-amber-400 text-white'
+                                : 'bg-slate-950/80 border-white/10 text-slate-200 hover:border-amber-400/50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              {c.imageUrl ? (
+                                <img
+                                  src={c.imageUrl}
+                                  alt=""
+                                  className="w-7 h-9 object-cover rounded shrink-0 border border-white/15"
+                                />
+                              ) : (
+                                <div className="w-7 h-9 rounded bg-slate-900 shrink-0" />
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-white truncate">
+                                  {c.name}
+                                </div>
+                                <div className="text-[10px] text-slate-400 truncate">
+                                  {c.collection || c.type}
+                                </div>
+                              </div>
+                            </div>
+                            {explicitStopCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[10px] font-bold shrink-0">
+                                {explicitStopCount}{' '}
+                                {explicitStopCount === 1 ? 'local' : 'locais'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+            )}
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* Aba Lateral Sólida Fixada na Borda para Abrir/Recolher a Barra Lateral */}
+        <div className="pointer-events-none flex flex-col justify-between py-3">
+          {isHudCollapsed && onClose ? (
             <button
               type="button"
-              onClick={() => {
-                setIsHudCollapsed(true);
-                setIsPlaneMenuOpen(false);
-                setIsTerritoryMenuOpen(false);
-                setIsIndexOpen(false);
-              }}
-              className="px-2.5 py-1 rounded-full bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white border border-white/10 text-[11px] flex items-center gap-1 transition"
+              onClick={onClose}
+              className="pointer-events-auto ml-2 px-2.5 py-2 rounded-[2px] bg-[#16111e] hover:bg-[#3b151e] border border-[#c8a252]/55 text-[#f3d997] hover:text-[#f5ecda] text-[10px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 shadow-xl transition cursor-pointer"
+              title="Voltar ao Archivum"
             >
-              <ChevronDown size={12} />
-              <span>Recolher</span>
+              <X size={12} />
+              <span>Voltar</span>
             </button>
-          </div>
-        )}
+          ) : (
+            <div />
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsHudCollapsed((prev) => !prev)}
+            className="pointer-events-auto bg-[#16111e] hover:bg-[#231b30] border border-l-0 border-[#c8a252]/55 rounded-r-[4px] py-4 px-1.5 shadow-[4px_0_18px_rgba(0,0,0,0.88)] flex flex-col items-center justify-center gap-1.5 text-[#e8c367] hover:text-[#fff6dc] transition cursor-pointer"
+            title={isHudCollapsed ? 'Abrir barra lateral de comandos' : 'Recolher barra lateral'}
+          >
+            {isHudCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+          </button>
+
+          <div />
+        </div>
       </div>
 
       {/* RETRACTED TAB FOR RIGHT LORE DRAWER */}
@@ -4927,7 +4552,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
           <button
             type="button"
             onClick={() => setIsRightDrawerCollapsed(false)}
-            className="bg-[#08080f]/95 hover:bg-[#121220] border border-r-0 border-[#d4af37]/60 rounded-l-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2 text-xs text-white font-cinzel font-bold tracking-wider uppercase transition"
+            className="bg-[#120e17]/96 hover:bg-[#1e1726] border border-r-0 border-[#c8a252]/60 rounded-l-[3px] px-3.5 py-2.5 shadow-2xl flex items-center gap-2 text-xs text-[#f5ecda] font-cinzel font-bold tracking-wider uppercase transition cursor-pointer"
           >
             <ChevronLeft size={15} className="text-[#d4af37]" />
             <span
@@ -4943,7 +4568,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
               setEditingNode(null);
               handleSelectNode(null);
             }}
-            className="bg-[#05050a]/95 hover:bg-red-950/80 border border-l-0 border-[#d4af37]/40 px-2 py-2.5 text-slate-400 hover:text-white transition"
+            className="bg-[#0d0a11]/96 hover:bg-[#3b151e] border border-l-0 border-[#c8a252]/40 px-2 py-2.5 text-[#b8aa93] hover:text-[#f5ecda] transition cursor-pointer"
           >
             <X size={15} />
           </button>
@@ -4955,12 +4580,12 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
         <aside
           className={`absolute top-0 right-0 h-full w-full ${
             isEditMode || isRightDrawerWide ? 'max-w-2xl' : 'max-w-md sm:max-w-lg'
-          } bg-[#08080f]/95 border-l border-[#d4af37]/30 z-30 pointer-events-auto flex flex-col shadow-2xl overflow-hidden transition-all duration-200 animate-fade-in`}
+          } bg-[#120e17]/97 border-l border-[#c8a252]/40 z-30 pointer-events-auto flex flex-col shadow-2xl overflow-hidden transition-all duration-200 animate-fade-in`}
         >
           {/* Drawer Top Action Bar */}
-          <div className="px-4 py-3 bg-[#05050a] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#d4af37] font-cinzel tracking-widest uppercase font-bold truncate">
-              <Sparkles size={13} className="shrink-0" />
+          <div className="px-4 py-3 bg-[#0d0a12] border-b border-[#c8a252]/30 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 text-[11px] text-[#e8c367] font-cinzel tracking-widest uppercase font-bold truncate">
+              <Sparkles size={13} className="shrink-0 text-[#d4af37]" />
               <span className="truncate">{CATEGORY_LABELS[activeNodeForDrawer.category] || activeNodeForDrawer.category}</span>
             </div>
 
@@ -4968,7 +4593,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
               <button
                 type="button"
                 onClick={() => setIsRightDrawerCollapsed(true)}
-                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 hover:text-white text-[11px] font-semibold flex items-center gap-1 transition"
+                className="arena-btn px-2.5 py-1 rounded-[2px] bg-[#1a1421] hover:bg-[#261d2f] border border-[#c8a252]/30 text-[#e8dec9] hover:text-[#f5ecda] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                 title="Recolher este menu lateral para ver a galáxia 3D livremente"
               >
                 <ChevronRight size={13} />
@@ -4979,7 +4604,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsRightDrawerWide(!isRightDrawerWide)}
-                  className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-300 hover:text-white hidden sm:flex"
+                  className="arena-btn p-1.5 rounded-[2px] bg-[#1a1421] hover:bg-[#261d2f] border border-[#c8a252]/30 text-[#cfc3ab] hover:text-[#f5ecda] hidden sm:flex cursor-pointer"
                   title={isRightDrawerWide ? 'Reduzir largura da janela' : 'Expandir largura de leitura'}
                 >
                   {isRightDrawerWide ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
@@ -4993,9 +4618,9 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                     setIsEditMode(true);
                     setEditingNode(JSON.parse(JSON.stringify(activeNodeForDrawer)));
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-bold flex items-center gap-1 transition"
+                  className="arena-btn px-2.5 py-1 rounded-[2px] bg-[#3b151e] hover:bg-[#4e1c28] border border-[#c8a252]/50 text-[#f5ecda] text-[11px] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                 >
-                  <Edit3 size={12} />
+                  <Edit3 size={12} className="text-[#e8c367]" />
                   <span>Editar</span>
                 </button>
               )}
@@ -5006,7 +4631,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                     type="button"
                     disabled={savingNode}
                     onClick={handleSaveEditingNode}
-                    className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1 transition"
+                    className="ld-forged-cta px-3 py-1 rounded-[2px] disabled:opacity-50 text-[11px] font-cinzel font-black uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
                   >
                     {savingNode ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
                     <span>Salvar</span>
@@ -5017,7 +4642,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                       setIsEditMode(false);
                       setEditingNode(null);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold"
+                    className="arena-btn px-2.5 py-1 rounded-[2px] bg-[#1a1421] hover:bg-[#261d2f] border border-[#c8a252]/30 text-[#cfc3ab] text-[11px] font-cinzel font-bold uppercase tracking-wider cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -5031,7 +4656,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                   setEditingNode(null);
                   handleSelectNode(null);
                 }}
-                className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-white/10"
+                className="arena-btn p-1 rounded-[2px] bg-[#1a1421] hover:bg-[#3b151e] text-[#b8aa93] hover:text-[#f5ecda] border border-[#c8a252]/30 cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -5570,7 +5195,7 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                                   multiple
                                   className="hidden"
                                   onChange={async (e) => {
-                                    const files = Array.from(e.target.files || []);
+                                    const files = Array.from(e.target.files || []) as File[];
                                     if (files.length === 0) return;
                                     setUploadingBlockId(blk.id);
                                     try {

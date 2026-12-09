@@ -56,6 +56,7 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
   const [isTopBarMinimized, setIsTopBarMinimized] = useState(false);
   const [deckMode, setDeckMode] = useState<'normal' | 'mesao'>('normal');
   const [hasSelectedMode, setHasSelectedMode] = useState<boolean>(tourForceReady);
+  const [codeCopied, setCodeCopied] = useState<boolean>(false);
 
   const minMainCards = deckMode === 'mesao' ? 35 : 30;
   const maxMainCards = deckMode === 'mesao' ? 40 : 35;
@@ -345,28 +346,31 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div data-tour-id="tour-deckbuilder-main" className="fixed inset-0 z-[100] flex flex-col bg-[#0a0a0c] animate-in fade-in zoom-in duration-200">
+    <div data-tour-id="tour-deckbuilder-main" className="fixed inset-0 z-[100] w-screen h-dvh max-w-full overflow-hidden flex flex-col bg-[#09070c] animate-in fade-in zoom-in duration-200">
       
       {/* Tela Inicial de Escolha do Formato: Deck Normal ou Deck Mesão */}
       {!hasSelectedMode && (
         <div className="absolute inset-0 z-[200] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-slate-900 border-2 border-purple-500/40 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-[0_0_50px_rgba(168,85,247,0.25)] relative">
+          <div className="bg-[#120e17] border border-[#c8a252]/50 rounded-[3px] max-w-lg w-full p-6 sm:p-8 shadow-[0_24px_70px_rgba(0,0,0,0.9)] relative">
             <button
               onClick={onClose}
-              className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              className="absolute top-4 right-4 p-2 rounded-[2px] bg-[#17121e] border border-[#c8a252]/30 text-[#b8aa93] hover:text-[#f5ecda] hover:bg-[#3b151e] transition cursor-pointer"
               title="Fechar"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
             <div className="text-center mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-purple-600/20 border border-purple-500/40 flex items-center justify-center text-purple-400 mx-auto mb-3">
-                <Layers size={26} />
+              <div className="w-12 h-12 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 flex items-center justify-center text-[#e8c367] mx-auto mb-3">
+                <Layers size={24} />
               </div>
-              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                ESCOLHA O MODO DE DECK
+              <span className="block text-[10px] font-cinzel font-bold uppercase tracking-[0.24em] text-[#c8a252] mb-1">
+                Forja de Grimório · Light Dark TCG
+              </span>
+              <h2 className="text-xl sm:text-2xl font-cinzel font-black text-[#f5ecda] tracking-wider uppercase">
+                Escolha o Modo de Deck
               </h2>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1">
+              <p className="text-xs sm:text-sm font-lore text-[#b8aa93] mt-1">
                 Selecione qual formato de deck você deseja montar agora:
               </p>
             </div>
@@ -378,20 +382,20 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                   setDeckMode('normal');
                   setHasSelectedMode(true);
                 }}
-                className="p-5 rounded-2xl bg-slate-950 hover:bg-purple-950/40 border-2 border-purple-500/50 hover:border-purple-400 text-left transition-all group shadow-lg hover:scale-[1.02] active:scale-95 flex flex-col justify-between gap-3"
+                className="p-5 rounded-[3px] bg-[#0c0910] hover:bg-[#1b150e] border border-[#c8a252]/45 hover:border-[#e8c367] text-left transition-all group shadow-lg flex flex-col justify-between gap-3 cursor-pointer"
               >
                 <div>
-                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-purple-600 text-white mb-2">
+                  <span className="inline-block px-2 py-0.5 rounded-[2px] text-[9px] font-cinzel font-black uppercase tracking-wider bg-[#c8a252] text-[#0b090e] mb-2">
                     1v1 Oficial
                   </span>
-                  <h3 className="text-lg font-black text-white group-hover:text-purple-300 transition">
+                  <h3 className="text-base font-cinzel font-black text-[#f5ecda] group-hover:text-[#e8c367] transition uppercase tracking-wide">
                     Deck Normal
                   </h3>
-                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                    De <strong>30 a 35 cartas</strong> no Deck Principal (contando com Heróis) + até 5 no Side Deck.
+                  <p className="text-xs font-lore text-[#b8aa93] mt-1 leading-relaxed">
+                    De <strong className="text-[#f5ecda]">30 a 35 cartas</strong> no Deck Principal (contando com Heróis) + até 5 no Side Deck.
                   </p>
                 </div>
-                <span className="text-xs font-bold text-purple-400 group-hover:text-purple-300 flex items-center gap-1">
+                <span className="text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#e8c367] flex items-center gap-1">
                   Montar Deck Normal →
                 </span>
               </button>
@@ -402,20 +406,20 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                   setDeckMode('mesao');
                   setHasSelectedMode(true);
                 }}
-                className="p-5 rounded-2xl bg-slate-950 hover:bg-amber-950/30 border-2 border-amber-500/50 hover:border-amber-400 text-left transition-all group shadow-lg hover:scale-[1.02] active:scale-95 flex flex-col justify-between gap-3"
+                className="p-5 rounded-[3px] bg-[#0c0910] hover:bg-[#12221b] border border-[#34d399]/40 hover:border-[#6ee7b7] text-left transition-all group shadow-lg flex flex-col justify-between gap-3 cursor-pointer"
               >
                 <div>
-                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500 text-slate-950 mb-2">
+                  <span className="inline-block px-2 py-0.5 rounded-[2px] text-[9px] font-cinzel font-black uppercase tracking-wider bg-[#1e5c42] text-[#ecfdf5] border border-[#6ee7b7]/40 mb-2">
                     4 Jogadores
                   </span>
-                  <h3 className="text-lg font-black text-white group-hover:text-amber-300 transition">
+                  <h3 className="text-base font-cinzel font-black text-[#f5ecda] group-hover:text-[#6ee7b7] transition uppercase tracking-wide">
                     Deck Mesão
                   </h3>
-                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                    De <strong>35 a 40 cartas</strong> no Deck Principal (contando com Heróis) + até 5 no Side Deck.
+                  <p className="text-xs font-lore text-[#b8aa93] mt-1 leading-relaxed">
+                    De <strong className="text-[#f5ecda]">35 a 40 cartas</strong> no Deck Principal (contando com Heróis) + até 5 no Side Deck.
                   </p>
                 </div>
-                <span className="text-xs font-bold text-amber-400 group-hover:text-amber-300 flex items-center gap-1">
+                <span className="text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#6ee7b7] flex items-center gap-1">
                   Montar Deck Mesão →
                 </span>
               </button>
@@ -485,220 +489,233 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
 
       {/* Header */}
       {isTopBarMinimized ? (
-        <div className="bg-[#070510]/95 border-b border-amber-500/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-30 shadow-md">
+        <div className="w-full max-w-full bg-[#120e17] border-b border-[#c8a252]/35 px-3 py-1 flex items-center justify-center shrink-0 relative z-30 shadow-md">
           <button
             type="button"
             onClick={() => setIsTopBarMinimized(false)}
-            className="px-4 py-0.5 rounded-full bg-purple-950/80 hover:bg-purple-900 border border-amber-500/45 text-amber-300 hover:text-white transition flex items-center gap-1.5 text-[10px] font-cyber font-bold uppercase tracking-wider shadow cursor-pointer"
+            className="arena-btn px-4 py-0.5 rounded-[3px] bg-[#1a1410] hover:bg-[#2a2114] border border-[#c8a252]/45 text-[#e8c367] hover:text-[#f5ecda] transition flex items-center gap-1.5 text-[10px] font-cinzel font-bold uppercase tracking-wider shadow cursor-pointer"
             title="Expandir barra superior do Monte Seu Deck"
           >
-            <ChevronDown size={15} className="text-amber-400 animate-bounce" />
+            <ChevronDown size={15} className="text-[#e8c367]" />
           </button>
         </div>
       ) : (
-        <div data-tour-id="tour-deckbuilder-tools" className="bg-[#070510]/95 border-b border-amber-500/35 p-2 md:p-4 flex flex-col md:flex-row justify-between items-center shadow-[0_10px_30px_rgba(0,0,0,0.85)] gap-2 md:gap-0 shrink-0 relative">
-          <div className="flex flex-col md:flex-row items-center gap-2 md:gap-4 w-full md:w-auto">
-            <div className="flex items-center gap-2.5">
-              <div className="cyber-arcane-btn w-8 h-8 bg-purple-950/80 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
-                <Save size={16} />
+        <div data-tour-id="tour-deckbuilder-tools" className="w-full max-w-full overflow-hidden bg-[#120e17] border-b border-[#c8a252]/32 px-3 py-2 md:px-4 md:py-2.5 flex flex-col gap-2 shadow-[0_10px_30px_rgba(0,0,0,0.85)] shrink-0 relative z-30">
+          {/* Linha 1: Identidade + Seletor de Formato + Contador + Controles */}
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 flex items-center justify-center text-[#e8c367] shrink-0">
+                <Save size={15} />
               </div>
-              <div>
-                <span className="block text-[9px] font-mono uppercase tracking-[0.22em] text-cyan-400">
-                  FORJA DE GRIMÓRIO // DECKBUILDER
+              <div className="min-w-0">
+                <span className="block text-[9px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#c8a252] truncate">
+                  Forja de Grimório · Deckbuilder
                 </span>
-                <h2 className="text-base md:text-xl font-cinzel font-black text-white tracking-wider whitespace-nowrap">
+                <h2 className="text-sm md:text-lg font-cinzel font-black text-[#f5ecda] tracking-wider whitespace-nowrap leading-tight">
                   MONTE SEU DECK
                 </h2>
               </div>
             </div>
-            <div className="flex bg-[#0c0918] border border-purple-500/30 p-1 w-full md:w-auto overflow-x-auto gap-1">
+
+            <div className="flex flex-wrap items-center gap-1.5 md:gap-2 shrink-0">
+              {/* Seletor de Formato de Deck: Normal (30-35) vs Mesão (35-40) */}
+              <div className="flex bg-[#0c0910] p-0.5 border border-[#c8a252]/32 rounded-[3px]">
+                <button
+                  type="button"
+                  onClick={() => setDeckMode('normal')}
+                  className={`arena-btn px-2 md:px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer ${
+                    deckMode === 'normal'
+                      ? 'ld-forged-cta'
+                      : 'text-[#b8aa93] hover:text-[#f5ecda]'
+                  }`}
+                  title="Deck Normal: 30 a 35 cartas no Deck Principal (contando com Heróis)"
+                >
+                  Normal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeckMode('mesao')}
+                  className={`arena-btn px-2 md:px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer ${
+                    deckMode === 'mesao'
+                      ? 'bg-[#1e5c42] text-[#ecfdf5] border border-[#6ee7b7]/50'
+                      : 'text-[#86efac]/85 hover:text-[#ecfdf5]'
+                  }`}
+                  title="Deck Mesão: 35 a 40 cartas no Deck Principal (contando com Heróis)"
+                >
+                  Mesão
+                </button>
+              </div>
+
+              <div className={`px-2.5 py-1 rounded-[3px] border flex items-center gap-1.5 ${isValidDeckSize ? 'bg-[#142d22]/85 border-[#34d399]/55 text-[#86efac]' : 'bg-[#2a1216]/85 border-red-500/55 text-red-300'}`}>
+                <span className="font-mono font-bold text-xs md:text-sm">{deck.length}</span>
+                <span className="text-[10px] font-mono uppercase">/ {minMainCards}-{maxMainCards}</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsTopBarMinimized(true)}
+                className="arena-btn p-1.5 rounded-[3px] bg-[#16111c] hover:bg-[#241c2c] border border-[#c8a252]/30 text-[#b8aa93] hover:text-[#e8c367] transition cursor-pointer"
+                title="Minimizar barra superior"
+              >
+                <ChevronUp size={16} />
+              </button>
+              <button
+                onClick={onClose}
+                className="arena-btn p-1.5 rounded-[3px] bg-[#16111c] hover:bg-[#3b151e] border border-[#c8a252]/35 text-[#dfd4be] hover:text-white transition cursor-pointer"
+                title="Fechar Construtor"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          </div>
+
+          {/* Linha 2: Abas Principais + Ferramentas Auxiliares (quebra limpa sem vazar da tela) */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+            <div className="flex flex-wrap items-center bg-[#0c0910] border border-[#c8a252]/28 rounded-[3px] p-1 gap-1 min-w-0">
               <button 
                 onClick={() => setActiveTab('build')}
-                className={`cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3.5 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap ${activeTab === 'build' ? 'bg-purple-700 text-white border border-amber-400/50 shadow-[0_0_12px_rgba(168,85,247,0.4)]' : 'text-slate-400 hover:text-white'}`}
+                className={`arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer ${activeTab === 'build' ? 'ld-forged-cta' : 'text-[#b8aa93] hover:text-[#f5ecda]'}`}
               >
                 Montar
               </button>
               <button 
                 onClick={() => setActiveTab('mulligan')}
-                className={`cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3.5 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center justify-center gap-1.5 ${activeTab === 'mulligan' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-950/50 border border-emerald-400/50' : 'text-emerald-300 hover:text-white'}`}
+                className={`arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${activeTab === 'mulligan' ? 'bg-[#1e4d3a] text-[#ecfdf5] border border-[#6ee7b7]/50' : 'text-[#86efac]/85 hover:text-[#f5ecda]'}`}
                 title="Simular Mão Inicial de 5 cartas, Mulligan 1x e Probabilidades exatas"
               >
-                <Dices size={14} className={activeTab === 'mulligan' ? 'text-white' : 'text-emerald-400'} />
-                <span>Mão Inicial / Mulligan</span>
+                <Dices size={13} className={activeTab === 'mulligan' ? 'text-[#ecfdf5]' : 'text-[#6ee7b7]'} />
+                <span>Mão Inicial</span>
               </button>
               <button 
                 onClick={() => setActiveTab('neural')}
-                className={`cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3.5 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center justify-center gap-1.5 ${activeTab === 'neural' ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-lg shadow-purple-900/50 border border-cyan-400/50' : 'text-slate-400 hover:text-white'}`}
+                className={`arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${activeTab === 'neural' ? 'bg-[#3b151e] text-[#f5ecda] border border-[#e8c367]/60' : 'text-[#d5c8b0] hover:text-[#f5ecda]'}`}
                 title="Visualizar Mapa Neural interativo de sinergias do Deck"
               >
-                <Network size={14} className={activeTab === 'neural' ? 'text-cyan-300 animate-pulse' : 'text-cyan-400'} />
+                <Network size={13} className="text-[#e8c367]" />
                 <span>Mapa Neural</span>
               </button>
               <button 
                 onClick={() => setActiveTab('compare')}
-                className={`cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3.5 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center justify-center gap-1.5 ${activeTab === 'compare' ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-950/50 border border-cyan-400/50' : 'text-cyan-300 hover:text-white'}`}
+                className={`arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${activeTab === 'compare' ? 'bg-[#2a1f10] text-[#f5ecda] border border-[#e8c367]/60' : 'text-[#d5c8b0] hover:text-[#f5ecda]'}`}
                 title="Comparar dois decks lado a lado (Cartas em comum, exclusivas e curva CT)"
               >
-                <GitCompare size={14} className={activeTab === 'compare' ? 'text-white' : 'text-cyan-400'} />
+                <GitCompare size={13} className="text-[#c8a252]" />
                 <span>Comparar Decks</span>
               </button>
               <button 
                 onClick={() => setActiveTab('stats')}
-                className={`cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3.5 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap ${activeTab === 'stats' ? 'bg-purple-700 text-white border border-amber-400/50' : 'text-slate-400 hover:text-white'}`}
+                className={`arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer ${activeTab === 'stats' ? 'ld-forged-cta' : 'text-[#b8aa93] hover:text-[#f5ecda]'}`}
               >
                 Estatísticas
               </button>
               <button 
                 onClick={() => setActiveTab('save')}
-                className={`cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3.5 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap ${activeTab === 'save' ? 'bg-purple-700 text-white border border-amber-400/50' : 'text-slate-400 hover:text-white'}`}
+                className={`arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer ${activeTab === 'save' ? 'ld-forged-cta' : 'text-[#b8aa93] hover:text-[#f5ecda]'}`}
               >
                 Salvar/Carregar
               </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1 min-w-0">
               <button 
                 onClick={() => setShowCommunityDecksModal(true)}
-                className="cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-600/30 to-purple-800/70 text-amber-200 hover:text-white border border-amber-500/40 shadow-sm active:scale-95"
+                className="arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center gap-1.5 bg-[#1b1510] hover:bg-[#2a2114] text-[#e8c367] border border-[#c8a252]/40 cursor-pointer"
                 title="Explorar e publicar Decklists no Mural da Comunidade"
               >
-                <Users size={13} className="text-amber-300" />
-                <span>Mural de Decks</span>
+                <Users size={12} className="text-[#c8a252]" />
+                <span>Mural</span>
               </button>
               <button 
                 onClick={() => setShowCloudDecksModal(true)}
-                className="cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center justify-center gap-1.5 bg-gradient-to-r from-purple-800 to-indigo-800 text-purple-200 hover:text-white border border-purple-600/40 shadow-sm active:scale-95"
+                className="arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center gap-1.5 bg-[#16111c] hover:bg-[#231b2c] text-[#dfd4be] border border-[#c8a252]/32 cursor-pointer"
                 title="Acessar meus decks salvos na nuvem"
               >
-                <Cloud size={13} className="text-purple-300" />
-                <span>Decks na Nuvem</span>
+                <Cloud size={12} className="text-[#c8a252]" />
+                <span>Nuvem</span>
               </button>
               <button 
                 onClick={() => setShowPopularModal(true)}
-                className="cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center justify-center gap-1.5 bg-gradient-to-r from-red-950/80 to-amber-950/80 text-amber-200 hover:text-white border border-amber-600/40 shadow-sm active:scale-95"
+                className="arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center gap-1.5 bg-[#2a1319] hover:bg-[#3b1922] text-[#f5ecda] border border-[#c8a252]/38 cursor-pointer"
                 title="Ver as 10 cartas mais usadas no Meta por categoria"
               >
-                <Flame size={13} className="text-red-400" />
-                <span>Cartas Populares</span>
+                <Flame size={12} className="text-[#e8c367]" />
+                <span>Populares</span>
               </button>
               <button 
                 onClick={() => setShowDeckImageModal(true)}
-                className="cyber-arcane-btn flex-1 md:flex-none px-2.5 md:px-3 py-1.5 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center justify-center gap-1.5 bg-gradient-to-r from-emerald-800 to-teal-800 text-emerald-100 hover:text-white border border-emerald-500/40 shadow-sm active:scale-95"
+                className="arena-btn px-2.5 py-1 rounded-[2px] text-[10px] md:text-[11px] font-cinzel font-bold uppercase tracking-wider transition whitespace-nowrap flex items-center gap-1.5 bg-[#142d22] hover:bg-[#1b3d2e] text-[#d1fae5] border border-[#34d399]/40 cursor-pointer"
                 title="Gerar Lista de Deck para Torneio + Imagem do Deck (PDF / PNG)"
               >
-                <FileText size={13} className="text-emerald-300" />
-                <span>Lista & Imagem p/ Torneio (PDF)</span>
+                <FileText size={12} className="text-[#6ee7b7]" />
+                <span>PDF Torneio</span>
               </button>
             </div>
-          </div>
-          
-          <div className="flex items-center gap-2 md:gap-3 w-full md:w-auto justify-between md:justify-end">
-            {/* Seletor de Formato de Deck: Normal (30-35) vs Mesão (35-40) */}
-            <div className="flex bg-[#0c0918] p-0.5 border border-purple-500/35">
-              <button
-                type="button"
-                onClick={() => setDeckMode('normal')}
-                className={`cyber-arcane-btn px-2 md:px-2.5 py-1 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap ${
-                  deckMode === 'normal'
-                    ? 'bg-purple-700 text-white border border-purple-400/50 shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="Deck Normal: 30 a 35 cartas no Deck Principal (contando com Heróis)"
-              >
-                Deck Normal
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeckMode('mesao')}
-                className={`cyber-arcane-btn px-2 md:px-2.5 py-1 text-[10px] md:text-xs font-cyber font-bold uppercase tracking-wider transition whitespace-nowrap ${
-                  deckMode === 'mesao'
-                    ? 'bg-amber-500 text-slate-950 border border-amber-300 shadow'
-                    : 'text-amber-300/80 hover:text-amber-200'
-                }`}
-                title="Deck Mesão: 35 a 40 cartas no Deck Principal (contando com Heróis)"
-              >
-                Deck Mesão
-              </button>
-            </div>
-
-            <div className={`cyber-arcane-btn px-2.5 md:px-3 py-1 border flex items-center gap-2 ${isValidDeckSize ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-400' : 'bg-red-950/60 border-red-500/60 text-red-400'}`}>
-              <span className="font-mono font-bold text-sm md:text-lg">{deck.length}</span>
-              <span className="text-[10px] md:text-xs font-mono uppercase">/ {minMainCards}-{maxMainCards} Cartas</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsTopBarMinimized(true)}
-              className="cyber-arcane-btn p-2 bg-[#0c0918] hover:bg-purple-950/60 border border-purple-500/30 text-slate-400 hover:text-amber-300 transition"
-              title="Minimizar barra superior"
-            >
-              <ChevronUp size={18} />
-            </button>
-            <button onClick={onClose} className="cyber-arcane-btn p-2 bg-[#0c0918] hover:bg-red-950/60 border border-amber-500/30 hover:border-red-500/50 text-slate-300 hover:text-white transition">
-              <X size={20} />
-            </button>
           </div>
         </div>
       )}
 
       {/* Content Area */}
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative min-w-0 min-h-0">
         
         {/* Floating Expand Button (Mobile Only) */}
         {activeTab === 'build' && isDeckCollapsed && (
           <button 
             onClick={() => setIsDeckCollapsed(false)}
-            className="md:hidden absolute bottom-6 right-6 z-50 bg-purple-600 hover:bg-purple-500 text-white p-4 rounded-full shadow-xl shadow-purple-900/50 animate-in fade-in zoom-in border border-white/10"
+            className="md:hidden absolute bottom-6 right-6 z-50 ld-forged-cta p-3.5 rounded-[4px] shadow-xl animate-in fade-in zoom-in cursor-pointer"
             title="Ver Deck"
           >
-            <div className="flex flex-col items-center gap-1">
-               <ChevronUp size={24} />
-               <span className="text-[10px] font-bold">{deck.length}</span>
+            <div className="flex flex-col items-center gap-0.5">
+               <ChevronUp size={20} />
+               <span className="text-[10px] font-mono font-black">{deck.length}</span>
             </div>
           </button>
         )}
 
         {/* LEFT SIDE: Card Pool (Only visible in Build tab) */}
         {activeTab === 'build' && (
-          <div className={`flex flex-col border-r border-slate-800 bg-[#0f0f13] transition-all duration-300 min-h-0 ${isDeckCollapsed ? 'w-full flex-1' : 'w-full md:w-1/2 h-1/2 md:h-full'}`}>
+          <div className={`flex flex-col border-r border-[#c8a252]/25 bg-[#09070c] transition-all duration-300 min-w-0 min-h-0 ${isDeckCollapsed ? 'w-full flex-1' : 'w-full md:w-1/2 h-1/2 md:h-full'}`}>
             {/* Filters */}
             {!isTopBarMinimized && (
-              <div className="border-b border-slate-800 bg-slate-900/30">
+              <div className="border-b border-[#c8a252]/25 bg-[#120e17]">
                 <div 
-                  className="p-2 md:p-4 flex justify-between items-center cursor-pointer md:cursor-default"
+                  className="p-2 md:p-3.5 flex justify-between items-center cursor-pointer md:cursor-default"
                   onClick={() => setIsFiltersCollapsed(!isFiltersCollapsed)}
                 >
-                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
-                    <Search size={14} /> Filtros
+                  <div className="text-[11px] font-cinzel font-bold text-[#c8a252] uppercase tracking-[0.16em] flex items-center gap-2">
+                    <Search size={13} /> Filtros do Acervo
                   </div>
-                  <button className="md:hidden text-slate-400">
+                  <button className="md:hidden text-[#c8a252]">
                     {isFiltersCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
                   </button>
                 </div>
                 
                 {!isFiltersCollapsed && (
-                  <div className="p-2 md:p-4 pt-0 space-y-2 md:space-y-3 animate-in slide-in-from-top-2">
+                  <div className="px-2 pb-2.5 md:px-3.5 md:pb-3.5 pt-0 space-y-2 animate-in slide-in-from-top-2">
                     <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8e8270]" size={15} />
                       <input 
                         type="text" 
                         placeholder="Nome ou Código..." 
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-lg py-2 pl-10 pr-4 text-white text-sm focus:border-purple-500 outline-none"
+                        className="w-full bg-[#09070c] border border-[#c8a252]/30 rounded-[2px] py-1.5 pl-9 pr-3 text-[#f5ecda] placeholder:text-[#7c7060] text-xs font-lore focus:border-[#e8c367] outline-none"
                       />
                     </div>
                     
-                      <div className="flex flex-wrap gap-2">
-                        <select 
-                          className="bg-slate-900 text-xs text-white border border-slate-700 rounded px-2 py-1 outline-none flex-1 min-w-[80px]"
-                          value={filters.frame} onChange={(e) => setFilters({...filters, frame: e.target.value})}
-                        >
-                          <option value="Todos">Frame: Todos</option>
-                          <option value="Legado">Legado</option>
-                          <option value="Moderno">Moderno</option>
-                        </select>
+                    <div className="flex flex-wrap gap-1.5">
+                      <select 
+                        className="bg-[#09070c] text-xs font-lore text-[#f5ecda] border border-[#c8a252]/28 rounded-[2px] px-2 py-1 outline-none focus:border-[#e8c367] flex-1 min-w-[80px]"
+                        value={filters.frame} onChange={(e) => setFilters({...filters, frame: e.target.value})}
+                      >
+                        <option value="Todos">Frame: Todos</option>
+                        <option value="Legado">Legado</option>
+                        <option value="Moderno">Moderno</option>
+                      </select>
 
-                        <select 
-                          className="bg-slate-900 text-xs text-white border border-slate-700 rounded px-2 py-1 outline-none flex-1 min-w-[80px]"
-                          value={filters.type} onChange={(e) => setFilters({...filters, type: e.target.value})}
-                        >
+                      <select 
+                        className="bg-[#09070c] text-xs font-lore text-[#f5ecda] border border-[#c8a252]/28 rounded-[2px] px-2 py-1 outline-none focus:border-[#e8c367] flex-1 min-w-[80px]"
+                        value={filters.type} onChange={(e) => setFilters({...filters, type: e.target.value})}
+                      >
                         <option value="Todos">Tipo: Todos</option>
                         <option value="Herói">Herói</option>
                         <option value="Combatente">Combatente</option>
@@ -708,7 +725,7 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                       </select>
 
                       <select 
-                        className="bg-slate-900 text-xs text-white border border-slate-700 rounded px-2 py-1 outline-none flex-1 min-w-[100px]"
+                        className="bg-[#09070c] text-xs font-lore text-[#f5ecda] border border-[#c8a252]/28 rounded-[2px] px-2 py-1 outline-none focus:border-[#e8c367] flex-1 min-w-[95px]"
                         value={filters.archetype} onChange={(e) => setFilters({...filters, archetype: e.target.value})}
                       >
                         <option value="Todos">Arq: Todos</option>
@@ -716,7 +733,7 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                       </select>
 
                       <select 
-                        className="bg-slate-900 text-xs text-white border border-slate-700 rounded px-2 py-1 outline-none w-16"
+                        className="bg-[#09070c] text-xs font-mono text-[#e8c367] border border-[#c8a252]/28 rounded-[2px] px-2 py-1 outline-none focus:border-[#e8c367] w-16"
                         value={filters.ct} onChange={(e) => setFilters({...filters, ct: e.target.value})}
                       >
                         <option value="Todos">CT</option>
@@ -724,9 +741,9 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                       </select>
                     </div>
 
-                    <div className="flex gap-2">
-                       <select 
-                        className="bg-slate-900 text-xs text-white border border-slate-700 rounded px-2 py-1 outline-none flex-1"
+                    <div className="flex gap-1.5">
+                      <select 
+                        className="bg-[#09070c] text-xs font-lore text-[#f5ecda] border border-[#c8a252]/28 rounded-[2px] px-2 py-1 outline-none focus:border-[#e8c367] flex-1 min-w-0"
                         value={filters.collection} onChange={(e) => setFilters({...filters, collection: e.target.value})}
                       >
                         <option value="Todos">Coleção: Todas</option>
@@ -736,7 +753,7 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                       <input 
                         type="number" 
                         placeholder="ATK" 
-                        className="w-14 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:border-red-500 outline-none"
+                        className="w-14 bg-[#09070c] border border-[#c8a252]/28 rounded-[2px] px-2 py-1 text-xs font-mono text-[#f5ecda] placeholder:text-[#7c7060] focus:border-[#e8c367] outline-none"
                         value={filters.minAtk}
                         onChange={(e) => setFilters({...filters, minAtk: e.target.value})}
                       />
@@ -744,28 +761,27 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                       <input 
                         type="number" 
                         placeholder="VIDA" 
-                        className="w-14 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:border-blue-500 outline-none"
+                        className="w-14 bg-[#09070c] border border-[#c8a252]/28 rounded-[2px] px-2 py-1 text-xs font-mono text-[#f5ecda] placeholder:text-[#7c7060] focus:border-[#e8c367] outline-none"
                         value={filters.minDef}
                         onChange={(e) => setFilters({...filters, minDef: e.target.value})}
                       />
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 items-center">
                       <input 
                         type="text" 
                         placeholder="Palavra no Efeito (ex: Qualquer momento)" 
-                        className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:border-purple-500 outline-none"
+                        className="flex-1 min-w-0 bg-[#09070c] border border-[#c8a252]/28 rounded-[2px] px-2.5 py-1 text-xs font-lore text-[#f5ecda] placeholder:text-[#7c7060] focus:border-[#e8c367] outline-none"
                         value={filters.effectWord}
                         onChange={(e) => setFilters({...filters, effectWord: e.target.value})}
                       />
+                      <button 
+                        onClick={() => setFilters({ type: "Todos", archetype: "Todos", collection: "Todos", frame: "Todos", ct: "Todos", minAtk: "", minDef: "", effectWord: "" })}
+                        className="text-[10px] font-cinzel font-bold uppercase tracking-wider text-[#b8aa93] hover:text-[#e8c367] px-2 py-1 rounded-[2px] border border-[#c8a252]/25 hover:border-[#c8a252]/55 transition shrink-0 cursor-pointer"
+                      >
+                        Limpar
+                      </button>
                     </div>
-
-                    <button 
-                      onClick={() => setFilters({ type: "Todos", archetype: "Todos", collection: "Todos", frame: "Todos", ct: "Todos", minAtk: "", minDef: "", effectWord: "" })}
-                      className="w-full text-center text-xs text-slate-500 hover:text-white underline py-1"
-                    >
-                      Limpar Filtros
-                    </button>
                   </div>
                 )}
               </div>
@@ -846,9 +862,8 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setVisibleCount(filteredPool.length)}
-                    className="flex items-center gap-2 text-xs font-mono text-purple-300 hover:text-white bg-slate-900/90 px-3 py-1.5 rounded-full border border-purple-700/40 transition cursor-pointer"
+                    className="arena-btn flex items-center gap-2 text-xs font-cinzel font-bold uppercase tracking-wider text-[#e8c367] hover:text-[#f5ecda] bg-[#16111c] px-4 py-1.5 rounded-[3px] border border-[#c8a252]/40 transition cursor-pointer"
                   >
-                    <div className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-ping" />
                     Carregando mais ({displayedPool.length} de {filteredPool.length}) — Mostrar todas
                   </button>
                 </div>
@@ -858,31 +873,31 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
         )}
 
         {/* RIGHT SIDE: Current Deck (or Stats/Save view) */}
-        <div className={`${activeTab === 'build' ? (isDeckCollapsed ? 'h-0 md:h-full md:w-12 overflow-hidden transition-all duration-300 border-t md:border-t-0 md:border-l border-slate-800' : 'h-1/2 md:h-full md:w-1/2 transition-all duration-300 border-t md:border-t-0 md:border-l border-slate-800') : 'w-full h-full border-none transition-none'} flex flex-col bg-[#0a0a0c] relative min-h-0`}>
+        <div className={`${activeTab === 'build' ? (isDeckCollapsed ? 'h-0 md:h-full md:w-12 overflow-hidden transition-all duration-300 border-t md:border-t-0 md:border-l border-[#c8a252]/25' : 'h-1/2 md:h-full md:w-1/2 transition-all duration-300 border-t md:border-t-0 md:border-l border-[#c8a252]/25') : 'w-full h-full border-none transition-none'} flex flex-col bg-[#09070c] relative min-w-0 min-h-0`}>
           
           {activeTab === 'build' && (
             <>
               <div 
-                className="p-2 md:p-4 border-b border-slate-800 flex justify-between items-center bg-slate-900/50 cursor-pointer md:cursor-default shrink-0"
+                className="p-2 md:p-4 border-b border-[#c8a252]/25 flex justify-between items-center bg-[#120e17] cursor-pointer md:cursor-default shrink-0"
                 onClick={() => setIsDeckCollapsed(!isDeckCollapsed)}
               >
                 <div className="flex items-center gap-2">
-                   <button className="md:hidden text-slate-400">
+                   <button className="md:hidden text-[#c8a252]">
                       {isDeckCollapsed ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                    </button>
-                   <h3 className="font-bold text-white text-sm md:text-base whitespace-nowrap">Seu Deck ({deck.length + sideDeck.length})</h3>
+                   <h3 className="font-cinzel font-bold text-[#f5ecda] text-sm md:text-base whitespace-nowrap tracking-wide">Seu Deck ({deck.length + sideDeck.length})</h3>
                    <button
                      onClick={(e) => { e.stopPropagation(); setActiveTab('neural'); }}
-                     className="ml-1 text-[11px] bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-300 border border-cyan-700/50 px-2 py-0.5 rounded-md flex items-center gap-1 transition shadow-sm"
+                     className="arena-btn ml-1 text-[11px] bg-[#2a1319] hover:bg-[#3b1922] text-[#e8c367] border border-[#c8a252]/45 px-2.5 py-0.5 rounded-[2px] flex items-center gap-1 transition font-cinzel font-bold uppercase tracking-wider cursor-pointer"
                      title="Ver conexões e sinergias no Mapa Neural"
                    >
-                     <Network size={12} className="text-cyan-400" />
+                     <Network size={12} className="text-[#c8a252]" />
                      <span className="hidden sm:inline">Mapa Neural</span>
                    </button>
                 </div>
                 
                 {!isDeckCollapsed && (
-                  <button onClick={(e) => { e.stopPropagation(); clearDeck(); }} className={`text-xs flex items-center gap-1 px-2 py-1 rounded transition ${confirmClear ? 'text-white bg-red-800 animate-pulse' : 'text-red-400 hover:text-red-300 hover:bg-red-900/20'}`}>
+                  <button onClick={(e) => { e.stopPropagation(); clearDeck(); }} className={`text-xs font-cinzel font-bold uppercase tracking-wider flex items-center gap-1 px-2.5 py-1 rounded-[2px] transition cursor-pointer ${confirmClear ? 'text-white bg-red-800' : 'text-red-300 hover:text-white hover:bg-[#3b151e]'}`}>
                     <Trash2 size={14} /> <span className="hidden md:inline">{confirmClear ? 'Certeza?' : 'Limpar'}</span>
                   </button>
                 )}
@@ -895,22 +910,23 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                       setIsTopBarMinimized(true);
                     }
                   }}
-                  className="flex-1 overflow-y-auto p-2 md:p-4 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] min-h-0 flex flex-col gap-6"
+                  className="flex-1 overflow-y-auto p-2 md:p-4 min-h-0 flex flex-col gap-6"
+                  style={{ backgroundImage: 'var(--ld-tex-stone)', backgroundSize: 'cover', backgroundPosition: 'center' }}
                 >
                   {deck.length === 0 && sideDeck.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-slate-600">
-                      <div className="bg-slate-900 p-4 rounded-full mb-4">
-                        <Save size={32} />
+                    <div className="h-full flex flex-col items-center justify-center text-[#9c8e78]">
+                      <div className="bg-[#15111a] border border-[#c8a252]/25 p-4 rounded-[4px] mb-4 text-[#c8a252]">
+                        <Save size={30} />
                       </div>
-                      <p className="text-sm text-center px-4">Selecione cartas à esquerda (ou acima) para adicionar.</p>
+                      <p className="text-sm font-lore text-center px-4">Selecione cartas à esquerda (ou acima) para adicionar.</p>
                     </div>
                   ) : (
                     <>
                       {/* Main Deck */}
                       <div>
-                        <h4 className="text-white font-bold mb-3 border-b border-slate-700 pb-1 flex justify-between items-center">
+                        <h4 className="font-cinzel text-[#f5ecda] font-bold mb-3 border-b border-[#c8a252]/25 pb-1.5 flex justify-between items-center tracking-wide">
                           <span>Deck Principal ({deckMode === 'mesao' ? 'Modo Mesão' : 'Modo Normal'})</span>
-                          <span className={`text-xs px-2 py-0.5 rounded ${deck.length >= minMainCards && deck.length <= maxMainCards ? 'bg-green-900/50 text-green-400' : 'bg-red-900/50 text-red-400'}`}>{deck.length} / {minMainCards}-{maxMainCards}</span>
+                          <span className={`text-xs font-mono px-2 py-0.5 rounded-[2px] border ${deck.length >= minMainCards && deck.length <= maxMainCards ? 'bg-[#142d22] text-[#86efac] border-[#34d399]/40' : 'bg-[#2a1216] text-red-300 border-red-500/40'}`}>{deck.length} / {minMainCards}-{maxMainCards}</span>
                         </h4>
                         {deck.length === 0 ? (
                           <div className="text-slate-500 text-sm italic">Vazio</div>
@@ -1027,9 +1043,9 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                   setIsTopBarMinimized(true);
                 }
               }}
-              className="w-full h-full min-h-0 flex-1 overflow-y-auto p-3 md:p-6 bg-[#0a0a0f]"
+              className="w-full h-full min-w-0 min-h-0 flex-1 overflow-y-auto p-3 md:p-6 bg-[#09070c]"
             >
-              <div className="max-w-6xl mx-auto">
+              <div className="max-w-6xl mx-auto min-w-0">
                 <MulliganSimulator
                   deck={deck}
                   sideDeck={sideDeck}
@@ -1041,7 +1057,7 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
           )}
 
           {activeTab === 'neural' && (
-            <div className="w-full h-full min-h-0 flex-1 flex flex-col">
+            <div className="w-full h-full min-w-0 min-h-0 flex-1 flex flex-col overflow-hidden">
               <CardNeuralMap
                 deck={deck}
                 sideDeck={sideDeck}
@@ -1065,7 +1081,7 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
           )}
 
           {activeTab === 'compare' && (
-            <div className="w-full h-full min-h-0 flex-1 flex flex-col">
+            <div className="w-full h-full min-w-0 min-h-0 flex-1 flex flex-col overflow-hidden">
               <DeckComparatorView
                 currentMainDeck={deck}
                 currentSideDeck={sideDeck}
@@ -1088,35 +1104,47 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                   setIsTopBarMinimized(true);
                 }
               }}
-              className="p-2 md:p-8 max-w-4xl mx-auto w-full overflow-y-auto"
+              className="w-full h-full min-w-0 min-h-0 flex-1 overflow-y-auto p-3 md:p-8 bg-[#09070c]"
             >
-              <h3 className="text-lg md:text-2xl font-bold text-white mb-4 md:mb-8 flex items-center gap-2">
-                <BarChart3 className="text-purple-500" /> Análise do Deck
-              </h3>
-              
-              <div className="flex flex-col gap-4 md:gap-8 mb-4 md:mb-8">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
+              <div className="max-w-5xl mx-auto space-y-5">
+                <div className="bg-[#120e17] border border-[#c8a252]/35 rounded-[3px] p-4 sm:p-5 flex items-center gap-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]">
+                  <div className="p-2.5 rounded-[3px] bg-[#1e170f] border border-[#c8a252]/45 text-[#e8c367] shrink-0">
+                    <BarChart3 size={22} />
+                  </div>
+                  <div>
+                    <span className="block text-[9px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#c8a252]">
+                      Diagnóstico de Grimório · Métricas
+                    </span>
+                    <h3 className="text-base md:text-xl font-cinzel font-black text-[#f5ecda] uppercase tracking-wider">
+                      Análise do Deck
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
                   {/* Count Stats */}
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 md:p-6">
-                    <h4 className="text-sm md:text-lg font-bold text-slate-300 mb-2 md:mb-4">Distribuição de Tipos</h4>
-                    <div className="space-y-2 md:space-y-4">
+                  <div className="bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-4 md:p-5">
+                    <h4 className="text-xs md:text-sm font-cinzel font-black uppercase tracking-[0.16em] text-[#e8c367] mb-4 border-b border-[#c8a252]/20 pb-2.5">
+                      Distribuição de Tipos
+                    </h4>
+                    <div className="space-y-3">
                       {[
-                        { label: 'Heróis', count: stats.counts.Heroi, color: 'bg-red-500' },
-                        { label: 'Combatentes', count: stats.counts.Combatente, color: 'bg-blue-500' },
-                        { label: 'Equipamentos', count: stats.counts.Equipamento, color: 'bg-green-500' },
-                        { label: 'Efeitos', count: stats.counts.Efeito, color: 'bg-purple-500' },
-                        { label: 'Tokens', count: stats.counts.Token, color: 'bg-yellow-500' },
+                        { label: 'Heróis', count: stats.counts.Heroi, color: 'bg-[#b44353]' },
+                        { label: 'Combatentes', count: stats.counts.Combatente, color: 'bg-[#5a84bd]' },
+                        { label: 'Equipamentos', count: stats.counts.Equipamento, color: 'bg-[#34d399]' },
+                        { label: 'Efeitos', count: stats.counts.Efeito, color: 'bg-[#9270c9]' },
+                        { label: 'Tokens', count: stats.counts.Token, color: 'bg-[#c8a252]' },
                       ].map((stat) => (
                         <div key={stat.label}>
-                          <div className="flex justify-between text-xs md:text-sm mb-1">
-                            <span className="text-slate-400">{stat.label}</span>
-                            <span className="font-bold text-white">{stat.count}</span>
+                          <div className="flex justify-between text-xs mb-1">
+                            <span className="font-lore text-[#dfd4be]">{stat.label}</span>
+                            <span className="font-mono font-bold text-[#f5ecda]">{stat.count}</span>
                           </div>
-                          <div className="h-1.5 md:h-2 bg-slate-800 rounded-full overflow-hidden">
+                          <div className="h-2 bg-[#0c0910] border border-[#c8a252]/15 rounded-[1px] overflow-hidden">
                             <div 
                               className={`h-full ${stat.color}`} 
                               style={{ width: `${stats.counts.Total > 0 ? (stat.count / stats.counts.Total) * 100 : 0}%` }}
-                            ></div>
+                            />
                           </div>
                         </div>
                       ))}
@@ -1124,37 +1152,41 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                   </div>
 
                   {/* Validation */}
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 md:p-6">
-                    <h4 className="text-sm md:text-lg font-bold text-slate-300 mb-2 md:mb-4">Validação</h4>
-                    <div className="space-y-2 md:space-y-3">
-                      <div className={`flex items-center gap-2 md:gap-3 p-2 md:p-3 rounded border ${deck.length >= minMainCards ? 'bg-green-900/20 border-green-800 text-green-400' : 'bg-red-900/20 border-red-800 text-red-400'}`}>
-                        {deck.length >= minMainCards ? <CheckCircle size={16} className="md:w-5 md:h-5" /> : <AlertTriangle size={16} className="md:w-5 md:h-5" />}
-                        <span className="text-xs md:text-base">Mínimo {minMainCards} cartas no Principal ({deck.length})</span>
+                  <div className="bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-4 md:p-5">
+                    <h4 className="text-xs md:text-sm font-cinzel font-black uppercase tracking-[0.16em] text-[#e8c367] mb-4 border-b border-[#c8a252]/20 pb-2.5">
+                      Validação Oficial ({deckMode === 'mesao' ? 'Mesão' : 'Normal'})
+                    </h4>
+                    <div className="space-y-2">
+                      <div className={`flex items-center gap-2.5 p-2.5 rounded-[2px] border text-xs font-lore ${deck.length >= minMainCards ? 'bg-[#12261e]/80 border-[#34d399]/40 text-[#86efac]' : 'bg-[#2a1216]/80 border-[#a84452]/50 text-[#f2a3ae]'}`}>
+                        {deck.length >= minMainCards ? <CheckCircle size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
+                        <span>Mínimo {minMainCards} cartas no Principal ({deck.length})</span>
                       </div>
-                      <div className={`flex items-center gap-2 md:gap-3 p-2 md:p-3 rounded border ${deck.length <= maxMainCards ? 'bg-green-900/20 border-green-800 text-green-400' : 'bg-red-900/20 border-red-800 text-red-400'}`}>
-                        {deck.length <= maxMainCards ? <CheckCircle size={16} className="md:w-5 md:h-5" /> : <AlertTriangle size={16} className="md:w-5 md:h-5" />}
-                        <span className="text-xs md:text-base">Máximo {maxMainCards} cartas no Principal ({deck.length})</span>
+                      <div className={`flex items-center gap-2.5 p-2.5 rounded-[2px] border text-xs font-lore ${deck.length <= maxMainCards ? 'bg-[#12261e]/80 border-[#34d399]/40 text-[#86efac]' : 'bg-[#2a1216]/80 border-[#a84452]/50 text-[#f2a3ae]'}`}>
+                        {deck.length <= maxMainCards ? <CheckCircle size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
+                        <span>Máximo {maxMainCards} cartas no Principal ({deck.length})</span>
                       </div>
-                      <div className={`flex items-center gap-2 md:gap-3 p-2 md:p-3 rounded border ${sideDeck.length <= 5 ? 'bg-green-900/20 border-green-800 text-green-400' : 'bg-red-900/20 border-red-800 text-red-400'}`}>
-                        {sideDeck.length <= 5 ? <CheckCircle size={16} className="md:w-5 md:h-5" /> : <AlertTriangle size={16} className="md:w-5 md:h-5" />}
-                        <span className="text-xs md:text-base">Máximo 5 cartas no Side Deck ({sideDeck.length})</span>
+                      <div className={`flex items-center gap-2.5 p-2.5 rounded-[2px] border text-xs font-lore ${sideDeck.length <= 5 ? 'bg-[#12261e]/80 border-[#34d399]/40 text-[#86efac]' : 'bg-[#2a1216]/80 border-[#a84452]/50 text-[#f2a3ae]'}`}>
+                        {sideDeck.length <= 5 ? <CheckCircle size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
+                        <span>Máximo 5 cartas no Side Deck ({sideDeck.length})</span>
                       </div>
-                      <div className={`flex items-center gap-2 md:gap-3 p-2 md:p-3 rounded border ${deck.filter(c => c.type === 'Herói').length <= 1 || deck.filter(c => c.type === 'Herói').every(h => getIdentity(h.name) === getIdentity(deck.filter(c => c.type === 'Herói')[0].name)) ? 'bg-green-900/20 border-green-800 text-green-400' : 'bg-red-900/20 border-red-800 text-red-400'}`}>
-                        {deck.filter(c => c.type === 'Herói').length <= 1 || deck.filter(c => c.type === 'Herói').every(h => getIdentity(h.name) === getIdentity(deck.filter(c => c.type === 'Herói')[0].name)) ? <CheckCircle size={16} className="md:w-5 md:h-5" /> : <AlertTriangle size={16} className="md:w-5 md:h-5" />}
-                        <span className="text-xs md:text-base">Apenas 1 tipo de Herói no Principal</span>
+                      <div className={`flex items-center gap-2.5 p-2.5 rounded-[2px] border text-xs font-lore ${deck.filter(c => c.type === 'Herói').length <= 1 || deck.filter(c => c.type === 'Herói').every(h => getIdentity(h.name) === getIdentity(deck.filter(c => c.type === 'Herói')[0].name)) ? 'bg-[#12261e]/80 border-[#34d399]/40 text-[#86efac]' : 'bg-[#2a1216]/80 border-[#a84452]/50 text-[#f2a3ae]'}`}>
+                        {deck.filter(c => c.type === 'Herói').length <= 1 || deck.filter(c => c.type === 'Herói').every(h => getIdentity(h.name) === getIdentity(deck.filter(c => c.type === 'Herói')[0].name)) ? <CheckCircle size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
+                        <span>Apenas 1 tipo de Herói no Principal</span>
                       </div>
-                      <div className={`flex items-center gap-2 md:gap-3 p-2 md:p-3 rounded border ${new Set([...deck, ...sideDeck].map(c => c.name)).size === deck.length + sideDeck.length ? 'bg-green-900/20 border-green-800 text-green-400' : 'bg-red-900/20 border-red-800 text-red-400'}`}>
-                        {new Set([...deck, ...sideDeck].map(c => c.name)).size === deck.length + sideDeck.length ? <CheckCircle size={16} className="md:w-5 md:h-5" /> : <AlertTriangle size={16} className="md:w-5 md:h-5" />}
-                        <span className="text-xs md:text-base">Sem nomes repetidos (Deck + Side Deck)</span>
+                      <div className={`flex items-center gap-2.5 p-2.5 rounded-[2px] border text-xs font-lore ${new Set([...deck, ...sideDeck].map(c => c.name)).size === deck.length + sideDeck.length ? 'bg-[#12261e]/80 border-[#34d399]/40 text-[#86efac]' : 'bg-[#2a1216]/80 border-[#a84452]/50 text-[#f2a3ae]'}`}>
+                        {new Set([...deck, ...sideDeck].map(c => c.name)).size === deck.length + sideDeck.length ? <CheckCircle size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
+                        <span>Sem nomes repetidos (Deck + Side Deck)</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Mana Curve */}
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 md:p-6">
-                  <h4 className="text-sm md:text-lg font-bold text-slate-300 mb-4 md:mb-6">Curva de Custo (CT)</h4>
-                  <div className="h-32 md:h-40 flex items-end gap-1 md:gap-2 justify-center w-full">
+                <div className="bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-4 md:p-5">
+                  <h4 className="text-xs md:text-sm font-cinzel font-black uppercase tracking-[0.16em] text-[#e8c367] mb-5 border-b border-[#c8a252]/20 pb-2.5">
+                    Curva de Custo (CT)
+                  </h4>
+                  <div className="h-40 md:h-48 flex items-end gap-1 md:gap-2 justify-center w-full pt-5">
                     {[...Array(13)].map((_, i) => {
                       const count = stats.ctDistribution[i] || 0;
                       const maxCount = Math.max(...(Object.values(stats.ctDistribution) as number[]), 1);
@@ -1162,17 +1194,17 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                       const label = i === 12 ? '12+' : i.toString();
 
                       return (
-                        <div key={i} className="flex flex-col items-center gap-1 md:gap-2 group flex-1 h-full justify-end">
-                          <div className="relative w-full bg-slate-800 rounded-t-sm flex items-end justify-center group-hover:bg-slate-700 transition" style={{ height: '100%' }}>
+                        <div key={i} className="flex flex-col items-center gap-1.5 group flex-1 h-full justify-end min-w-0">
+                          <div className="relative w-full bg-[#0c0910] border border-[#c8a252]/15 rounded-t-[2px] flex items-end justify-center transition" style={{ height: '100%' }}>
                             <div 
-                              className="w-full bg-indigo-500 opacity-80 hover:opacity-100 transition-all rounded-t-sm"
+                              className="w-full bg-gradient-to-t from-[#9a7630] to-[#e8c367] transition-all rounded-t-[1px]"
                               style={{ height: `${height}%` }}
-                            ></div>
+                            />
                             {count > 0 && (
-                              <span className="absolute -top-4 md:-top-6 text-[10px] md:text-xs font-bold text-indigo-400">{count}</span>
+                              <span className="absolute -top-5 text-[10px] md:text-xs font-mono font-bold text-[#e8c367]">{count}</span>
                             )}
                           </div>
-                          <span className="text-[10px] md:text-xs text-slate-500 font-mono border-t border-slate-700 w-full text-center pt-1">{label}</span>
+                          <span className="text-[10px] md:text-xs text-[#b8aa93] font-mono border-t border-[#c8a252]/25 w-full text-center pt-1">{label}</span>
                         </div>
                       );
                     })}
@@ -1183,13 +1215,20 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
           )}
 
           {activeTab === 'save' && (
-            <div className="p-8 max-w-2xl mx-auto w-full flex flex-col justify-center h-full">
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center space-y-6">
+            <div className="w-full h-full min-w-0 min-h-0 flex-1 overflow-y-auto p-4 md:p-8 bg-[#09070c] flex flex-col justify-center">
+              <div className="max-w-2xl mx-auto w-full bg-[#120e17] border border-[#c8a252]/38 rounded-[3px] p-5 sm:p-8 text-center space-y-6 shadow-[0_16px_48px_rgba(0,0,0,0.75)]">
                 
                 {/* Export */}
                 <div>
-                  <h3 className="text-2xl font-bold text-white mb-2">Salvar Deck</h3>
-                  <p className="text-slate-400 mb-4">Copie o código compacto abaixo para salvar ou compartilhar seu deck.</p>
+                  <span className="block text-[9px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#c8a252] mb-1">
+                    Exportar Grimório
+                  </span>
+                  <h3 className="text-lg sm:text-2xl font-cinzel font-black text-[#f5ecda] uppercase tracking-wider mb-1.5">
+                    Salvar Deck
+                  </h3>
+                  <p className="text-xs sm:text-sm font-lore text-[#b8aa93] mb-4">
+                    Copie o código compacto abaixo para salvar ou compartilhar seu deck.
+                  </p>
                   
                   {deck.length > 0 || sideDeck.length > 0 ? (
                     isValidToSave ? (
@@ -1198,47 +1237,49 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                           <input 
                             readOnly
                             value={generateDeckCode()}
-                            className="flex-1 bg-black border border-slate-700 rounded p-3 text-xs font-mono text-green-400 overflow-hidden text-ellipsis select-all"
+                            className="flex-1 min-w-0 bg-[#09070c] border border-[#c8a252]/35 rounded-[2px] p-2.5 text-xs font-mono text-[#6ee7b7] overflow-hidden text-ellipsis select-all outline-none"
                             title="Código compacto do deck"
                           />
                           <button 
                             onClick={() => {
                               navigator.clipboard.writeText(generateDeckCode());
-                              alert("Código compacto copiado!");
+                              setCodeCopied(true);
+                              setTimeout(() => setCodeCopied(false), 2200);
                             }}
-                            className="bg-slate-800 hover:bg-slate-700 text-white p-3 rounded border border-slate-600 transition"
+                            className="bg-[#1e170f] hover:bg-[#2c2114] text-[#e8c367] px-3.5 rounded-[2px] border border-[#c8a252]/45 transition flex items-center gap-1.5 text-xs font-cinzel font-bold uppercase tracking-wider cursor-pointer shrink-0"
                             title="Copiar Código"
                           >
-                            <Copy size={20} />
+                            <Copy size={16} />
+                            <span>{codeCopied ? 'Copiado!' : 'Copiar'}</span>
                           </button>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                           <button 
                             onClick={() => setShowCloudDecksModal(true)}
-                            className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-purple-900/40 transition"
+                            className="w-full py-2.5 px-3 rounded-[2px] bg-[#16111c] hover:bg-[#231b2c] border border-[#c8a252]/40 text-[#f5ecda] font-cinzel font-bold uppercase tracking-wider text-[11px] flex items-center justify-center gap-2 transition cursor-pointer"
                           >
-                            <Cloud size={16} />
+                            <Cloud size={15} className="text-[#c8a252]" />
                             <span>Salvar na Nuvem</span>
                           </button>
                           <button 
                             onClick={() => setShowCommunityDecksModal(true)}
-                            className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-900/40 transition"
+                            className="w-full py-2.5 px-3 rounded-[2px] ld-forged-cta font-cinzel font-bold uppercase tracking-wider text-[11px] flex items-center justify-center gap-2 transition cursor-pointer"
                           >
-                            <Users size={16} />
+                            <Users size={15} />
                             <span>Publicar no Mural</span>
                           </button>
                           <button 
                             onClick={() => setShowDeckImageModal(true)}
-                            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/40 transition"
+                            className="w-full py-2.5 px-3 rounded-[2px] bg-[#142d22] hover:bg-[#1b3d2e] border border-[#34d399]/45 text-[#d1fae5] font-cinzel font-bold uppercase tracking-wider text-[11px] flex items-center justify-center gap-2 transition cursor-pointer"
                           >
-                            <FileText size={16} />
-                            <span>Lista & Imagem p/ Torneio (PDF)</span>
+                            <FileText size={15} className="text-[#6ee7b7]" />
+                            <span>PDF p/ Torneio</span>
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="text-red-500 bg-red-900/20 p-4 rounded border border-red-800 text-left text-sm space-y-2">
-                        <p className="font-bold mb-2">O deck não cumpre as regras de montagem e não pode ser salvo:</p>
+                      <div className="text-[#f2a3ae] bg-[#2a1216]/85 p-4 rounded-[2px] border border-[#a84452]/50 text-left text-xs sm:text-sm font-lore space-y-1.5">
+                        <p className="font-cinzel font-bold text-[#f5ecda] uppercase tracking-wider text-xs mb-2">O deck não cumpre as regras de montagem e não pode ser salvo:</p>
                         {deck.length < minMainCards && <p>• O deck principal ({deckMode === 'mesao' ? 'Deck Mesão' : 'Deck Normal'}) precisa ter no mínimo {minMainCards} cartas. (Atual: {deck.length})</p>}
                         {deck.length > maxMainCards && <p>• O deck principal ({deckMode === 'mesao' ? 'Deck Mesão' : 'Deck Normal'}) pode ter no máximo {maxMainCards} cartas. (Atual: {deck.length})</p>}
                         {sideDeck.length > 5 && <p>• O Side Deck pode ter no máximo 5 cartas. (Atual: {sideDeck.length})</p>}
@@ -1247,31 +1288,38 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                       </div>
                     )
                   ) : (
-                    <div className="text-yellow-500 bg-yellow-900/20 p-4 rounded border border-yellow-800">
+                    <div className="text-[#e8c367] bg-[#1e170f] p-4 rounded-[2px] border border-[#c8a252]/40 font-lore text-sm">
                       Monte um deck primeiro para gerar um código.
                     </div>
                   )}
                 </div>
 
-                <div className="w-full h-px bg-slate-800 my-8"></div>
+                <div className="w-full h-px bg-[#c8a252]/20 my-6" />
 
                 {/* Import */}
                 <div>
-                  <h3 className="text-2xl font-bold text-white mb-2">Carregar Deck</h3>
-                  <p className="text-slate-400 mb-4">Cole um código de deck aqui para editar (suporta o formato compacto LDT e códigos antigos).</p>
+                  <span className="block text-[9px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#c8a252] mb-1">
+                    Importar Grimório
+                  </span>
+                  <h3 className="text-lg sm:text-2xl font-cinzel font-black text-[#f5ecda] uppercase tracking-wider mb-1.5">
+                    Carregar Deck
+                  </h3>
+                  <p className="text-xs sm:text-sm font-lore text-[#b8aa93] mb-4">
+                    Cole um código de deck aqui para editar (suporta o formato compacto LDT e códigos antigos).
+                  </p>
                   <div className="flex flex-col md:flex-row gap-2">
                     <input 
                       value={importCode}
                       onChange={(e) => setImportCode(e.target.value)}
-                      placeholder="Cole o código do deck aqui (ex: LDT:1,2,3... ou código antigo)..."
-                      className="flex-1 bg-black border border-slate-700 rounded p-3 text-sm text-white focus:border-purple-500 outline-none"
+                      placeholder="Cole o código do deck aqui (ex: LDT:1,2,3...)"
+                      className="flex-1 min-w-0 bg-[#09070c] border border-[#c8a252]/32 rounded-[2px] p-2.5 text-xs sm:text-sm font-mono text-[#f5ecda] placeholder:text-[#7c7060] focus:border-[#e8c367] outline-none"
                     />
                     <button 
                       onClick={loadDeckFromCode}
                       disabled={!importCode}
-                      className="bg-purple-600 hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-3 md:py-0 rounded font-bold transition flex items-center justify-center gap-2"
+                      className="ld-forged-cta disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2.5 rounded-[2px] font-cinzel font-bold uppercase tracking-wider text-xs transition flex items-center justify-center gap-2 cursor-pointer shrink-0"
                     >
-                      <Download size={18} /> Carregar
+                      <Download size={16} /> Carregar
                     </button>
                   </div>
                 </div>

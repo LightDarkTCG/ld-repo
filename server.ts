@@ -712,6 +712,11 @@ async function startServer() {
           ? `✅ *PAGAMENTO APROVADO - LIGHT DARK TCG*`
           : `🛒 *NOVO PEDIDO GERADO - LIGHT DARK TCG*`;
 
+      const bonusesText =
+        Array.isArray(order.unlockedBonusesSummary) && order.unlockedBonusesSummary.length > 0
+          ? order.unlockedBonusesSummary.map((b: string) => `• ${b}`).join('\n')
+          : '';
+
       const message = [
         header,
         `📦 *Pedido:* #${order.id}`,
@@ -719,7 +724,8 @@ async function startServer() {
         `💰 *Total:* R$ ${Number(order.totalAmount || 0).toFixed(2).replace('.', ',')} (${order.paymentMethod === 'pix' ? 'PIX' : 'Cartão/MP'})`,
         `🚚 *Frete:* ${order.shippingMethodName || 'Correios'}`,
         `📍 *Destino:* ${addr.street || ''}, ${addr.number || ''} - ${addr.city || ''}/${addr.state || ''} (CEP: ${addr.cep || ''})`,
-        itemsText ? `\n🃏 *Itens:*\n${itemsText}` : ''
+        itemsText ? `\n🃏 *Itens:*\n${itemsText}` : '',
+        bonusesText ? `\n🎁 *Bônus Liberados:*\n${bonusesText}` : ''
       ]
         .filter(Boolean)
         .join('\n');

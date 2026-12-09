@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Play, Pause, SkipBack, SkipForward, Music, X } from 'lucide-react';
 
 export interface FullMicroTrack {
   youtubeId: string;
@@ -188,12 +188,20 @@ function buildShuffledTracks(source: FullMicroTrack[]): FullMicroTrack[] {
  * (evita o bug de 2 players tocando ao mesmo tempo no Desktop oculto + Menu Mobile,
  * e faz o botão Pausar funcionar instantaneamente no celular mesmo durante buffering).
  */
+export const DUEL_TRACK_SALAZAR_ID = '5lUBZv6TQhs'; // The Chosen — Salazar Dias
+export const DUEL_TRACK_MAHINA_ID = 'O50KYgW7bm0'; // Heir of Chaos — Salazar Dias
+const DUEL_BGM_VOLUME_PERCENT = 18; // Volume neutro e discreto para fundo de duelo
+
 class GlobalSoundtrackController {
   private tracks = buildShuffledTracks(FULL_LIGHT_DARK_TRACKS);
   private currentIndex = 0;
   private isPlaying = false;
   private userPaused = false;
   private isHomePage = true;
+  private manualPlayOutsideHome = false;
+  private duelOverrideActive = false;
+  private duelTrackId: string | null = null;
+  private duelMuted = false;
   private player: any = null;
   private playerReady = false;
   private initialized = false;
@@ -229,20 +237,88 @@ class GlobalSoundtrackController {
     return this.tracks;
   }
 
+  private isTabVisible(): boolean {
+    return typeof document !== 'undefined'
+      ? !document.hidden && document.visibilityState !== 'hidden'
+      : true;
+  }
+
   private isAllowedToPlay(): boolean {
-    const isTabVisible =
-      typeof document !== 'undefined'
-        ? !document.hidden && document.visibilityState !== 'hidden'
-        : true;
-    return this.isHomePage && isTabVisible && !this.userPaused;
+    if (!this.isTabVisible()) return false;
+    if (this.duelOverrideActive) {
+      return !this.duelMuted && Boolean(this.duelTrackId);
+    }
+    return !this.userPaused;
   }
 
   public setIsHomePage(val: boolean) {
     if (this.isHomePage === val) return;
     this.isHomePage = val;
-    if (!val) {
-      this.pauseSilently();
-    } else {
+    // Se estiver tocando, mantém tocando ao trocar de aba.
+    // Se o usuário pausou uma vez (userPaused = true), mantém pausado sempre até ele dar play novamente.
+  }
+
+  public pauseForTabChange() {
+    // Mantém estado atual de reprodução entre abas conforme escolha do usuário
+  }
+
+  public startOrUpdateDuelTrack(videoId: string, muted: boolean) {
+    this.ensureInitialized();
+    const trackChanged = !this.duelOverrideActive || this.duelTrackId !== videoId;
+    this.duelOverrideActive = true;
+    this.duelTrackId = videoId;
+    this.duelMuted = muted;
+    this.manualPlayOutsideHome = false;
+    if (this.isPlaying) {
+      this.isPlaying = false;
+      this.emit();
+    }
+
+    if (!muted) {
+      this.bindFirstInteraction();
+    }
+
+    if (!this.player || !this.playerReady) return;
+
+    try {
+      if (muted || !this.isTabVisible()) {
+        this.player.mute?.();
+        this.player.pauseVideo?.();
+      } else {
+        this.player.unMute?.();
+        this.player.setVolume?.(DUEL_BGM_VOLUME_PERCENT);
+        if (trackChanged) {
+          this.player.loadVideoById(videoId);
+        }
+        this.player.playVideo?.();
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  public stopDuelTrack() {
+    if (!this.duelOverrideActive) return;
+    this.duelOverrideActive = false;
+    this.duelTrackId = null;
+    this.duelMuted = false;
+
+    if (this.player && this.playerReady) {
+      try {
+        this.player.pauseVideo?.();
+        this.player.setVolume?.(DEFAULT_VOLUME_PERCENT);
+        this.player.cueVideoById(this.tracks[this.currentIndex].youtubeId);
+      } catch {
+        // ignore
+      }
+    }
+
+    if (this.isPlaying) {
+      this.isPlaying = false;
+      this.emit();
+    }
+
+    if (!this.userPaused) {
       this.resumeIfAllowed();
     }
   }
@@ -263,6 +339,16 @@ class GlobalSoundtrackController {
 
   private resumeIfAllowed() {
     if (!this.isAllowedToPlay() || !this.player || !this.playerReady) return;
+    if (this.duelOverrideActive && this.duelTrackId) {
+      try {
+        this.player.unMute?.();
+        this.player.setVolume?.(DUEL_BGM_VOLUME_PERCENT);
+        this.player.playVideo?.();
+      } catch {
+        // ignore
+      }
+      return;
+    }
     try {
       this.player.unMute?.();
       this.player.setVolume?.(DEFAULT_VOLUME_PERCENT);
@@ -287,16 +373,37 @@ class GlobalSoundtrackController {
   };
 
   private handleFirstInteraction = (e: Event) => {
-    if (this.userPaused) {
-      this.unbindFirstInteraction();
-      return;
-    }
     const target = e.target as HTMLElement | null;
     if (
       target?.closest('[data-spotify-micro-toggle="true"]') ||
-      target?.closest('[data-spotify-micro-control="true"]')
+      target?.closest('[data-spotify-micro-control="true"]') ||
+      target?.closest('[data-duel-music-toggle="true"]')
     ) {
       // Usuário clicou diretamente nos controles do player — deixa o botão decidir!
+      return;
+    }
+
+    if (this.duelOverrideActive) {
+      if (this.duelMuted || !this.duelTrackId || !this.isTabVisible() || !this.player || !this.playerReady) {
+        return;
+      }
+      try {
+        const state = this.player.getPlayerState?.();
+        if (state !== 1) {
+          this.player.unMute?.();
+          this.player.setVolume?.(DUEL_BGM_VOLUME_PERCENT);
+          this.player.playVideo?.();
+        } else {
+          this.unbindFirstInteraction();
+        }
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    if (this.userPaused) {
+      this.unbindFirstInteraction();
       return;
     }
     if (!this.isAllowedToPlay() || !this.player || !this.playerReady) return;
@@ -366,10 +473,15 @@ class GlobalSoundtrackController {
       const targetEl = document.getElementById(`${mountHostId}-player`);
       if (!targetEl) return;
 
+      const initialVideoId =
+        this.duelOverrideActive && this.duelTrackId
+          ? this.duelTrackId
+          : this.tracks[this.currentIndex].youtubeId;
+
       this.player = new window.YT.Player(targetEl, {
         height: '1',
         width: '1',
-        videoId: this.tracks[this.currentIndex].youtubeId,
+        videoId: initialVideoId,
         playerVars: {
           autoplay: this.isAllowedToPlay() ? 1 : 0,
           controls: 0,
@@ -383,6 +495,18 @@ class GlobalSoundtrackController {
           onReady: (event: any) => {
             this.playerReady = true;
             try {
+              if (this.duelOverrideActive && this.duelTrackId) {
+                if (!this.duelMuted && this.isTabVisible()) {
+                  event.target.unMute?.();
+                  event.target.setVolume?.(DUEL_BGM_VOLUME_PERCENT);
+                  event.target.loadVideoById(this.duelTrackId);
+                  event.target.playVideo?.();
+                } else {
+                  event.target.mute?.();
+                  event.target.pauseVideo?.();
+                }
+                return;
+              }
               if (this.isAllowedToPlay()) {
                 event.target.unMute?.();
                 event.target.setVolume?.(DEFAULT_VOLUME_PERCENT);
@@ -400,8 +524,39 @@ class GlobalSoundtrackController {
           onStateChange: (event: any) => {
             // YT.PlayerState: ENDED = 0, PLAYING = 1, PAUSED = 2, BUFFERING = 3
             if (event.data === 0) {
+              if (this.duelOverrideActive && this.duelTrackId) {
+                if (!this.duelMuted && this.isTabVisible()) {
+                  try {
+                    event.target.seekTo?.(0);
+                    event.target.setVolume?.(DUEL_BGM_VOLUME_PERCENT);
+                    event.target.playVideo?.();
+                  } catch {
+                    // ignore
+                  }
+                }
+                return;
+              }
               this.advanceTrack(1);
             } else if (event.data === 1) {
+              if (this.duelOverrideActive) {
+                if (this.duelMuted || !this.isTabVisible()) {
+                  try {
+                    event.target.mute?.();
+                    event.target.pauseVideo?.();
+                  } catch {
+                    // ignore
+                  }
+                  return;
+                }
+                try {
+                  event.target.unMute?.();
+                  event.target.setVolume?.(DUEL_BGM_VOLUME_PERCENT);
+                } catch {
+                  // ignore
+                }
+                this.unbindFirstInteraction();
+                return;
+              }
               if (!this.isAllowedToPlay()) {
                 try {
                   event.target.mute?.();
@@ -430,7 +585,7 @@ class GlobalSoundtrackController {
             }
           },
           onError: () => {
-            if (!this.userPaused) {
+            if (!this.duelOverrideActive && !this.userPaused) {
               this.advanceTrack(1);
             }
           }
@@ -457,6 +612,7 @@ class GlobalSoundtrackController {
 
   public togglePlay() {
     this.ensureInitialized();
+    if (this.duelOverrideActive) return;
     const p = this.player;
     let ytState = -1;
     try {
@@ -465,10 +621,11 @@ class GlobalSoundtrackController {
       ytState = -1;
     }
 
-    // Se está tocando, carregando/buffering com intenção de tocar, ou ainda não pausado pelo usuário: PAUSA IMEDIATAMENTE
+    // Se está tocando ou carregando para tocar: PAUSA e mantém pausado em todas as abas até novo Play
     const shouldPause = this.isPlaying || ytState === 1 || ytState === 3;
     if (shouldPause) {
       this.userPaused = true;
+      this.manualPlayOutsideHome = false;
       this.isPlaying = false;
       this.unbindFirstInteraction();
       if (p && this.playerReady) {
@@ -483,10 +640,10 @@ class GlobalSoundtrackController {
       return;
     }
 
-    // Caso contrário, retoma a reprodução (mesmo no celular, usando este gesto direto de clique!)
+    // Caso contrário, retoma/inicia a reprodução em qualquer aba
     this.userPaused = false;
     this.unbindFirstInteraction();
-    if (!this.isHomePage || (typeof document !== 'undefined' && document.hidden)) {
+    if (!this.isTabVisible()) {
       this.emit();
       return;
     }
@@ -506,15 +663,16 @@ class GlobalSoundtrackController {
 
   public advanceTrack(delta: number) {
     this.ensureInitialized();
-    this.userPaused = false;
+    if (this.duelOverrideActive) return;
+    const shouldKeepPlaying = !this.userPaused;
     this.unbindFirstInteraction();
     this.currentIndex = (this.currentIndex + delta + this.tracks.length) % this.tracks.length;
 
     if (this.player && this.playerReady) {
       try {
-        this.player.unMute?.();
-        this.player.setVolume?.(DEFAULT_VOLUME_PERCENT);
-        if (this.isAllowedToPlay()) {
+        if (shouldKeepPlaying && this.isAllowedToPlay()) {
+          this.player.unMute?.();
+          this.player.setVolume?.(DEFAULT_VOLUME_PERCENT);
           this.player.loadVideoById(this.tracks[this.currentIndex].youtubeId);
           this.player.playVideo?.();
           this.isPlaying = true;
@@ -532,16 +690,37 @@ class GlobalSoundtrackController {
 
 const globalSoundtrack = new GlobalSoundtrackController();
 
+export function setDuelBackgroundMusic(videoId: string, muted: boolean) {
+  globalSoundtrack.startOrUpdateDuelTrack(videoId, muted);
+}
+
+export function stopDuelBackgroundMusic() {
+  globalSoundtrack.stopDuelTrack();
+}
+
+export function pauseGlobalMusicForTabChange() {
+  globalSoundtrack.pauseForTabChange();
+}
+
 interface NavbarSpotifyMicroPlayerProps {
   isHomePage?: boolean;
   compact?: boolean;
+  floatingMini?: boolean;
 }
 
 export const NavbarSpotifyMicroPlayer: React.FC<NavbarSpotifyMicroPlayerProps> = ({
   isHomePage = true,
-  compact = false
+  compact = false,
+  floatingMini = false
 }) => {
   const [state, setState] = useState<MusicSnapshot>(() => globalSoundtrack.getState());
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isHolding, setIsHolding] = useState(false);
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
   const tracks = globalSoundtrack.getTracks();
   const currentTrack = tracks[state.currentIndex] || tracks[0];
 
@@ -556,6 +735,67 @@ export const NavbarSpotifyMicroPlayer: React.FC<NavbarSpotifyMicroPlayerProps> =
   useEffect(() => {
     globalSoundtrack.setIsHomePage(isHomePage);
   }, [isHomePage]);
+
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    const handlePointerDownOutside = (event: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsDrawerOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsDrawerOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDownOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDownOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isDrawerOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current) {
+        clearTimeout(holdTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setIsHolding(false);
+  };
+
+  const handleHoldPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.stopPropagation();
+    longPressTriggeredRef.current = false;
+    setIsHolding(true);
+    holdTimerRef.current = setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      setIsHolding(false);
+      setIsDrawerOpen((prev) => !prev);
+    }, 360);
+  };
+
+  const handleHoldPointerEnd = () => {
+    clearHoldTimer();
+  };
+
+  const handleHoldButtonClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (longPressTriggeredRef.current) {
+      longPressTriggeredRef.current = false;
+      return;
+    }
+    globalSoundtrack.togglePlay();
+  };
 
   const handleToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -572,78 +812,198 @@ export const NavbarSpotifyMicroPlayer: React.FC<NavbarSpotifyMicroPlayerProps> =
     globalSoundtrack.advanceTrack(1);
   };
 
-  // Modo compacto para barra superior no celular (1 toque para pausar/tocar sem precisar abrir o menu)
-  if (compact) {
+  // Mini player discreto visível nas demais abas (mantém o estado de play/pause entre abas)
+  if (floatingMini) {
     return (
-      <button
-        type="button"
+      <div
         data-spotify-micro-control="true"
-        data-spotify-micro-toggle="true"
-        onClick={handleToggle}
-        className={`flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition active:scale-95 touch-manipulation shrink-0 ${
-          state.isPlaying
-            ? 'bg-emerald-950/90 border-emerald-500/60 text-emerald-300'
-            : 'bg-[#0d0b18]/90 border-slate-700 text-slate-400'
-        }`}
-        title={state.isPlaying ? `Pausar música (${currentTrack.title})` : `Tocar música (${currentTrack.title})`}
-        aria-label={state.isPlaying ? 'Pausar música' : 'Tocar música'}
+        className="flex items-center gap-1 bg-[#141019]/95 border border-[#c8a252]/40 rounded-[3px] px-1.5 h-[28px] w-[154px] shrink-0 shadow-[0_8px_24px_rgba(0,0,0,0.8)] backdrop-blur-md"
+        title={`${currentTrack.fullTitle} (${currentTrack.durationLabel})`}
       >
-        {state.isPlaying ? <Volume2 size={15} /> : <VolumeX size={15} />}
-        <span className="text-[10px] font-mono uppercase">
-          {state.isPlaying ? 'Som' : 'Mudo'}
+        <button
+          type="button"
+          data-spotify-micro-control="true"
+          onClick={handlePrev}
+          className="w-5 h-5 shrink-0 flex items-center justify-center text-[#b5a78e] hover:text-[#e8c367] transition active:scale-90 touch-manipulation cursor-pointer"
+          title="Música anterior"
+          aria-label="Música anterior"
+        >
+          <SkipBack size={11} />
+        </button>
+
+        <button
+          type="button"
+          data-spotify-micro-control="true"
+          data-spotify-micro-toggle="true"
+          onClick={handleToggle}
+          className={`w-5 h-5 shrink-0 flex items-center justify-center rounded-[2px] transition active:scale-90 touch-manipulation cursor-pointer ${
+            state.isPlaying
+              ? 'text-[#e8c367] bg-[#c8a252]/20 hover:bg-[#c8a252]/30'
+              : 'text-[#d4c7ae] bg-[#211a2b] hover:text-[#f5ecda]'
+          }`}
+          title={state.isPlaying ? 'Pausar música' : 'Tocar música'}
+          aria-label={state.isPlaying ? 'Pausar música' : 'Tocar música'}
+        >
+          {state.isPlaying ? <Pause size={11} /> : <Play size={11} />}
+        </button>
+
+        <button
+          type="button"
+          data-spotify-micro-control="true"
+          onClick={handleNext}
+          className="w-5 h-5 shrink-0 flex items-center justify-center text-[#b5a78e] hover:text-[#e8c367] transition active:scale-90 touch-manipulation cursor-pointer"
+          title="Próxima música"
+          aria-label="Próxima música"
+        >
+          <SkipForward size={11} />
+        </button>
+
+        <span className="flex-1 min-w-0 text-[9px] font-medium text-[#dfd4be] truncate select-none ml-0.5 text-left">
+          {currentTrack.title}
         </span>
-      </button>
+      </div>
     );
   }
 
+  // Botão minimalista (somente Play/Pause) — clicar e segurar abre a janela inferior com nome da faixa e controles
   return (
     <div
+      ref={containerRef}
       data-tour-id="tour-music-player"
       data-spotify-micro-control="true"
-      className="flex items-center gap-0.5 sm:gap-1 bg-slate-950/90 border border-slate-800 rounded-lg px-1.5 sm:px-2 py-0.5 h-[34px] sm:h-[30px] shrink-0 relative"
-      title={`${currentTrack.fullTitle} (${currentTrack.durationLabel}) • Volume 40%`}
+      className="relative inline-flex items-center shrink-0"
     >
       <button
         type="button"
         data-spotify-micro-control="true"
-        onClick={handlePrev}
-        className="w-7 h-7 sm:w-5 sm:h-5 flex items-center justify-center text-slate-400 hover:text-white transition active:scale-90 touch-manipulation"
-        title="Música anterior"
-        aria-label="Música anterior"
-      >
-        <SkipBack size={12} />
-      </button>
-
-      <button
-        type="button"
-        data-spotify-micro-control="true"
         data-spotify-micro-toggle="true"
-        onClick={handleToggle}
-        className={`w-7 h-7 sm:w-6 sm:h-6 flex items-center justify-center rounded transition active:scale-90 touch-manipulation ${
-          state.isPlaying
-            ? 'text-emerald-400 hover:text-emerald-300 bg-emerald-500/10'
-            : 'text-purple-400 hover:text-white bg-purple-500/10'
+        onPointerDown={handleHoldPointerDown}
+        onPointerUp={handleHoldPointerEnd}
+        onPointerLeave={handleHoldPointerEnd}
+        onPointerCancel={handleHoldPointerEnd}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsDrawerOpen((prev) => !prev);
+        }}
+        onClick={handleHoldButtonClick}
+        className={`arena-btn flex items-center justify-center rounded-[3px] border transition-all duration-150 select-none touch-manipulation cursor-pointer shrink-0 ${
+          compact ? 'w-[34px] h-[34px]' : 'w-[30px] h-[30px]'
+        } ${
+          isHolding
+            ? 'scale-95 bg-[#2a1f12] border-[#f0d27a] text-[#fff1c2] shadow-[0_0_16px_rgba(232,195,103,0.45)]'
+            : state.isPlaying
+            ? 'bg-[#1f1811] border-[#c8a252]/70 hover:border-[#e8c367] text-[#e8c367] shadow-[0_2px_10px_rgba(200,162,82,0.22),inset_0_1px_0_rgba(232,195,103,0.22)]'
+            : 'bg-[#120e17] border-[#c8a252]/35 hover:border-[#c8a252]/75 text-[#b5a78e] hover:text-[#f5ecda]'
         }`}
-        title={state.isPlaying ? 'Pausar música' : 'Tocar música'}
-        aria-label={state.isPlaying ? 'Pausar música' : 'Tocar música'}
+        title={
+          state.isPlaying
+            ? `Pausar música (${currentTrack.title}) • Segure para abrir controles`
+            : `Tocar música (${currentTrack.title}) • Segure para abrir controles`
+        }
+        aria-label={state.isPlaying ? 'Pausar música (segure para controles)' : 'Tocar música (segure para controles)'}
+        aria-expanded={isDrawerOpen}
       >
-        {state.isPlaying ? <Pause size={13} /> : <Play size={13} />}
+        {state.isPlaying ? (
+          <Pause size={13} className="shrink-0" />
+        ) : (
+          <Play size={13} className="shrink-0 translate-x-[0.5px]" />
+        )}
       </button>
 
-      <button
-        type="button"
-        data-spotify-micro-control="true"
-        onClick={handleNext}
-        className="w-7 h-7 sm:w-5 sm:h-5 flex items-center justify-center text-slate-400 hover:text-white transition active:scale-90 touch-manipulation"
-        title="Próxima música"
-        aria-label="Próxima música"
-      >
-        <SkipForward size={12} />
-      </button>
+      {isDrawerOpen && (
+        <div
+          data-spotify-micro-control="true"
+          className="absolute top-full right-0 mt-2 w-[264px] bg-[#0f0c14] border border-[#c8a252]/65 rounded-[3px] shadow-[0_18px_42px_rgba(0,0,0,0.92)] p-3 z-[120] animate-in fade-in slide-in-from-top-1 duration-150"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-[#c8a252]/20">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Music size={12} className="text-[#e8c367] shrink-0" />
+              <span className="text-[10px] font-cinzel font-bold uppercase tracking-[0.14em] text-[#e8c367] truncate">
+                Trilha Sonora
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[10px] font-mono text-[#9d907a]">
+                {state.currentIndex + 1}/{tracks.length}
+              </span>
+              <button
+                type="button"
+                data-spotify-micro-control="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsDrawerOpen(false);
+                }}
+                className="p-0.5 text-[#9d907a] hover:text-[#f5ecda] transition cursor-pointer"
+                aria-label="Fechar controles de música"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
 
-      <span className="text-[10px] font-medium text-slate-300 max-w-[95px] xl:max-w-[115px] truncate select-none ml-0.5">
-        {currentTrack.title}
-      </span>
+          <div className="mb-3 text-left">
+            <div className="text-xs font-cinzel font-bold text-[#f5ecda] truncate" title={currentTrack.fullTitle}>
+              {currentTrack.title}
+            </div>
+            <div className="text-[10px] text-[#a89b85] flex items-center justify-between gap-2 mt-0.5">
+              <span className="truncate">Salazar Dias · Light Dark</span>
+              <span className="font-mono text-[#c8a252] shrink-0">{currentTrack.durationLabel}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              data-spotify-micro-control="true"
+              onClick={handlePrev}
+              className="flex-1 h-8 rounded-[3px] bg-[#17121e] hover:bg-[#241c2e] border border-[#c8a252]/30 hover:border-[#e8c367]/70 text-[#dfd4be] hover:text-[#f5ecda] flex items-center justify-center transition cursor-pointer"
+              title="Música anterior"
+              aria-label="Música anterior"
+            >
+              <SkipBack size={14} />
+            </button>
+
+            <button
+              type="button"
+              data-spotify-micro-control="true"
+              data-spotify-micro-toggle="true"
+              onClick={handleToggle}
+              className={`flex-[1.3] h-8 rounded-[3px] border font-cinzel font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                state.isPlaying
+                  ? 'bg-[#2a1f12] hover:bg-[#382917] border-[#e8c367] text-[#f5dc93]'
+                  : 'ld-forged-cta border-[#e8c367]'
+              }`}
+              title={state.isPlaying ? 'Pausar música' : 'Tocar música'}
+              aria-label={state.isPlaying ? 'Pausar música' : 'Tocar música'}
+            >
+              {state.isPlaying ? (
+                <>
+                  <Pause size={13} />
+                  <span>Pausar</span>
+                </>
+              ) : (
+                <>
+                  <Play size={13} />
+                  <span>Tocar</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-spotify-micro-control="true"
+              onClick={handleNext}
+              className="flex-1 h-8 rounded-[3px] bg-[#17121e] hover:bg-[#241c2e] border border-[#c8a252]/30 hover:border-[#e8c367]/70 text-[#dfd4be] hover:text-[#f5ecda] flex items-center justify-center transition cursor-pointer"
+              title="Próxima música"
+              aria-label="Próxima música"
+            >
+              <SkipForward size={14} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+

@@ -48,8 +48,10 @@ import {
   buildRafflePool,
   buildSampleTestRafflePool,
   computeDefaultEligibleProductIds,
+  computeTicketsForSingleCartItem,
   createOfficialDrawRecord,
   formatRaffleDateBR,
+  getCartItemRaffleUnitsPerTicket,
   getDaysUntilRaffle,
   getEffectiveEligibleProductIdSet,
   getProductRaffleKey,
@@ -1589,13 +1591,19 @@ export const AdminRaffleManager: React.FC<AdminRaffleManagerProps> = ({
                         <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs">
                           {(order.items || []).map((item, i) => {
                             const eligible = isCartItemEligibleForRaffle(item, publicConfig, products);
+                            const unitsPerTk = getCartItemRaffleUnitsPerTicket(item, products);
+                            const itemTickets = computeTicketsForSingleCartItem(item, publicConfig, products);
                             return (
                               <span
                                 key={`${item.cartItemId}_${i}`}
                                 className={eligible ? 'text-emerald-300 font-semibold' : 'text-slate-500'}
                               >
                                 {item.quantity}x {item.title}
-                                {eligible ? ` (+${item.quantity} ticket${item.quantity > 1 ? 's' : ''})` : ' (não participa)'}
+                                {eligible
+                                  ? unitsPerTk > 1
+                                    ? ` (+${itemTickets} ticket${itemTickets !== 1 ? 's' : ''} · ${unitsPerTk} un./tk)`
+                                    : ` (+${itemTickets} ticket${itemTickets !== 1 ? 's' : ''})`
+                                  : ' (não participa)'}
                               </span>
                             );
                           })}

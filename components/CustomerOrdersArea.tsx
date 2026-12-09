@@ -17,7 +17,8 @@ import {
   Sparkles,
   Trash2,
   ShieldCheck,
-  Calendar
+  Calendar,
+  Gift
 } from 'lucide-react';
 import { OrderStatus, StoreOrder } from '../types';
 import {
@@ -725,6 +726,19 @@ export const CustomerOrdersArea: React.FC<CustomerOrdersAreaProps> = ({
                                   <span className="text-amber-300 font-bold">[Pré-Venda]</span>
                                 )}
                               </div>
+                              {Array.isArray(item.unlockedBonuses) && item.unlockedBonuses.length > 0 && (
+                                <div className="mt-1 space-y-0.5">
+                                  {item.unlockedBonuses.map((bonusTxt, bIdx) => (
+                                    <div
+                                      key={bIdx}
+                                      className="inline-flex items-center gap-1 text-[10px] text-emerald-300 font-semibold bg-emerald-950/50 border border-emerald-500/35 px-1.5 py-0.5 rounded mr-1"
+                                    >
+                                      <Gift size={10} className="text-amber-300 shrink-0" />
+                                      <span>Bônus: {bonusTxt}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           </div>
                           <span className="font-mono font-bold text-emerald-400 tabular-nums shrink-0">

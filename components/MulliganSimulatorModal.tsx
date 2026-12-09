@@ -190,33 +190,33 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
   }, [hand]);
 
   const content = (
-    <div className="space-y-6">
+    <div className="space-y-5 min-w-0">
       <CardDetailModal card={inspectCard} onClose={() => setInspectCard(null)} />
 
       {/* Top Controls Bar */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
+      <div className="bg-[#120e17] border border-[#c8a252]/35 rounded-[3px] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
+        <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-purple-600/20 text-purple-300 border border-purple-500/40">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-[0.16em] bg-[#1e170f] text-[#e8c367] border border-[#c8a252]/45">
               <Sparkles size={12} />
-              <span>Simulador Oficial de Mão Inicial & Mulligan</span>
+              <span>Simulador de Mão Inicial & Mulligan</span>
             </span>
             {deckTitle && (
-              <span className="text-xs font-bold text-slate-300">• {deckTitle}</span>
+              <span className="text-xs font-cinzel font-bold text-[#dfd4be]">• {deckTitle}</span>
             )}
           </div>
-          <p className="text-xs text-slate-400">
-            Regra Light Dark TCG: Compra inicial de <strong className="text-white">5 cartas</strong>. Direito a <strong className="text-amber-300">1 Mulligan completo</strong> (devolve as 5 e compra 5 novas). Mana por rodada: <strong className="text-cyan-300">12 pontos</strong>.
+          <p className="text-xs font-lore text-[#b8aa93]">
+            Regra Light Dark TCG: Compra inicial de <strong className="text-[#f5ecda]">5 cartas</strong>. Direito a <strong className="text-[#e8c367]">1 Mulligan completo</strong> (devolve as 5 e compra 5 novas). Mana por rodada: <strong className="text-[#e8c367]">12 pontos</strong>.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <label className="flex items-center gap-2 text-xs text-slate-300 bg-slate-950 border border-slate-800 px-3 py-2 rounded-xl cursor-pointer">
+          <label className="flex items-center gap-2 text-xs font-lore text-[#dfd4be] bg-[#0c0910] border border-[#c8a252]/28 px-3 py-2 rounded-[2px] cursor-pointer hover:border-[#c8a252]/50 transition">
             <input
               type="checkbox"
               checked={separateHeroesFromDraw}
               onChange={(e) => setSeparateHeroesFromDraw(e.target.checked)}
-              className="accent-purple-500 w-3.5 h-3.5 rounded"
+              className="accent-[#c8a252] w-3.5 h-3.5 rounded-[2px]"
             />
             <span>Separar Herói na Zona de Herói</span>
           </label>
@@ -225,24 +225,24 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
             type="button"
             onClick={() => dealOpeningHand(false)}
             disabled={drawPool.length === 0}
-            className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-purple-950/50"
+            className="px-3.5 py-2 rounded-[2px] ld-forged-cta disabled:opacity-40 font-cinzel font-bold uppercase tracking-wider text-[11px] flex items-center gap-1.5 transition cursor-pointer"
           >
-            <RotateCcw size={14} />
-            <span>Nova Partida (5 Cartas)</span>
+            <RotateCcw size={13} />
+            <span>Nova Partida (5)</span>
           </button>
 
           <button
             type="button"
             onClick={() => dealOpeningHand(true)}
             disabled={drawPool.length === 0 || hasUsedMulligan}
-            className={`px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition cursor-pointer ${
+            className={`px-3.5 py-2 rounded-[2px] font-cinzel font-bold uppercase tracking-wider text-[11px] flex items-center gap-1.5 transition cursor-pointer border ${
               hasUsedMulligan
-                ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-950/40'
+                ? 'bg-[#17121e] text-[#7c7060] border-[#c8a252]/18 cursor-not-allowed'
+                : 'bg-[#3b151e] hover:bg-[#521d29] text-[#f5ecda] border-[#c8a252]/50'
             }`}
             title="Regra de Mulligan: Retorne todas as 5 cartas e compre 5 novas uma única vez"
           >
-            <Shuffle size={14} />
+            <Shuffle size={13} className={hasUsedMulligan ? 'text-[#7c7060]' : 'text-[#e8c367]'} />
             <span>{hasUsedMulligan ? 'Mulligan Usado (1/1)' : 'Fazer Mulligan (1x)'}</span>
           </button>
 
@@ -250,21 +250,21 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
             type="button"
             onClick={handleDrawNextCard}
             disabled={remainingDeck.length === 0}
-            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-emerald-950/50"
+            className="px-3.5 py-2 rounded-[2px] bg-[#142d22] hover:bg-[#1b3d2e] disabled:opacity-40 text-[#d1fae5] border border-[#34d399]/45 font-cinzel font-bold uppercase tracking-wider text-[11px] flex items-center gap-1.5 transition cursor-pointer"
           >
-            <Plus size={14} />
-            <span>Comprar +1 Carta (Rodada {turnCount + 1})</span>
+            <Plus size={13} className="text-[#6ee7b7]" />
+            <span>Comprar +1 (R{turnCount + 1})</span>
           </button>
         </div>
       </div>
 
       {drawPool.length === 0 ? (
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-12 text-center space-y-3">
-          <Layers size={40} className="mx-auto text-slate-600" />
-          <h4 className="text-base font-bold text-white">
+        <div className="bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-12 text-center space-y-3">
+          <Layers size={40} className="mx-auto text-[#c8a252]/50" />
+          <h4 className="text-base font-cinzel font-bold text-[#f5ecda] uppercase tracking-wider">
             Adicione cartas ao Deck para simular a Mão Inicial
           </h4>
-          <p className="text-xs text-slate-400 max-w-md mx-auto">
+          <p className="text-xs font-lore text-[#b8aa93] max-w-md mx-auto">
             Assim que seu deck tiver cartas no Construtor, você poderá testar mãos de 5 cartas, fazer Mulligan e analisar as probabilidades de abertura.
           </p>
         </div>
@@ -274,13 +274,13 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Hero Zone (if separateHeroesFromDraw and heroCards.length > 0) */}
             {separateHeroesFromDraw && heroCards.length > 0 && (
-              <div className="lg:col-span-3 bg-gradient-to-b from-red-950/40 to-slate-950 border border-red-500/30 rounded-2xl p-4 flex flex-col justify-between gap-3">
-                <div className="flex items-center justify-between border-b border-red-500/20 pb-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-red-300 flex items-center gap-1.5">
-                    <Crown size={14} />
+              <div className="lg:col-span-3 bg-gradient-to-b from-[#231015] to-[#120e17] border border-[#a84452]/50 rounded-[3px] p-4 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between border-b border-[#c8a252]/25 pb-2">
+                  <span className="text-[11px] font-cinzel font-black uppercase tracking-wider text-[#e8c367] flex items-center gap-1.5">
+                    <Crown size={14} className="text-[#e8c367]" />
                     <span>Zona de Herói ({heroCards.length})</span>
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-red-950 text-red-200 border border-red-500/30">
+                  <span className="text-[9px] font-cinzel uppercase tracking-wider px-2 py-0.5 rounded-[2px] bg-[#2a1216] text-[#f2b3bc] border border-[#a84452]/45">
                     Fora do Deck
                   </span>
                 </div>
@@ -290,28 +290,28 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
                     <div
                       key={`${hero.code}-${idx}`}
                       onClick={() => setInspectCard(hero)}
-                      className="group relative bg-black rounded-xl border border-red-500/40 overflow-hidden cursor-pointer hover:border-red-400 transition flex items-center gap-2.5 p-2"
+                      className="group relative bg-[#09070c] rounded-[2px] border border-[#c8a252]/40 overflow-hidden cursor-pointer hover:border-[#e8c367] transition flex items-center gap-2.5 p-2"
                     >
                       {hero.imageUrl && (
                         <img
                           src={hero.imageUrl}
                           alt={hero.name}
                           referrerPolicy="no-referrer"
-                          className="w-12 h-16 object-cover rounded-lg shrink-0"
+                          className="w-12 h-16 object-cover rounded-[2px] shrink-0"
                         />
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-bold text-red-400 uppercase">Herói</div>
-                        <div className="text-xs font-black text-white truncate">{hero.name}</div>
-                        <div className="text-[10px] font-mono text-amber-300 mt-0.5">
-                          CT {hero.ct || 0} • ATK {hero.attack ?? '-'} / VIDA {hero.defense ?? '-'}
+                        <div className="text-[9px] font-cinzel font-bold text-[#f2a3ae] uppercase tracking-wider">Herói</div>
+                        <div className="text-xs font-cinzel font-bold text-[#f5ecda] truncate group-hover:text-[#e8c367] transition">{hero.name}</div>
+                        <div className="text-[10px] font-mono text-[#e8c367] mt-0.5">
+                          CT {hero.ct || 0} • {hero.attack ?? '-'}/{hero.defense ?? '-'}
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
 
-                <div className="text-[11px] text-slate-400 leading-snug">
+                <div className="text-[11px] font-lore text-[#b8aa93] leading-snug">
                   O Herói inicia em sua própria zona e não ocupa espaço nas 5 cartas compradas na mão inicial.
                 </div>
               </div>
@@ -321,37 +321,37 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
             <div
               className={`${
                 separateHeroesFromDraw && heroCards.length > 0 ? 'lg:col-span-9' : 'lg:col-span-12'
-              } bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4`}
+              } bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-4 sm:p-5 space-y-4`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-3">
-                  <h4 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
-                    <span>Sua Mão Atual ({hand.length} cartas)</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8a252]/22 pb-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h4 className="text-sm sm:text-base font-cinzel font-black text-[#f5ecda] uppercase tracking-wider">
+                    Sua Mão Atual ({hand.length} cartas)
                   </h4>
-                  <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-slate-950 border border-slate-800 text-purple-300">
+                  <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-[2px] bg-[#0c0910] border border-[#c8a252]/30 text-[#e8c367]">
                     Rodada {turnCount} • Restam {remainingDeck.length} no Deck
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="px-2.5 py-1 rounded-lg bg-blue-950/60 border border-blue-700/40 text-blue-300 font-bold">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="px-2 py-1 rounded-[2px] bg-[#131d2c] border border-[#4b72a6]/45 text-[#a8c5eb] font-cinzel font-bold">
                     {handStats.combatentesInHand} Combatente(s)
                   </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-purple-950/60 border border-purple-700/40 text-purple-300 font-bold">
+                  <span className="px-2 py-1 rounded-[2px] bg-[#1e1529] border border-[#8b6bbf]/45 text-[#d8c4f2] font-cinzel font-bold">
                     {handStats.efeitosInHand} Efeito(s)
                   </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-700/40 text-emerald-300 font-bold">
+                  <span className="px-2 py-1 rounded-[2px] bg-[#12261e] border border-[#34d399]/40 text-[#86efac] font-cinzel font-bold">
                     {handStats.equipInHand} Equip.
                   </span>
                   <span
-                    className={`px-2.5 py-1 rounded-lg font-mono font-bold border ${
+                    className={`px-2.5 py-1 rounded-[2px] font-mono font-bold border ${
                       handStats.totalCt <= 12
-                        ? 'bg-cyan-950/60 border-cyan-500/40 text-cyan-300'
-                        : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                        ? 'bg-[#12261e] border-[#34d399]/45 text-[#6ee7b7]'
+                        : 'bg-[#241b10] border-[#c8a252]/55 text-[#e8c367]'
                     }`}
                     title="Soma do Custo (CT) de todas as cartas da mão comparado aos 12 de Mana da rodada"
                   >
-                    CT Total da Mão: {handStats.totalCt} / 12 Mana
+                    CT Total: {handStats.totalCt} / 12 Mana
                   </span>
                 </div>
               </div>
@@ -364,18 +364,18 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
                     <div
                       key={`${card.code}-${idx}`}
                       onClick={() => setInspectCard(card)}
-                      className="group relative bg-slate-950 border border-slate-800 hover:border-purple-500 rounded-xl overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-1 shadow-lg flex flex-col justify-between"
+                      className="group relative bg-[#0c0910] border border-[#c8a252]/30 hover:border-[#e8c367] rounded-[3px] overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-1 shadow-[0_8px_22px_rgba(0,0,0,0.65)] flex flex-col justify-between"
                     >
                       {isDrawnLater && (
-                        <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black uppercase shadow">
+                        <div className="absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded-[2px] bg-[#142d22] border border-[#34d399]/50 text-[#86efac] text-[9px] font-cinzel font-black uppercase shadow">
                           Compra R{idx - 3}
                         </div>
                       )}
-                      <div className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded bg-black/85 border border-yellow-500/40 text-yellow-400 text-[10px] font-mono font-black">
+                      <div className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-[2px] bg-[#09070c]/90 border border-[#c8a252]/55 text-[#e8c367] text-[10px] font-mono font-black">
                         CT {card.ct || 0}
                       </div>
 
-                      <div className="aspect-[3/4] bg-black overflow-hidden relative">
+                      <div className="aspect-[3/4] bg-[#09070c] overflow-hidden relative">
                         {card.imageUrl ? (
                           <img
                             src={card.imageUrl}
@@ -384,34 +384,34 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-600 text-xs p-2 text-center">
+                          <div className="w-full h-full flex items-center justify-center text-[#8e8270] font-lore text-xs p-2 text-center">
                             {card.name}
                           </div>
                         )}
                       </div>
 
-                      <div className="p-2.5 space-y-1 bg-slate-950">
-                        <div className="flex items-center justify-between text-[10px] font-bold uppercase">
+                      <div className="p-2.5 space-y-1 bg-[#120e17] border-t border-[#c8a252]/20">
+                        <div className="flex items-center justify-between text-[9px] font-cinzel font-bold uppercase tracking-wider">
                           <span
                             className={
                               card.type === 'Combatente'
-                                ? 'text-blue-400'
+                                ? 'text-[#a8c5eb]'
                                 : card.type === 'Efeito'
-                                ? 'text-purple-400'
+                                ? 'text-[#d8c4f2]'
                                 : card.type === 'Equipamento'
-                                ? 'text-emerald-400'
-                                : 'text-red-400'
+                                ? 'text-[#86efac]'
+                                : 'text-[#f2a3ae]'
                             }
                           >
                             {card.type}
                           </span>
                           {(card.attack !== undefined || card.defense !== undefined) && (
-                            <span className="font-mono text-slate-400">
+                            <span className="font-mono text-[#dfd4be]">
                               {card.attack ?? 0}/{card.defense ?? 0}
                             </span>
                           )}
                         </div>
-                        <div className="text-xs font-bold text-white truncate" title={card.name}>
+                        <div className="text-xs font-cinzel font-bold text-[#f5ecda] truncate group-hover:text-[#e8c367] transition" title={card.name}>
                           {card.name}
                         </div>
                       </div>
@@ -424,97 +424,97 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
 
           {/* Hypergeometric Probability Analytics */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                <h4 className="text-xs sm:text-sm font-black uppercase tracking-wider text-purple-300 flex items-center gap-2">
-                  <Percent size={15} />
+            <div className="lg:col-span-7 bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8a252]/22 pb-2.5">
+                <h4 className="text-xs sm:text-sm font-cinzel font-black uppercase tracking-[0.14em] text-[#e8c367] flex items-center gap-2">
+                  <Percent size={15} className="text-[#c8a252]" />
                   <span>Probabilidade Matemática de Abertura (5 Cartas)</span>
                 </h4>
-                <span className="text-[11px] text-slate-400 font-mono">
+                <span className="text-[11px] text-[#b8aa93] font-mono">
                   Baralho de Compra: {probabilities.N} cartas
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-blue-300 font-bold flex items-center gap-1.5">
-                      <Sword size={13} /> ≥ 1 Combatente na Mão (5 cartas)
+                <div className="bg-[#0c0910] border border-[#c8a252]/22 rounded-[2px] p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="text-[#a8c5eb] font-cinzel font-bold text-[11px] flex items-center gap-1.5">
+                      <Sword size={13} /> ≥ 1 Combatente (5 cartas)
                     </span>
-                    <span className="font-mono font-black text-white text-sm">
+                    <span className="font-mono font-black text-[#f5ecda] text-sm">
                       {probabilities.probCombatente5.toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-[#1b1623] rounded-[1px] overflow-hidden">
                     <div
-                      className="h-full bg-blue-500"
+                      className="h-full bg-[#5a84bd]"
                       style={{ width: `${probabilities.probCombatente5}%` }}
                     />
                   </div>
-                  <div className="text-[10px] text-slate-400 flex justify-between pt-0.5">
+                  <div className="text-[10px] font-lore text-[#b8aa93] flex justify-between pt-0.5">
                     <span>{probabilities.combatentes} combatentes no deck</span>
-                    <span className="text-emerald-400 font-semibold">
+                    <span className="text-[#6ee7b7] font-semibold">
                       C/ Mulligan: {probabilities.probCombatenteWithMulligan.toFixed(1)}%
                     </span>
                   </div>
                 </div>
 
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-purple-300 font-bold flex items-center gap-1.5">
+                <div className="bg-[#0c0910] border border-[#c8a252]/22 rounded-[2px] p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="text-[#d8c4f2] font-cinzel font-bold text-[11px] flex items-center gap-1.5">
                       <Zap size={13} /> ≥ 1 Carta de Efeito (5 cartas)
                     </span>
-                    <span className="font-mono font-black text-white text-sm">
+                    <span className="font-mono font-black text-[#f5ecda] text-sm">
                       {probabilities.probEfeito5.toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-[#1b1623] rounded-[1px] overflow-hidden">
                     <div
-                      className="h-full bg-purple-500"
+                      className="h-full bg-[#9270c9]"
                       style={{ width: `${probabilities.probEfeito5}%` }}
                     />
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[10px] font-lore text-[#b8aa93]">
                     {probabilities.efeitos} cartas de efeito no deck
                   </div>
                 </div>
 
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-emerald-300 font-bold flex items-center gap-1.5">
+                <div className="bg-[#0c0910] border border-[#c8a252]/22 rounded-[2px] p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="text-[#86efac] font-cinzel font-bold text-[11px] flex items-center gap-1.5">
                       <Scale size={13} /> ≥ 1 Equipamento (5 cartas)
                     </span>
-                    <span className="font-mono font-black text-white text-sm">
+                    <span className="font-mono font-black text-[#f5ecda] text-sm">
                       {probabilities.probEquip5.toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-[#1b1623] rounded-[1px] overflow-hidden">
                     <div
-                      className="h-full bg-emerald-500"
+                      className="h-full bg-[#34d399]"
                       style={{ width: `${probabilities.probEquip5}%` }}
                     />
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[10px] font-lore text-[#b8aa93]">
                     {probabilities.equipamentos} equipamentos no deck
                   </div>
                 </div>
 
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-amber-300 font-bold flex items-center gap-1.5">
-                      <CheckCircle2 size={13} /> ≥ 1 Carta de Custo Baixo (CT ≤ 4)
+                <div className="bg-[#0c0910] border border-[#c8a252]/22 rounded-[2px] p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="text-[#e8c367] font-cinzel font-bold text-[11px] flex items-center gap-1.5">
+                      <CheckCircle2 size={13} /> ≥ 1 Custo Baixo (CT ≤ 4)
                     </span>
-                    <span className="font-mono font-black text-white text-sm">
+                    <span className="font-mono font-black text-[#f5ecda] text-sm">
                       {probabilities.probLowCost5.toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-[#1b1623] rounded-[1px] overflow-hidden">
                     <div
-                      className="h-full bg-amber-500"
+                      className="h-full bg-[#c8a252]"
                       style={{ width: `${probabilities.probLowCost5}%` }}
                     />
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[10px] font-lore text-[#b8aa93]">
                     {probabilities.lowCostCards} cartas com CT ≤ 4 no deck
                   </div>
                 </div>
@@ -522,22 +522,22 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
             </div>
 
             {/* Specific Card Draw Chance Calculator */}
-            <div className="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
-              <div className="border-b border-slate-800 pb-2.5">
-                <h4 className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                  <HelpCircle size={15} />
-                  <span>Chance de Comprar uma Carta Específica</span>
+            <div className="lg:col-span-5 bg-[#120e17] border border-[#c8a252]/30 rounded-[3px] p-4 sm:p-5 space-y-3.5">
+              <div className="border-b border-[#c8a252]/22 pb-2.5">
+                <h4 className="text-xs sm:text-sm font-cinzel font-black uppercase tracking-[0.14em] text-[#e8c367] flex items-center gap-1.5">
+                  <HelpCircle size={15} className="text-[#c8a252]" />
+                  <span>Chance de Comprar Carta Específica</span>
                 </h4>
               </div>
 
               <div>
-                <label className="text-[11px] text-slate-400 block mb-1">
+                <label className="text-[11px] font-lore text-[#b8aa93] block mb-1.5">
                   Selecione qualquer carta do seu deck para ver a chance de comprá-la:
                 </label>
                 <select
                   value={selectedTargetCardName}
                   onChange={(e) => setSelectedTargetCardName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-bold outline-none focus:border-amber-500"
+                  className="w-full bg-[#09070c] border border-[#c8a252]/35 rounded-[2px] px-3 py-2 text-xs font-cinzel text-[#f5ecda] font-bold outline-none focus:border-[#e8c367]"
                 >
                   <option value="">Qualquer carta única do deck (1 cópia)</option>
                   {Array.from(new Set(drawPool.map((c) => c.name))).map((name) => (
@@ -549,29 +549,29 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
-                  <div className="text-[10px] text-slate-400">Na Mão Inicial (5 cartas)</div>
-                  <div className="text-base font-black font-mono text-white">
+                <div className="bg-[#0c0910] border border-[#c8a252]/22 rounded-[2px] p-2.5">
+                  <div className="text-[10px] font-lore text-[#b8aa93]">Na Mão Inicial (5 cartas)</div>
+                  <div className="text-base font-black font-mono text-[#f5ecda]">
                     {probabilities.singleCardOpen5.toFixed(1)}%
                   </div>
                 </div>
-                <div className="bg-slate-950 border border-amber-500/30 rounded-xl p-2.5">
-                  <div className="text-[10px] text-amber-300 font-bold">
-                    Buscando no Mulligan (5+5)
+                <div className="bg-[#1b150e] border border-[#c8a252]/45 rounded-[2px] p-2.5">
+                  <div className="text-[10px] font-cinzel text-[#e8c367] font-bold">
+                    Com Mulligan (5+5)
                   </div>
-                  <div className="text-base font-black font-mono text-amber-300">
+                  <div className="text-base font-black font-mono text-[#e8c367]">
                     {probabilities.singleCardAfterMulligan.toFixed(1)}%
                   </div>
                 </div>
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
-                  <div className="text-[10px] text-slate-400">Até a Rodada 2 (6 cartas)</div>
-                  <div className="text-base font-black font-mono text-emerald-400">
+                <div className="bg-[#0c0910] border border-[#c8a252]/22 rounded-[2px] p-2.5">
+                  <div className="text-[10px] font-lore text-[#b8aa93]">Até a Rodada 2 (6 cartas)</div>
+                  <div className="text-base font-black font-mono text-[#6ee7b7]">
                     {probabilities.singleCardByTurn2.toFixed(1)}%
                   </div>
                 </div>
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
-                  <div className="text-[10px] text-slate-400">Até a Rodada 3 (7 cartas)</div>
-                  <div className="text-base font-black font-mono text-cyan-300">
+                <div className="bg-[#0c0910] border border-[#c8a252]/22 rounded-[2px] p-2.5">
+                  <div className="text-[10px] font-lore text-[#b8aa93]">Até a Rodada 3 (7 cartas)</div>
+                  <div className="text-base font-black font-mono text-[#f2b3bc]">
                     {probabilities.singleCardByTurn3.toFixed(1)}%
                   </div>
                 </div>
@@ -584,7 +584,7 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
   );
 
   if (isEmbedded) {
-    return <div className="p-3 sm:p-6 overflow-y-auto w-full">{content}</div>;
+    return <div className="w-full min-w-0">{content}</div>;
   }
 
   return (
@@ -593,13 +593,13 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-[#0b0e17] border border-purple-500/40 rounded-2xl max-w-6xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl"
+        className="bg-[#09070c] border border-[#c8a252]/45 rounded-[3px] max-w-6xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.85)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 sm:p-5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-[#120e17] border-b border-[#c8a252]/30 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Shuffle size={20} className="text-purple-400" />
-            <h3 className="text-base sm:text-lg font-black text-white">
+            <Shuffle size={18} className="text-[#e8c367]" />
+            <h3 className="text-sm sm:text-base font-cinzel font-black uppercase tracking-wider text-[#f5ecda]">
               Simulador de Mão Inicial & Probabilidade {deckTitle ? `— ${deckTitle}` : ''}
             </h3>
           </div>
@@ -607,7 +607,7 @@ export const MulliganSimulator: React.FC<MulliganSimulatorProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-white cursor-pointer"
+              className="p-2 rounded-[2px] bg-[#17121e] hover:bg-[#3b151e] border border-[#c8a252]/30 text-[#dfd4be] hover:text-[#f5ecda] cursor-pointer transition"
             >
               <X size={18} />
             </button>

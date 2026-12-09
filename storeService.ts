@@ -19,6 +19,7 @@ import {
   MarketplaceSellerReview,
   OrderStatus,
   PaymentStatus,
+  ProductQuantityBonusTier,
   RegionalShippingRate,
   ShippingOption,
   StoreCoupon,
@@ -374,7 +375,79 @@ export function buildCartItemFromProduct(
     originCep: isCustomSupplier ? product.customOriginCep : undefined,
     originCity: isCustomSupplier ? product.customOriginCity : undefined,
     originState: isCustomSupplier ? product.customOriginState : undefined,
-    originAddressFormatted
+    originAddressFormatted,
+    raffleUnitsPerTicket:
+      typeof product.raffleUnitsPerTicket === 'number' && product.raffleUnitsPerTicket >= 1
+        ? Math.round(product.raffleUnitsPerTicket)
+        : product.enableBoosterPreSaleBonus
+        ? 2
+        : undefined
+  };
+}
+
+export function getSortedQuantityBonusTiers(
+  product?: ExclusiveProduct | null
+): ProductQuantityBonusTier[] {
+  if (!product || !product.enableBoosterPreSaleBonus || !Array.isArray(product.quantityBonusTiers)) {
+    return [];
+  }
+  return product.quantityBonusTiers
+    .filter((t) => t && Number(t.minQuantity) > 0 && Boolean((t.bonusTitle || '').trim()))
+    .map((t) => ({
+      ...t,
+      minQuantity: Math.max(1, Math.round(Number(t.minQuantity) || 1)),
+      bonusTitle: (t.bonusTitle || '').trim(),
+      bonusDescription: (t.bonusDescription || '').trim() || undefined,
+      badge: (t.badge || '').trim() || undefined
+    }))
+    .sort((a, b) => a.minQuantity - b.minQuantity);
+}
+
+export function evaluateProductQuantityBonuses(
+  product: ExclusiveProduct | null | undefined,
+  quantity: number
+): {
+  tiers: ProductQuantityBonusTier[];
+  unlockedTiers: ProductQuantityBonusTier[];
+  nextTier: ProductQuantityBonusTier | null;
+  remainingForNext: number;
+  progressPercent: number;
+  isCumulative: boolean;
+} {
+  const tiers = getSortedQuantityBonusTiers(product);
+  const safeQty = Math.max(0, Math.round(Number(quantity) || 0));
+  const isCumulative = product?.quantityBonusCumulative !== false;
+
+  if (tiers.length === 0) {
+    return {
+      tiers: [],
+      unlockedTiers: [],
+      nextTier: null,
+      remainingForNext: 0,
+      progressPercent: 0,
+      isCumulative
+    };
+  }
+
+  const reached = tiers.filter((t) => safeQty >= t.minQuantity);
+  const unlockedTiers = isCumulative
+    ? reached
+    : reached.length > 0
+    ? [reached[reached.length - 1]]
+    : [];
+
+  const nextTier = tiers.find((t) => safeQty < t.minQuantity) || null;
+  const remainingForNext = nextTier ? Math.max(0, nextTier.minQuantity - safeQty) : 0;
+  const maxGoal = tiers[tiers.length - 1].minQuantity;
+  const progressPercent = maxGoal > 0 ? Math.min(100, Math.round((safeQty / maxGoal) * 100)) : 0;
+
+  return {
+    tiers,
+    unlockedTiers,
+    nextTier,
+    remainingForNext,
+    progressPercent,
+    isCumulative
   };
 }
 

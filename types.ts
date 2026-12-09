@@ -189,6 +189,14 @@ export type StoreProductCategory =
   | 'pre_venda'
   | 'kits';
 
+export interface ProductQuantityBonusTier {
+  id: string;
+  minQuantity: number; // Quantidade mínima de boosters para liberar o bônus (ex: 4, 8, 12, 24)
+  bonusTitle: string; // Ex: "1 Carta Promo Exclusiva Foil"
+  bonusDescription?: string; // Detalhes opcionais do brinde
+  badge?: string; // Ex: "Mais Popular", "Meta Máxima"
+}
+
 export interface ExclusiveProduct {
   id?: string;
   title: string;
@@ -219,6 +227,11 @@ export interface ExclusiveProduct {
   isPreOrder?: boolean;
   preOrderReleaseDate?: string;
   preOrderBonus?: string;
+  // Pré-Venda de Booster com Bônus Progressivo por Quantidade & Regra de Tickets
+  enableBoosterPreSaleBonus?: boolean;
+  quantityBonusTiers?: ProductQuantityBonusTier[];
+  quantityBonusCumulative?: boolean; // true = acumula todas as metas atingidas; false = apenas a maior meta
+  raffleUnitsPerTicket?: number; // Ex: 2 = a cada 2 boosters ganha 1 ticket no sorteio (padrão 1 para demais produtos)
   stock?: number;
   weightGrams?: number;
   freeShipping?: boolean;
@@ -256,6 +269,8 @@ export interface CartItem {
   originCity?: string;
   originState?: string;
   originAddressFormatted?: string;
+  raffleUnitsPerTicket?: number;
+  unlockedBonuses?: string[];
 }
 
 export type MarketplaceListingType = 'single_card' | 'collection';
@@ -499,6 +514,7 @@ export interface StoreOrder {
   paidAt?: string;
   shippedAt?: string;
   raffleTicketsEarned?: number;
+  unlockedBonusesSummary?: string[];
 }
 
 export interface FeaturedRareCardItem {

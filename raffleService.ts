@@ -129,6 +129,92 @@ export function isProductEligibleForRaffle(
 }
 
 /**
+ * Determina quantas unidades de um produto são necessárias para gerar 1 ticket no sorteio.
+ * - Produtos de pré-venda de booster (ou com bônus progressivo de booster ativo) usam 2 unidades = 1 ticket por padrão.
+ * - Demais produtos participantes usam 1 unidade = 1 ticket (salvo configuração explícita em raffleUnitsPerTicket).
+ */
+export function getProductRaffleUnitsPerTicket(product?: ExclusiveProduct | null): number {
+  if (!product) return 1;
+  if (typeof product.raffleUnitsPerTicket === 'number' && Number.isFinite(product.raffleUnitsPerTicket) && product.raffleUnitsPerTicket >= 1) {
+    return Math.max(1, Math.round(product.raffleUnitsPerTicket));
+  }
+  if (product.enableBoosterPreSaleBonus) {
+    return 2;
+  }
+  const isPreOrder = Boolean(product.isPreOrder || product.storeCategory === 'pre_venda');
+  const titleLower = (product.title || '').toLowerCase();
+  const isSingleBoosterPreSale =
+    isPreOrder &&
+    /\bboosters?\b/.test(titleLower) &&
+    !/(booster\s*box|box\b|caixa|display|combo|kit)/.test(titleLower);
+  if (isSingleBoosterPreSale) {
+    return 2;
+  }
+  return 1;
+}
+
+export function findCatalogProductForCartItem(
+  item: CartItem,
+  allProducts: ExclusiveProduct[]
+): ExclusiveProduct | undefined {
+  if (!item || !Array.isArray(allProducts)) return undefined;
+  return allProducts.find((p) => {
+    if (!p) return false;
+    const pKey = getProductRaffleKey(p);
+    if (item.productId && (p.id === item.productId || pKey === item.productId)) return true;
+    return normalizeRaffleSlug(p.title || '') === normalizeRaffleSlug(item.title || '');
+  });
+}
+
+export function getCartItemRaffleUnitsPerTicket(
+  item: CartItem,
+  allProducts: ExclusiveProduct[]
+): number {
+  const matchedProd = findCatalogProductForCartItem(item, allProducts);
+  if (matchedProd) {
+    return getProductRaffleUnitsPerTicket(matchedProd);
+  }
+  if (typeof item.raffleUnitsPerTicket === 'number' && Number.isFinite(item.raffleUnitsPerTicket) && item.raffleUnitsPerTicket >= 1) {
+    return Math.max(1, Math.round(item.raffleUnitsPerTicket));
+  }
+  const titleLower = (item.title || '').toLowerCase();
+  if (
+    item.isPreOrder &&
+    /\bboosters?\b/.test(titleLower) &&
+    !/(booster\s*box|box\b|caixa|display|combo|kit)/.test(titleLower)
+  ) {
+    return 2;
+  }
+  return 1;
+}
+
+export function getRaffleTicketRuleLabel(
+  unitsPerTicket: number,
+  variant: 'short' | 'full' | 'badge' = 'full'
+): string {
+  const u = Math.max(1, Math.round(unitsPerTicket || 1));
+  if (u <= 1) {
+    if (variant === 'short') return '+1 ticket/un.';
+    if (variant === 'badge') return '+1 Ticket';
+    return '+1 ticket por unidade';
+  }
+  if (variant === 'short') return `1 ticket / ${u} un.`;
+  if (variant === 'badge') return `1 Ticket a cada ${u} un.`;
+  return `1 ticket a cada ${u} unidades`;
+}
+
+export function computeTicketsForSingleCartItem(
+  item: CartItem,
+  config: RafflePublicConfig | null | undefined,
+  allProducts: ExclusiveProduct[]
+): number {
+  if (!item || !isCartItemEligibleForRaffle(item, config, allProducts)) return 0;
+  const qty = Math.max(0, Math.round(Number(item.quantity) || 0));
+  const unitsPerTicket = getCartItemRaffleUnitsPerTicket(item, allProducts);
+  return Math.floor(qty / unitsPerTicket);
+}
+
+/**
  * Verifica se um CartItem (do carrinho ou de um StoreOrder antigo) corresponde a um produto participante.
  */
 export function isCartItemEligibleForRaffle(
@@ -149,12 +235,7 @@ export function isCartItemEligibleForRaffle(
   }
 
   // Match against current catalog by ID or normalized title
-  const matchedProd = allProducts.find((p) => {
-    if (!p) return false;
-    const pKey = getProductRaffleKey(p);
-    if (item.productId && (p.id === item.productId || pKey === item.productId)) return true;
-    return normalizeRaffleSlug(p.title || '') === normalizeRaffleSlug(item.title || '');
-  });
+  const matchedProd = findCatalogProductForCartItem(item, allProducts);
 
   if (matchedProd) {
     return eligibleSet.has(getProductRaffleKey(matchedProd));
@@ -169,13 +250,36 @@ export function computeTicketsForCartItems(
   allProducts: ExclusiveProduct[]
 ): number {
   if (!Array.isArray(items) || items.length === 0) return 0;
-  return items.reduce((sum, item) => {
-    if (!item) return sum;
-    if (isCartItemEligibleForRaffle(item, config, allProducts)) {
-      return sum + Math.max(1, Math.round(Number(item.quantity) || 1));
+
+  // Agrupa itens elegíveis pelo mesmo produto (assim comprar 1x Arte A + 1x Arte B de booster 2:1 soma 2 boosters = 1 ticket!)
+  const grouped = new Map<string, { qty: number; unitsPerTicket: number }>();
+
+  for (const item of items) {
+    if (!item) continue;
+    if (!isCartItemEligibleForRaffle(item, config, allProducts)) continue;
+
+    const qty = Math.max(0, Math.round(Number(item.quantity) || 0));
+    if (qty <= 0) continue;
+
+    const unitsPerTicket = getCartItemRaffleUnitsPerTicket(item, allProducts);
+    const matchedProd = findCatalogProductForCartItem(item, allProducts);
+    const groupKey = matchedProd
+      ? getProductRaffleKey(matchedProd)
+      : item.productId || `slug_${normalizeRaffleSlug(item.title || '')}`;
+
+    const prev = grouped.get(groupKey);
+    if (prev) {
+      prev.qty += qty;
+    } else {
+      grouped.set(groupKey, { qty, unitsPerTicket });
     }
-    return sum;
-  }, 0);
+  }
+
+  let totalTickets = 0;
+  grouped.forEach(({ qty, unitsPerTicket }) => {
+    totalTickets += Math.floor(qty / Math.max(1, unitsPerTicket));
+  });
+  return totalTickets;
 }
 
 export function isOrderConsideredPaid(order: StoreOrder): boolean {

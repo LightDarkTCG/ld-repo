@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, ShoppingCart, Play, Image as ImageIcon, ChevronLeft, ChevronRight, Layers, Sword, Shield, Sparkles, ExternalLink, Copy, Check, Info, Calendar, Dices, Share2, Ticket } from 'lucide-react';
+import { X, ShoppingCart, Play, Image as ImageIcon, ChevronLeft, ChevronRight, Layers, Sword, Shield, Sparkles, ExternalLink, Copy, Check, Info, Calendar, Dices, Share2, Ticket, Gift, Plus, Minus } from 'lucide-react';
 import { ExclusiveProduct, ProductMediaItem, CardData, ProductPriceVariation, ProductIndividualCardItem, RafflePublicConfig } from '../types';
 import { parseDeckFromCode, ParsedDeckData, DeckCardEntry } from '../deckUtils';
-import { getOfficialProductShareUrl } from '../storeService';
-import { formatRaffleDateBR, isProductEligibleForRaffle } from '../raffleService';
+import { evaluateProductQuantityBonuses, formatBRL, getOfficialProductShareUrl, parseBRLPrice } from '../storeService';
+import { formatRaffleDateBR, getProductRaffleUnitsPerTicket, getRaffleTicketRuleLabel, isProductEligibleForRaffle } from '../raffleService';
 import { MulliganSimulatorModal } from './MulliganSimulatorModal';
 
 interface ProductDetailModalProps {
@@ -12,8 +12,8 @@ interface ProductDetailModalProps {
   allCards: CardData[];
   onSelectCard?: (card: CardData) => void;
   initialVariationIndex?: number;
-  onAddToCart?: (product: ExclusiveProduct, variationIndex: number) => void;
-  onBuyNow?: (product: ExclusiveProduct, variationIndex: number) => void;
+  onAddToCart?: (product: ExclusiveProduct, variationIndex: number, quantity?: number) => void;
+  onBuyNow?: (product: ExclusiveProduct, variationIndex: number, quantity?: number) => void;
   raffleConfig?: RafflePublicConfig;
   allProducts?: ExclusiveProduct[];
 }
@@ -36,6 +36,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [addedToCartFeedback, setAddedToCartFeedback] = useState(false);
   const [showMulliganSimulator, setShowMulliganSimulator] = useState(false);
   const [inspectCustomCard, setInspectCustomCard] = useState<ProductIndividualCardItem | null>(null);
+  const [selectedQuantity, setSelectedQuantity] = useState(1);
 
   // Extract all media items
   const mediaList: ProductMediaItem[] = useMemo(() => {
@@ -93,6 +94,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   useEffect(() => {
     setShowingVariationPhoto(true);
+    setSelectedQuantity(1);
   }, [selectedVariationIndex, product]);
 
   if (!product) return null;
@@ -132,6 +134,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       ? (hasVariations ? `Comprar ${selectedVariation?.name}` : 'Comprar Agora')
       : 'Consultar Pré-Venda'
   );
+
+  const raffleUnitsPerTicket = getProductRaffleUnitsPerTicket(product);
+  const isRaffleEligible =
+    raffleConfig?.isEnabled !== false &&
+    isProductEligibleForRaffle(product, raffleConfig, allProducts.length > 0 ? allProducts : [product]);
+  const hasBoosterBonus = Boolean(product.enableBoosterPreSaleBonus);
+  const maxStock = selectedVariation?.stock !== undefined ? selectedVariation.stock : product.stock;
+  const safeQuantity = Math.max(
+    1,
+    maxStock && maxStock > 0 ? Math.min(maxStock, selectedQuantity) : selectedQuantity
+  );
+  const bonusEval = evaluateProductQuantityBonuses(product, safeQuantity);
+  const numericUnitPrice = parseBRLPrice(currentPrice) || 0;
+  const previewTickets = isRaffleEligible ? Math.floor(safeQuantity / raffleUnitsPerTicket) : 0;
 
   const renderCardGrid = (entries: DeckCardEntry[]) => {
     return (
@@ -316,8 +332,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </div>
                 )}
 
-                {raffleConfig?.isEnabled !== false &&
-                  isProductEligibleForRaffle(product, raffleConfig, allProducts.length > 0 ? allProducts : [product]) && (
+                {isRaffleEligible && (
                     <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/50 flex items-start gap-2.5 text-xs">
                       <Ticket size={16} className="text-amber-400 shrink-0 mt-0.5" />
                       <div>
@@ -325,11 +340,166 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           Participa do Sorteio Oficial ({formatRaffleDateBR(raffleConfig?.drawDate)})
                         </div>
                         <p className="text-slate-300 mt-0.5 leading-snug">
-                          Cada unidade comprada gera <strong className="text-amber-200">+1 ticket</strong> automático para o sorteio!
+                          Regra deste produto:{' '}
+                          <strong className="text-amber-200">
+                            {getRaffleTicketRuleLabel(raffleUnitsPerTicket, 'full')}
+                          </strong>
+                          {hasBoosterBonus && (
+                            <span className="block text-amber-300 font-mono mt-0.5">
+                              Com {safeQuantity}x selecionado(s):{' '}
+                              {previewTickets > 0
+                                ? `+${previewTickets} ticket${previewTickets > 1 ? 's' : ''} garantido${previewTickets > 1 ? 's' : ''}!`
+                                : `adicione +${raffleUnitsPerTicket - (safeQuantity % raffleUnitsPerTicket)} para ganhar 1 ticket!`}
+                            </span>
+                          )}
                         </p>
                       </div>
                     </div>
                   )}
+
+                {/* Bônus Progressivo por Quantidade (Pré-Venda de Booster) */}
+                {hasBoosterBonus && bonusEval.tiers.length > 0 && (
+                  <div className="mt-3 p-3.5 rounded-xl bg-slate-900/95 border border-amber-500/45 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                        <Gift size={14} className="text-amber-400 shrink-0" />
+                        <span>Bônus por Quantidade de Boosters</span>
+                      </div>
+                      <span className="text-[11px] font-mono font-bold text-emerald-400">
+                        {bonusEval.unlockedTiers.length}/{bonusEval.tiers.length} liberada(s)
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 bg-slate-950 border border-amber-500/40 rounded-lg p-1">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedQuantity((q) => Math.max(1, q - 1))}
+                          className="w-7 h-7 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 flex items-center justify-center cursor-pointer"
+                        >
+                          <Minus size={13} />
+                        </button>
+                        <span className="min-w-[36px] text-center font-mono font-black text-sm text-white tabular-nums">
+                          {safeQuantity}x
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedQuantity((q) =>
+                              maxStock && maxStock > 0 ? Math.min(maxStock, q + 1) : q + 1
+                            )
+                          }
+                          className="w-7 h-7 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 flex items-center justify-center cursor-pointer"
+                        >
+                          <Plus size={13} />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {bonusEval.tiers.map((t) => {
+                          const reached = safeQuantity >= t.minQuantity;
+                          const isExact = safeQuantity === t.minQuantity;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() =>
+                                setSelectedQuantity(
+                                  maxStock && maxStock > 0
+                                    ? Math.min(maxStock, t.minQuantity)
+                                    : t.minQuantity
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-lg text-xs font-mono font-black border transition cursor-pointer ${
+                                isExact
+                                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                  : reached
+                                  ? 'bg-emerald-950 text-emerald-300 border-emerald-500/60'
+                                  : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-amber-400/60'
+                              }`}
+                            >
+                              {t.minQuantity}x
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="h-2 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                        <div
+                          className="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 transition-all duration-300"
+                          style={{ width: `${bonusEval.progressPercent}%` }}
+                        />
+                      </div>
+                      <div className="text-[11px] text-slate-300">
+                        {bonusEval.nextTier ? (
+                          <>
+                            Faltam{' '}
+                            <strong className="text-amber-300 font-mono">
+                              +{bonusEval.remainingForNext}
+                            </strong>{' '}
+                            booster(s) para liberar:{' '}
+                            <strong className="text-white">{bonusEval.nextTier.bonusTitle}</strong>
+                          </>
+                        ) : (
+                          <span className="text-emerald-300 font-bold">
+                            Todas as metas de bônus estão liberadas!
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                      {bonusEval.tiers.map((t) => {
+                        const unlocked = bonusEval.unlockedTiers.some((u) => u.id === t.id);
+                        return (
+                          <div
+                            key={t.id}
+                            onClick={() =>
+                              setSelectedQuantity(
+                                maxStock && maxStock > 0
+                                  ? Math.min(maxStock, t.minQuantity)
+                                  : t.minQuantity
+                              )
+                            }
+                            className={`p-2 rounded-lg border text-xs flex items-start gap-2 cursor-pointer transition ${
+                              unlocked
+                                ? 'bg-emerald-950/50 border-emerald-500/50 text-emerald-100'
+                                : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-amber-500/40'
+                            }`}
+                          >
+                            <span className="mt-0.5 shrink-0">
+                              {unlocked ? (
+                                <Check size={13} className="text-emerald-400" />
+                              ) : (
+                                <span className="inline-block w-3 h-3 rounded-full border border-slate-600" />
+                              )}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center flex-wrap gap-1.5">
+                                <span className="font-mono font-black text-amber-300">
+                                  {t.minQuantity}+ boosters:
+                                </span>
+                                <span className="font-bold text-white">{t.bonusTitle}</span>
+                                {t.badge && (
+                                  <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                                    {t.badge}
+                                  </span>
+                                )}
+                              </div>
+                              {t.bonusDescription && (
+                                <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                                  {t.bonusDescription}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Buy Action & Variations */}
@@ -459,7 +629,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   <div className="flex items-center justify-between bg-slate-900/90 border border-emerald-500/40 px-4 py-3 rounded-xl shadow-inner">
                     <div>
                       <span className="text-xs text-slate-300 font-bold uppercase tracking-wider block">
-                        {hasVariations ? `Valor da Versão (${selectedVariation?.name}):` : 'Valor do Produto:'}
+                        {hasBoosterBonus && safeQuantity > 1
+                          ? `Total (${safeQuantity}x ${formatBRL(numericUnitPrice)}):`
+                          : hasVariations
+                          ? `Valor da Versão (${selectedVariation?.name}):`
+                          : 'Valor do Produto:'}
                       </span>
                       {hasVariations && selectedVariation?.badge && (
                         <span className="text-[10px] text-amber-300 font-mono flex items-center gap-1 mt-0.5">
@@ -468,7 +642,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       )}
                     </div>
                     <span className="text-2xl font-black text-emerald-400 font-mono">
-                      {currentPrice.startsWith('R$') ? currentPrice : `R$ ${currentPrice}`}
+                      {hasBoosterBonus && safeQuantity > 1 && numericUnitPrice > 0
+                        ? formatBRL(numericUnitPrice * safeQuantity)
+                        : currentPrice.startsWith('R$')
+                        ? currentPrice
+                        : `R$ ${currentPrice}`}
                     </span>
                   </div>
                 )}
@@ -495,7 +673,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            onAddToCart(product, activeVariationIndex);
+                            onAddToCart(product, activeVariationIndex, hasBoosterBonus ? safeQuantity : 1);
                             setAddedToCartFeedback(true);
                             setTimeout(() => setAddedToCartFeedback(false), 1800);
                           }}
@@ -513,7 +691,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           ) : (
                             <>
                               <ShoppingCart size={16} />
-                              <span>Por no Carrinho</span>
+                              <span>
+                                {hasBoosterBonus && safeQuantity > 1
+                                  ? `Por ${safeQuantity}x no Carrinho`
+                                  : 'Por no Carrinho'}
+                              </span>
                             </>
                           )}
                         </button>
@@ -521,12 +703,16 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => onBuyNow(product, activeVariationIndex)}
+                        onClick={() =>
+                          onBuyNow(product, activeVariationIndex, hasBoosterBonus ? safeQuantity : 1)
+                        }
                         className="flex-1 bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold py-4 px-6 rounded-xl transition-all duration-300 flex items-center justify-center gap-2.5 shadow-lg shadow-purple-900/50 hover:scale-[1.02] active:scale-[0.98] text-sm sm:text-base cursor-pointer"
                       >
                         <ShoppingCart size={20} />
                         <span>
-                          {hasVariations
+                          {hasBoosterBonus && safeQuantity > 1
+                            ? `Reservar ${safeQuantity}x (PIX / Cartão)`
+                            : hasVariations
                             ? `Comprar ${selectedVariation?.name} (PIX / Cartão)`
                             : buttonText}
                         </span>

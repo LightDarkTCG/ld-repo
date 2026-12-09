@@ -28,13 +28,15 @@ import {
   SlidersHorizontal,
   DollarSign,
   Calendar,
-  Ticket
+  Ticket,
+  Gift
 } from 'lucide-react';
 import {
   CardData,
   CardVariationItem,
   ExclusiveProduct,
   ProductIndividualCardItem,
+  ProductQuantityBonusTier,
   RafflePublicConfig,
   StoreSettings,
   SupplierOriginAddress
@@ -55,6 +57,8 @@ import {
   formatRaffleDateBR,
   getEffectiveEligibleProductIdSet,
   getProductRaffleKey,
+  getProductRaffleUnitsPerTicket,
+  getRaffleTicketRuleLabel,
   isProductEligibleForRaffle,
   readCachedRafflePublicConfig,
   saveRafflePublicConfig,
@@ -349,9 +353,10 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
       };
       setRaffleConfig(nextCfg);
       await saveRafflePublicConfig(nextCfg);
+      const ticketRuleTxt = getRaffleTicketRuleLabel(getProductRaffleUnitsPerTicket(prod), 'short');
       setSavedBannerMsg(
         participating
-          ? `✓ "${prod.title || 'Produto'}" marcado no Sorteio (${formatRaffleDateBR(nextCfg.drawDate)}) — agora exibe o selo +1 ticket/un. na loja!`
+          ? `✓ "${prod.title || 'Produto'}" marcado no Sorteio (${formatRaffleDateBR(nextCfg.drawDate)}) — regra: ${ticketRuleTxt}!`
           : `✓ "${prod.title || 'Produto'}" removido da lista do Sorteio.`
       );
       setTimeout(() => setSavedBannerMsg(null), 3500);
@@ -1237,7 +1242,9 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                 className="w-4 h-4 accent-amber-500 rounded"
               />
               <Ticket size={13} className="text-amber-400" />
-              <span>Participa do Sorteio (+1 ticket)</span>
+              <span>
+                Participa do Sorteio ({getRaffleTicketRuleLabel(getProductRaffleUnitsPerTicket(prod), 'short')})
+              </span>
             </label>
 
             <button
@@ -1397,7 +1404,9 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                         className="w-4 h-4 accent-amber-500 rounded"
                       />
                       <Ticket size={13} className="text-amber-400 shrink-0" />
-                      <span>Participa do Sorteio (+1 ticket/un.)</span>
+                      <span>
+                        Participa do Sorteio ({getRaffleTicketRuleLabel(getProductRaffleUnitsPerTicket(prod), 'short')})
+                      </span>
                     </label>
 
                     <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer px-1">
@@ -1566,6 +1575,297 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-amber-300 font-semibold"
                     />
                   </div>
+                </div>
+
+                {/* BÔNUS PROGRESSIVO POR QUANTIDADE (PRÉ-VENDA DE BOOSTER) & REGRA DE TICKETS DO SORTEIO */}
+                <div className="bg-gradient-to-br from-amber-950/35 via-slate-950/90 to-purple-950/30 border border-amber-500/45 rounded-2xl p-4 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-500/20 pb-3">
+                    <div>
+                      <h5 className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300 flex items-center gap-2">
+                        <Gift size={15} className="text-amber-400 shrink-0" />
+                        <span>Pré-Venda de Booster · Bônus por Quantidade & Regra de Tickets</span>
+                      </h5>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Configure metas progressivas de bônus conforme a quantidade de boosters pedidos e defina quantos boosters geram 1 ticket no sorteio.
+                      </p>
+                    </div>
+
+                    <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/50 text-xs font-black text-amber-200 cursor-pointer shrink-0 select-none">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(prod.enableBoosterPreSaleBonus)}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          updateProductAt(i, (p) => ({
+                            ...p,
+                            enableBoosterPreSaleBonus: enabled,
+                            isPreOrder: enabled ? true : p.isPreOrder,
+                            raffleUnitsPerTicket: enabled
+                              ? Math.max(2, p.raffleUnitsPerTicket || 2)
+                              : p.raffleUnitsPerTicket,
+                            quantityBonusCumulative:
+                              p.quantityBonusCumulative === undefined ? true : p.quantityBonusCumulative
+                          }));
+                        }}
+                        className="w-4 h-4 accent-amber-500 rounded"
+                      />
+                      <span>Ativar Bônus por Quantidade</span>
+                    </label>
+                  </div>
+
+                  {/* Regra de Tickets do Sorteio (sempre ajustável para este produto) */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center bg-slate-950/85 border border-slate-800 rounded-xl p-3">
+                    <div className="md:col-span-5 flex items-center gap-2.5">
+                      <Ticket size={16} className="text-amber-400 shrink-0" />
+                      <div>
+                        <div className="text-xs font-bold text-white">
+                          Regra de Tickets no Sorteio
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          Para pré-venda de booster, use <strong className="text-amber-300">2</strong> (a cada 2 boosters = 1 ticket).
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-4 flex items-center gap-2">
+                      <span className="text-xs text-slate-300 whitespace-nowrap">A cada</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={getProductRaffleUnitsPerTicket(prod)}
+                        onChange={(e) => {
+                          const val = Math.max(1, Math.min(50, Math.round(Number(e.target.value) || 1)));
+                          updateProductAt(i, (p) => ({
+                            ...p,
+                            raffleUnitsPerTicket: val
+                          }));
+                        }}
+                        className="w-16 bg-slate-900 border border-amber-500/50 focus:border-amber-400 rounded-lg py-1.5 px-2 text-center text-sm font-mono font-black text-amber-300 outline-none"
+                      />
+                      <span className="text-xs text-slate-300 whitespace-nowrap">un. = 1 ticket</span>
+                    </div>
+
+                    <div className="md:col-span-3 text-[11px] font-mono text-emerald-300 bg-emerald-950/35 border border-emerald-500/30 rounded-lg px-2.5 py-1.5 text-center">
+                      {(() => {
+                        const ratio = getProductRaffleUnitsPerTicket(prod);
+                        if (ratio <= 1) return '1 un. = 1 tk · 4 un. = 4 tk';
+                        return `1 = 0 tk · ${ratio} = 1 tk · ${ratio * 2} = 2 tk`;
+                      })()}
+                    </div>
+                  </div>
+
+                  {/* Configuração das Metas de Bônus por Quantidade */}
+                  {prod.enableBoosterPreSaleBonus && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 text-xs text-slate-200 font-semibold cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={prod.quantityBonusCumulative !== false}
+                            onChange={(e) =>
+                              updateProductAt(i, (p) => ({
+                                ...p,
+                                quantityBonusCumulative: e.target.checked
+                              }))
+                            }
+                            className="w-4 h-4 accent-emerald-500 rounded"
+                          />
+                          <span>
+                            Metas acumulativas (cliente recebe todos os bônus das metas atingidas até a quantidade pedida)
+                          </span>
+                        </label>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const sampleTiers: ProductQuantityBonusTier[] = [
+                                {
+                                  id: `tier_${Date.now()}_1`,
+                                  minQuantity: 4,
+                                  bonusTitle: '1 Carta Promo Exclusiva da Pré-Venda',
+                                  bonusDescription: 'Arte promocional garantida a partir de 4 boosters',
+                                  badge: 'Meta 1'
+                                },
+                                {
+                                  id: `tier_${Date.now()}_2`,
+                                  minQuantity: 8,
+                                  bonusTitle: '+1 Booster Extra Grátis',
+                                  bonusDescription: 'Leve 1 booster adicional sem custo',
+                                  badge: 'Mais Escolhido'
+                                },
+                                {
+                                  id: `tier_${Date.now()}_3`,
+                                  minQuantity: 12,
+                                  bonusTitle: '2 Cartas Promo Foil + 1 Booster Extra',
+                                  bonusDescription: 'Combo especial de colecionador',
+                                  badge: 'Super Bônus'
+                                },
+                                {
+                                  id: `tier_${Date.now()}_4`,
+                                  minQuantity: 24,
+                                  bonusTitle: 'Caixa Display + Playmat ou Promo Ultra Rara',
+                                  bonusDescription: 'Meta máxima da pré-venda de boosters',
+                                  badge: 'Meta Máxima'
+                                }
+                              ];
+                              updateProductAt(i, (p) => ({
+                                ...p,
+                                quantityBonusTiers: sampleTiers,
+                                raffleUnitsPerTicket: p.raffleUnitsPerTicket || 2
+                              }));
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold transition cursor-pointer"
+                          >
+                            Carregar Metas Exemplo
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const currentTiers = Array.isArray(prod.quantityBonusTiers)
+                                ? prod.quantityBonusTiers
+                                : [];
+                              const lastQty = currentTiers.reduce(
+                                (mx, t) => Math.max(mx, Number(t.minQuantity) || 0),
+                                0
+                              );
+                              const nextTier: ProductQuantityBonusTier = {
+                                id: `tier_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                minQuantity: lastQty > 0 ? lastQty + 4 : 4,
+                                bonusTitle: '',
+                                bonusDescription: '',
+                                badge: ''
+                              };
+                              updateProductAt(i, (p) => ({
+                                ...p,
+                                quantityBonusTiers: [...currentTiers, nextTier]
+                              }));
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+                          >
+                            <Plus size={13} />
+                            <span>Adicionar Meta</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {Array.isArray(prod.quantityBonusTiers) && prod.quantityBonusTiers.length > 0 ? (
+                        <div className="space-y-2.5">
+                          {prod.quantityBonusTiers.map((tier, tIdx) => (
+                            <div
+                              key={tier.id || tIdx}
+                              className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-950/90 border border-slate-800 hover:border-amber-500/40 rounded-xl p-3 transition"
+                            >
+                              <div className="sm:col-span-2">
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-amber-300 block mb-1">
+                                  A partir de (Qtd.)
+                                </label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={tier.minQuantity || ''}
+                                  onChange={(e) => {
+                                    const val = Math.max(1, Math.round(Number(e.target.value) || 1));
+                                    updateProductAt(i, (p) => {
+                                      const list = [...(p.quantityBonusTiers || [])];
+                                      list[tIdx] = { ...list[tIdx], minQuantity: val };
+                                      return { ...p, quantityBonusTiers: list };
+                                    });
+                                  }}
+                                  placeholder="Ex: 4"
+                                  className="w-full bg-slate-900 border border-amber-500/40 rounded-lg px-2.5 py-2 text-xs text-amber-300 font-mono font-black outline-none"
+                                />
+                              </div>
+
+                              <div className="sm:col-span-4">
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block mb-1">
+                                  Bônus Liberado *
+                                </label>
+                                <input
+                                  type="text"
+                                  value={tier.bonusTitle || ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    updateProductAt(i, (p) => {
+                                      const list = [...(p.quantityBonusTiers || [])];
+                                      list[tIdx] = { ...list[tIdx], bonusTitle: val };
+                                      return { ...p, quantityBonusTiers: list };
+                                    });
+                                  }}
+                                  placeholder="Ex: 1 Carta Promo Foil Exclusiva"
+                                  className="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-lg px-2.5 py-2 text-xs text-white font-semibold outline-none"
+                                />
+                              </div>
+
+                              <div className="sm:col-span-3">
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                                  Detalhe Opcional
+                                </label>
+                                <input
+                                  type="text"
+                                  value={tier.bonusDescription || ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    updateProductAt(i, (p) => {
+                                      const list = [...(p.quantityBonusTiers || [])];
+                                      list[tIdx] = { ...list[tIdx], bonusDescription: val };
+                                      return { ...p, quantityBonusTiers: list };
+                                    });
+                                  }}
+                                  placeholder="Ex: Enviada junto no pacote"
+                                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-300 outline-none"
+                                />
+                              </div>
+
+                              <div className="sm:col-span-2">
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                                  Etiqueta
+                                </label>
+                                <input
+                                  type="text"
+                                  value={tier.badge || ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    updateProductAt(i, (p) => {
+                                      const list = [...(p.quantityBonusTiers || [])];
+                                      list[tIdx] = { ...list[tIdx], badge: val };
+                                      return { ...p, quantityBonusTiers: list };
+                                    });
+                                  }}
+                                  placeholder="Mais Popular"
+                                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-purple-300 outline-none"
+                                />
+                              </div>
+
+                              <div className="sm:col-span-1 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateProductAt(i, (p) => ({
+                                      ...p,
+                                      quantityBonusTiers: (p.quantityBonusTiers || []).filter(
+                                        (_, idx2) => idx2 !== tIdx
+                                      )
+                                    }));
+                                  }}
+                                  title="Remover esta meta"
+                                  className="p-2 rounded-lg bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-700/50 transition cursor-pointer"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="p-4 rounded-xl bg-slate-950/70 border border-dashed border-amber-500/35 text-center text-xs text-slate-400">
+                          Nenhuma meta cadastrada ainda. Clique em <strong className="text-amber-300">Adicionar Meta</strong> ou <strong className="text-slate-200">Carregar Metas Exemplo</strong> para definir os bônus por quantidade de boosters.
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3763,7 +4063,18 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                       {isProductEligibleForRaffle(prod, raffleConfig, products) && (
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-500/20 border border-amber-400/60 text-amber-200 flex items-center gap-1">
                           <Ticket size={10} className="text-amber-400" />
-                          <span>Sorteio · +1 ticket/un.</span>
+                          <span>
+                            Sorteio · {getRaffleTicketRuleLabel(getProductRaffleUnitsPerTicket(prod), 'short')}
+                          </span>
+                        </span>
+                      )}
+
+                      {prod.enableBoosterPreSaleBonus && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 flex items-center gap-1">
+                          <Gift size={10} className="text-emerald-300" />
+                          <span>
+                            Bônus por Qtd ({(prod.quantityBonusTiers || []).length} metas)
+                          </span>
                         </span>
                       )}
 
