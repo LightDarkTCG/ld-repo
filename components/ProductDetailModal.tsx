@@ -256,6 +256,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     key={currentMedia.url}
                     src={currentMedia.url} 
                     controls 
+                    controlsList="nodownload noplaybackrate"
+                    disablePictureInPicture
+                    disableRemotePlayback
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
                     autoPlay 
                     loop 
                     muted 
@@ -266,7 +271,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   <img 
                     key={currentMedia?.url}
                     src={currentMedia?.url} 
-                    alt={product.title} 
+                    alt={product.title}
+                    draggable={false}
+                    onDragStart={(e) => e.preventDefault()}
+                    onContextMenu={(e) => e.preventDefault()}
                     className="w-full h-full object-contain select-none"
                   />
                 )}
@@ -297,13 +305,29 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     >
                       {m.type === 'video' ? (
                         <div className="w-full h-full bg-slate-950 flex items-center justify-center relative">
-                          <video src={m.url} className="w-full h-full object-cover" muted />
+                          <video
+                            src={m.url}
+                            className="w-full h-full object-cover"
+                            muted
+                            controlsList="nodownload noplaybackrate"
+                            disablePictureInPicture
+                            disableRemotePlayback
+                            draggable={false}
+                            onContextMenu={(e) => e.preventDefault()}
+                          />
                           <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                             <Play size={16} className="text-white fill-white" />
                           </div>
                         </div>
                       ) : (
-                        <img src={m.url} alt="" className="w-full h-full object-cover" />
+                        <img
+                          src={m.url}
+                          alt=""
+                          draggable={false}
+                          onDragStart={(e) => e.preventDefault()}
+                          onContextMenu={(e) => e.preventDefault()}
+                          className="w-full h-full object-cover"
+                        />
                       )}
                     </button>
                   ))}

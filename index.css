@@ -27,6 +27,23 @@ html:not(.ld-theme-christmas) body {
   color: #e6decb;
 }
 
+/* Proteção visual contra arraste, toque longo (iOS/Android) e impressão de artes das cartas e vídeos */
+img,
+video {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+@media print {
+  img,
+  video,
+  .card-art-protected {
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+}
+
 /* ==================== TEMA NATALINO ANIMADO (COR PRINCIPAL = VERMELHA) ==================== */
 html.ld-theme-christmas {
   --ld-obsidian: #0c0305;

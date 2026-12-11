@@ -1470,6 +1470,11 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                 loop
                                 muted
                                 playsInline
+                                controlsList="nodownload noplaybackrate"
+                                disablePictureInPicture
+                                disableRemotePlayback
+                                draggable={false}
+                                onContextMenu={(e) => e.preventDefault()}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                               />
                             ) : coverMedia?.url ? (
@@ -1479,6 +1484,9 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                 loading="lazy"
                                 decoding="async"
                                 referrerPolicy="no-referrer"
+                                draggable={false}
+                                onDragStart={(e) => e.preventDefault()}
+                                onContextMenu={(e) => e.preventDefault()}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                               />
                             ) : (

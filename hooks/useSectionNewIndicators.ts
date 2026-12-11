@@ -182,7 +182,7 @@ export function useSectionNewIndicators({
     // 1. Mercado: produtos oficiais + anúncios da comunidade
     const productTokens = (products || [])
       .map((p) => {
-        const varCount = Array.isArray(p.variations) ? p.variations.length : 0;
+        const varCount = Array.isArray(p.priceVariations) ? p.priceVariations.length : 0;
         return `${p.id || p.title}:${p.title}:${p.price || ''}:${varCount}`;
       })
       .sort();

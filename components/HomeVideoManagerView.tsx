@@ -146,6 +146,11 @@ const VideoThumbnailPreview: React.FC<{
             loop
             playsInline
             preload="metadata"
+            controlsList="nodownload noplaybackrate"
+            disablePictureInPicture
+            disableRemotePlayback
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
             onLoadedMetadata={handleLoadedMetadata}
             onSeeked={() => setThumbReady(true)}
             onLoadedData={() => setThumbReady(true)}
@@ -667,6 +672,11 @@ export const HomeVideoManagerView: React.FC<HomeVideoManagerViewProps> = ({
                   key={vid.url.trim()}
                   src={vid.url.trim()}
                   controls
+                  controlsList="nodownload noplaybackrate"
+                  disablePictureInPicture
+                  disableRemotePlayback
+                  draggable={false}
+                  onContextMenu={(e) => e.preventDefault()}
                   autoPlay
                   muted
                   loop

@@ -93,9 +93,20 @@ export const InteractionsFaqSection: React.FC = () => {
     getDoc(doc(db, 'homeSettings', 'faqAmbassadors'))
       .then((snap) => {
         if (snap.exists() && Array.isArray(snap.data()?.list)) {
-          const loaded = snap.data().list as AmbassadorEntry[];
+          const data = snap.data();
+          const loaded = data.list as AmbassadorEntry[];
           setAmbassadors(loaded);
           writeBrowserCache('ld_cache_faqAmbassadors_v1', loaded);
+          if (isAdmin && !Array.isArray(data.emails)) {
+            const emails = loaded
+              .map((a) => String(a.email || '').trim().toLowerCase())
+              .filter(Boolean);
+            setDoc(
+              doc(db, 'homeSettings', 'faqAmbassadors'),
+              { emails, updatedAt: new Date().toISOString() },
+              { merge: true }
+            ).catch(() => {});
+          }
         }
       })
       .catch(() => {});
@@ -163,9 +174,10 @@ export const InteractionsFaqSection: React.FC = () => {
 
     try {
       setSavingAmbassadors(true);
+      const emails = updated.map((a) => a.email.trim().toLowerCase()).filter(Boolean);
       await setDoc(
         doc(db, 'homeSettings', 'faqAmbassadors'),
-        sanitizeForFirestore({ list: updated, updatedAt: new Date().toISOString() }),
+        sanitizeForFirestore({ list: updated, emails, updatedAt: new Date().toISOString() }),
         { merge: true }
       );
       setAmbassadors(updated);
@@ -184,9 +196,10 @@ export const InteractionsFaqSection: React.FC = () => {
     const updated = ambassadors.filter((a) => a.email.toLowerCase() !== email.toLowerCase());
     try {
       setSavingAmbassadors(true);
+      const emails = updated.map((a) => a.email.trim().toLowerCase()).filter(Boolean);
       await setDoc(
         doc(db, 'homeSettings', 'faqAmbassadors'),
-        sanitizeForFirestore({ list: updated, updatedAt: new Date().toISOString() }),
+        sanitizeForFirestore({ list: updated, emails, updatedAt: new Date().toISOString() }),
         { merge: true }
       );
       setAmbassadors(updated);

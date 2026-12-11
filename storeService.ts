@@ -762,7 +762,11 @@ export async function fetchStoreSettings(): Promise<StoreSettings> {
 export async function saveStoreSettings(settings: StoreSettings): Promise<void> {
   const path = 'homeSettings/storeSettings';
   try {
-    const clean = JSON.parse(JSON.stringify(settings));
+    // Never store sensitive WhatsApp API keys or webhook URLs in publicly readable homeSettings
+    const sanitized = { ...settings };
+    delete sanitized.whatsappCallmebotApiKey;
+    delete sanitized.whatsappWebhookUrl;
+    const clean = JSON.parse(JSON.stringify(sanitized));
     await setDoc(doc(db, 'homeSettings', 'storeSettings'), clean);
     writeBrowserCache('ld_cache_storeSettings_v1', clean);
   } catch (err) {
@@ -819,20 +823,20 @@ export async function notifyAdminWhatsAppOnOrder(
   eventType: 'new_order' | 'payment_approved' = 'new_order'
 ): Promise<void> {
   try {
-    const settings = await fetchStoreSettings();
-    const phone = settings.whatsappNotifyPhone || settings.whatsappSupport || '5534992166735';
-    const callmebotApiKey = settings.whatsappCallmebotApiKey || '';
-    const webhookUrl = settings.whatsappWebhookUrl || '';
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // ignore if guest checkout
+    }
 
     await fetch('/api/whatsapp/notify-order', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         order,
-        eventType,
-        phone,
-        callmebotApiKey,
-        webhookUrl
+        eventType
       })
     });
   } catch (err) {
@@ -845,8 +849,19 @@ export function generateOrderId(): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `LD-${y}${m}${d}-${rand}`;
+  const bytes = new Uint8Array(4);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  const hex = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return `LD-${y}${m}${d}-${hex}`;
 }
 
 export async function createStoreOrder(order: StoreOrder): Promise<StoreOrder> {
@@ -925,7 +940,6 @@ export async function searchAndLinkCustomerOrders(rawInput: string): Promise<Sto
 
   const matched: StoreOrder[] = [];
   const cleanCode = trimmed.replace(/^#/, '').toUpperCase();
-  const digitsOnly = trimmed.replace(/\D/g, '');
   const isEmail = trimmed.includes('@');
 
   try {
@@ -938,27 +952,18 @@ export async function searchAndLinkCustomerOrders(rawInput: string): Promise<Sto
       return matched;
     }
 
-    const snap = await getDocs(collection(db, 'storeOrders'));
-    snap.docs.forEach((d) => {
-      const ord = d.data() as StoreOrder;
-      if (ord.orderStatus === 'cancelled' || ord.paymentStatus === 'cancelled') return;
-
-      const ordIdMatch = ord.id.toUpperCase() === cleanCode;
-      const ordEmailMatch =
-        isEmail && (ord.userEmail || '').trim().toLowerCase() === trimmed.toLowerCase();
-      const ordCpfMatch =
-        digitsOnly.length === 11 && (ord.customerCpf || '').replace(/\D/g, '') === digitsOnly;
-
-      if (ordIdMatch || ordEmailMatch || ordCpfMatch) {
+    // Security: only query orders owned by the currently authenticated user's email (never scan full collection)
+    const loggedEmail = (auth.currentUser?.email || '').trim().toLowerCase();
+    if (isEmail && loggedEmail && trimmed.toLowerCase() === loggedEmail) {
+      const q = query(collection(db, 'storeOrders'), where('userEmail', '==', auth.currentUser!.email!));
+      const snap = await getDocs(q);
+      snap.docs.forEach((d) => {
+        const ord = d.data() as StoreOrder;
+        if (ord.orderStatus === 'cancelled' || ord.paymentStatus === 'cancelled') return;
         saveLocalOrderId(ord.id);
         matched.push(ord);
-      }
-    });
-
-    if (isEmail) {
-      saveCustomerLookup({ email: trimmed.toLowerCase() });
-    } else if (digitsOnly.length === 11) {
-      saveCustomerLookup({ cpf: digitsOnly });
+      });
+      saveCustomerLookup({ email: loggedEmail });
     }
   } catch (err) {
     console.warn('Erro ao buscar pedidos do cliente:', err);
@@ -973,49 +978,111 @@ export function subscribeCustomerOrders(
   onOrders: (orders: StoreOrder[]) => void,
   onError?: (err: unknown) => void
 ) {
-  const path = 'storeOrders';
-  return onSnapshot(
-    collection(db, path),
-    (snap) => {
-      const localIds = new Set(getLocalOrderIds().map((id) => id.toUpperCase()));
-      const savedLookup = getSavedCustomerLookup();
-      const targetEmail = (params.userEmail || savedLookup.email || '').trim().toLowerCase();
-      const targetCpf = (savedLookup.cpf || '').replace(/\D/g, '');
+  const unsubscribers: Array<() => void> = [];
+  const sourceMaps = {
+    byUid: new Map<string, StoreOrder>(),
+    byEmail: new Map<string, StoreOrder>(),
+    byLocalDoc: new Map<string, StoreOrder>()
+  };
 
-      const matched: StoreOrder[] = [];
-      for (const docSnap of snap.docs) {
-        const ord = docSnap.data() as StoreOrder;
+  const emitMerged = () => {
+    const merged = new Map<string, StoreOrder>();
+    for (const map of [sourceMaps.byLocalDoc, sourceMaps.byEmail, sourceMaps.byUid]) {
+      for (const [id, ord] of map.entries()) {
         if (!ord || !ord.id) continue;
-
         if (ord.orderStatus === 'cancelled' || ord.paymentStatus === 'cancelled') {
           removeLocalOrderId(ord.id);
           continue;
         }
-
-        const matchUid = Boolean(params.userId && ord.userId && ord.userId === params.userId);
-        const matchEmail = Boolean(
-          targetEmail && (ord.userEmail || '').trim().toLowerCase() === targetEmail
-        );
-        const matchCpf = Boolean(
-          targetCpf &&
-            targetCpf.length === 11 &&
-            (ord.customerCpf || '').replace(/\D/g, '') === targetCpf
-        );
-        const matchLocal = localIds.has(ord.id.toUpperCase());
-
-        if (matchUid || matchEmail || matchCpf || matchLocal) {
-          matched.push(ord);
-        }
+        merged.set(id, ord);
       }
-
-      matched.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      onOrders(matched);
-    },
-    (err) => {
-      if (onError) onError(err);
-      console.warn('Erro na assinatura de pedidos do cliente:', err);
     }
-  );
+    const list = Array.from(merged.values());
+    list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    onOrders(list);
+  };
+
+  // 1. Scoped query by authenticated userId
+  if (params.userId) {
+    const qUid = query(collection(db, 'storeOrders'), where('userId', '==', params.userId));
+    unsubscribers.push(
+      onSnapshot(
+        qUid,
+        (snap) => {
+          sourceMaps.byUid.clear();
+          snap.docs.forEach((d) => {
+            const ord = d.data() as StoreOrder;
+            if (ord?.id) sourceMaps.byUid.set(ord.id, ord);
+          });
+          emitMerged();
+        },
+        (err) => {
+          if (onError) onError(err);
+        }
+      )
+    );
+  }
+
+  // 2. Scoped query by authenticated userEmail
+  if (params.userEmail) {
+    const qEmail = query(collection(db, 'storeOrders'), where('userEmail', '==', params.userEmail));
+    unsubscribers.push(
+      onSnapshot(
+        qEmail,
+        (snap) => {
+          sourceMaps.byEmail.clear();
+          snap.docs.forEach((d) => {
+            const ord = d.data() as StoreOrder;
+            if (ord?.id) sourceMaps.byEmail.set(ord.id, ord);
+          });
+          emitMerged();
+        },
+        (err) => {
+          if (onError) onError(err);
+        }
+      )
+    );
+  }
+
+  // 3. Direct doc subscriptions for guest/local order IDs (never reads other customers' orders)
+  const localIds = getLocalOrderIds().slice(0, 15);
+  for (const localId of localIds) {
+    const cleanId = localId.trim().toUpperCase();
+    if (!cleanId) continue;
+    unsubscribers.push(
+      onSnapshot(
+        doc(db, 'storeOrders', cleanId),
+        (docSnap) => {
+          if (docSnap.exists()) {
+            const ord = docSnap.data() as StoreOrder;
+            if (ord?.id) sourceMaps.byLocalDoc.set(ord.id, ord);
+          } else {
+            sourceMaps.byLocalDoc.delete(cleanId);
+          }
+          emitMerged();
+        },
+        () => {
+          // Ignore permission errors on stale/unowned local order IDs
+          sourceMaps.byLocalDoc.delete(cleanId);
+          emitMerged();
+        }
+      )
+    );
+  }
+
+  if (unsubscribers.length === 0) {
+    onOrders([]);
+  }
+
+  return () => {
+    unsubscribers.forEach((u) => {
+      try {
+        u();
+      } catch {
+        // ignore
+      }
+    });
+  };
 }
 
 export async function fetchCustomerOrders(userId?: string, userEmail?: string): Promise<StoreOrder[]> {

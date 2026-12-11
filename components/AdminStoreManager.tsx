@@ -19,6 +19,7 @@ import {
   ShoppingBag,
   Gift
 } from 'lucide-react';
+import { auth } from '../firebase';
 import { OrderStatus, StoreCoupon, StoreOrder, StoreSettings, SupplierOriginAddress } from '../types';
 import {
   DEFAULT_STORE_SETTINGS,
@@ -36,6 +37,22 @@ import {
   syncOrderPaymentStatus,
   updateStoreOrderFields
 } from '../storeService';
+
+const getAdminAuthHeaders = async (includeJsonContentType = false): Promise<Record<string, string>> => {
+  const headers: Record<string, string> = {};
+  if (includeJsonContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
+  try {
+    const token = await auth.currentUser?.getIdToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // ignore
+  }
+  return headers;
+};
 
 export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping' }> = ({
   initialSubTab = 'orders'
@@ -200,8 +217,9 @@ export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping'
 
   useEffect(() => {
     fetchStoreSettings().then(setSettings);
-    fetch(`/api/whatsapp/status?t=${Date.now()}`, { cache: 'no-store' })
-      .then((r) => r.json())
+    getAdminAuthHeaders()
+      .then((headers) => fetch(`/api/whatsapp/status?t=${Date.now()}`, { cache: 'no-store', headers }))
+      .then((r) => (r.ok ? r.json() : null))
       .then((st) => {
         if (st && st.status) {
           setWaBotStatus((prev) => {
@@ -234,8 +252,9 @@ export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping'
     if (subTab !== 'shipping') return;
     const pollWaStatus = () => {
       if (loadingWaConnect) return;
-      fetch(`/api/whatsapp/status?t=${Date.now()}`, { cache: 'no-store' })
-        .then((r) => r.json())
+      getAdminAuthHeaders()
+        .then((headers) => fetch(`/api/whatsapp/status?t=${Date.now()}`, { cache: 'no-store', headers }))
+        .then((r) => (r.ok ? r.json() : null))
         .then((st) => {
           if (st && st.status) {
             setWaBotStatus((prev) => {
@@ -1384,14 +1403,12 @@ export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping'
                     setTestingWhatsapp(true);
                     setWhatsappTestFeedback(null);
                     await saveStoreSettings(settings);
+                    const headers = await getAdminAuthHeaders(true);
                     const res = await fetch('/api/whatsapp/notify-order', {
                       method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
+                      headers,
                       body: JSON.stringify({
                         eventType: 'payment_approved',
-                        phone: settings.whatsappNotifyPhone || settings.whatsappSupport || '5534992166735',
-                        callmebotApiKey: settings.whatsappCallmebotApiKey,
-                        webhookUrl: settings.whatsappWebhookUrl,
                         order: {
                           id: 'TESTE-001',
                           customerName: 'Duelista de Teste',
@@ -1476,9 +1493,10 @@ export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping'
                       onClick={async () => {
                         setLoadingWaConnect(true);
                         try {
-                          const r = await fetch('/api/whatsapp/disconnect', { method: 'POST' });
+                          const headers = await getAdminAuthHeaders();
+                          const r = await fetch('/api/whatsapp/disconnect', { method: 'POST', headers });
                           const d = await r.json();
-                          setWaBotStatus(d);
+                          if (d && d.status) setWaBotStatus(d);
                         } finally {
                           setLoadingWaConnect(false);
                         }
@@ -1496,9 +1514,10 @@ export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping'
                         onClick={async () => {
                           setLoadingWaConnect(true);
                           try {
+                            const headers = await getAdminAuthHeaders(true);
                             const r = await fetch('/api/whatsapp/connect', {
                               method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
+                              headers,
                               body: JSON.stringify({
                                 usePairingCode: false,
                                 phoneNumber: settings.whatsappNotifyPhone || '5534992166735',
@@ -1522,9 +1541,10 @@ export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping'
                         onClick={async () => {
                           setLoadingWaConnect(true);
                           try {
+                            const headers = await getAdminAuthHeaders(true);
                             const r = await fetch('/api/whatsapp/connect', {
                               method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
+                              headers,
                               body: JSON.stringify({
                                 usePairingCode: true,
                                 phoneNumber: settings.whatsappNotifyPhone || '5534992166735',
@@ -1594,7 +1614,7 @@ export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping'
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1">
                   Seu WhatsApp p/ Receber Alertas (com DDD)
@@ -1608,30 +1628,8 @@ export const AdminStoreManager: React.FC<{ initialSubTab?: 'orders' | 'shipping'
                 />
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-400 block mb-1">
-                  CallMeBot API Key (Opcional)
-                </label>
-                <input
-                  type="text"
-                  value={settings.whatsappCallmebotApiKey || ''}
-                  onChange={(e) => setSettings({ ...settings, whatsappCallmebotApiKey: e.target.value })}
-                  placeholder="Opcional se usar o QR Code acima"
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-slate-300 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-400 block mb-1">
-                  Webhook URL Opcional (Z-API / Make / n8n)
-                </label>
-                <input
-                  type="text"
-                  value={settings.whatsappWebhookUrl || ''}
-                  onChange={(e) => setSettings({ ...settings, whatsappWebhookUrl: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white font-mono"
-                />
+              <div className="p-2.5 rounded-lg bg-slate-950/80 border border-emerald-500/30 text-[11px] text-slate-300 flex items-center">
+                Por segurança, chaves externas de CallMeBot e Webhooks são configuradas exclusivamente nas variáveis de ambiente do servidor (CALLMEBOT_API_KEY e WHATSAPP_WEBHOOK_URL) e nunca salvas no banco público.
               </div>
             </div>
           </div>

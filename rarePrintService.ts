@@ -6,6 +6,8 @@ import {
   setDoc, 
   updateDoc, 
   deleteDoc, 
+  query,
+  where,
   onSnapshot, 
   serverTimestamp 
 } from 'firebase/firestore';
@@ -322,14 +324,15 @@ export const subscribeUserVerificationRequests = (
     return () => {};
   }
 
-  const reqCol = collection(db, 'albumVerificationRequests');
-  return onSnapshot(reqCol, (snap) => {
+  const reqQuery = query(
+    collection(db, 'albumVerificationRequests'),
+    where('userId', '==', userId)
+  );
+  return onSnapshot(reqQuery, (snap) => {
     const list: AlbumVerificationRequest[] = [];
     snap.forEach((d) => {
       const data = d.data() as AlbumVerificationRequest;
-      if (data.userId === userId) {
-        list.push({ ...data, id: d.id });
-      }
+      list.push({ ...data, id: d.id });
     });
     list.sort((a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime());
     callback(list);

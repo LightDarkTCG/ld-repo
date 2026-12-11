@@ -98,28 +98,40 @@ export const LazyCardImage: React.FC<LazyCardImageProps> = React.memo(({
         </div>
       )}
 
-      {/* Native browser image rendering with native lazy loading and no-referrer */}
+      {/* Native browser image rendering with native lazy loading, no-referrer, and media protection */}
       {!hasError && src && (
-        <img
-          ref={(el) => {
-            imgRef.current = el;
-            if (el && el.complete && el.naturalWidth > 0 && !isLoaded) {
-              loadedImagesCache.add(src);
-              setIsLoaded(true);
-            }
-          }}
-          src={src}
-          alt={alt}
-          referrerPolicy="no-referrer"
-          onLoad={handleLoad}
-          onError={handleError}
-          loading={priority ? "eager" : "lazy"}
-          decoding="async"
-          {...(priority ? { fetchPriority: "high" as any } : { fetchPriority: "auto" as any })}
-          className={`${className} relative z-10 transition-opacity duration-150 ${
-            isLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
+        <>
+          <img
+            ref={(el) => {
+              imgRef.current = el;
+              if (el && el.complete && el.naturalWidth > 0 && !isLoaded) {
+                loadedImagesCache.add(src);
+                setIsLoaded(true);
+              }
+            }}
+            src={src}
+            alt={alt}
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onDragStart={(e) => e.preventDefault()}
+            onContextMenu={(e) => e.preventDefault()}
+            onLoad={handleLoad}
+            onError={handleError}
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            {...(priority ? { fetchPriority: "high" as any } : { fetchPriority: "auto" as any })}
+            className={`${className} card-art-protected relative z-10 transition-opacity duration-150 ${
+              isLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+          <div
+            aria-hidden="true"
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+            className="absolute inset-0 z-20 select-none pointer-events-none"
+          />
+        </>
       )}
     </div>
   );

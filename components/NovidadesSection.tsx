@@ -673,6 +673,11 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
               loop
               muted
               playsInline
+              controlsList="nodownload noplaybackrate"
+              disablePictureInPicture
+              disableRemotePlayback
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
             />
           ) : (
@@ -680,6 +685,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
               key={mainMedia.url}
               src={mainMedia.url}
               alt={product.title}
+              draggable={false}
+              onDragStart={(e) => e.preventDefault()}
+              onContextMenu={(e) => e.preventDefault()}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
             />
           )}

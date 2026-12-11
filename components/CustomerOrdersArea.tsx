@@ -165,7 +165,7 @@ export const CustomerOrdersArea: React.FC<CustomerOrdersAreaProps> = ({
       } else {
         setSearchFeedback({
           type: 'err',
-          text: 'Nenhuma compra ativa encontrada para este Código, CPF ou E-mail.'
+          text: 'Nenhuma compra ativa encontrada. Informe o código exato do pedido (LD-...) ou faça login com o e-mail usado na compra.'
         });
       }
     } catch {
@@ -263,7 +263,7 @@ export const CustomerOrdersArea: React.FC<CustomerOrdersAreaProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Código (LD-...), CPF ou E-mail..."
+                placeholder="Código exato do pedido (LD-...) ou e-mail logado..."
                 className="w-full bg-slate-950/90 border border-slate-700 focus:border-emerald-500 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none transition"
               />
             </div>

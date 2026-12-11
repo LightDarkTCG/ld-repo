@@ -24,6 +24,7 @@ import { TournamentManager } from './components/TournamentManager';
 import { AdminPanel } from './components/AdminPanel';
 import { LoreView } from './components/LoreView';
 import { LorePortalTransition } from './components/LorePortalTransition';
+import { TournamentPortalTransition } from './components/TournamentPortalTransition';
 import { compareCardCodes } from './deckUtils';
 import { db, storage, readBrowserCache, writeBrowserCache } from './firebase';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -40,6 +41,8 @@ import { DuelBotModal } from './duel-bot/DuelBotModal';
 import { GuidedTutorialMatchModal } from './components/GuidedTutorialMatchModal';
 import { NavbarSpotifyMicroPlayer } from './components/SpotifySoundtrackSection';
 import { useSectionNewIndicators } from './hooks/useSectionNewIndicators';
+import { usePlayerNotifications } from './hooks/usePlayerNotifications';
+import { PlayerNotificationsBell } from './components/PlayerNotificationsBell';
 import { downloadPresentationGuidePdf } from './utils/presentationPdfGenerator';
 import {
   useThemeTextures,
@@ -1537,6 +1540,11 @@ export default function App() {
     };
   }, [isUserMenuOpen]);
   const [isTournamentOpen, setIsTournamentOpen] = useState(false);
+  const [isTournamentPortalActive, setIsTournamentPortalActive] = useState(false);
+  const openTournamentWithPortal = () => {
+    if (isTournamentOpen || isTournamentPortalActive) return;
+    setIsTournamentPortalActive(true);
+  };
   const [activeTournamentId, setActiveTournamentId] = useState<string | undefined>(undefined);
   const [isChampionshipHistoryOpen, setIsChampionshipHistoryOpen] = useState(false);
   const [isUserProfileOpen, setIsUserProfileOpen] = useState(false);
@@ -1547,6 +1555,32 @@ export default function App() {
     setTargetUserProfile(profile || null);
     setUserProfileInitialTab(tab);
     setIsUserProfileOpen(true);
+  };
+
+  const {
+    notifications: playerNotifications,
+    unreadCount: playerUnreadCount,
+    isUnread: isPlayerNotificationUnread,
+    markAsRead: markPlayerNotificationRead,
+    markAllAsRead: markAllPlayerNotificationsRead,
+  } = usePlayerNotifications(user);
+
+  const handleOpenNotificationTournament = (tournamentId: string) => {
+    setIsMenuOpen(false);
+    setIsUserMenuOpen(false);
+    markSectionSeen('torneio');
+    setActiveTournamentId(tournamentId);
+    setIsTournamentOpen(true);
+  };
+
+  const handleOpenNotificationListing = (listingId: string) => {
+    setIsMenuOpen(false);
+    setIsUserMenuOpen(false);
+    markSectionSeen('mercado');
+    setStoreInitialOrderId(null);
+    setStoreInitialTab('vitrine');
+    setStoreInitialListingId(listingId);
+    setIsBuyModalOpen(true);
   };
   const [adminMode, setAdminMode] = useState<'none' | 'home' | 'catalog' | 'master' | 'store' | 'raffle'>('none');
   const [selectedType, setSelectedType] = useState<string | null>(null);
@@ -1821,8 +1855,8 @@ export default function App() {
   }, [openRaffleSignal, markSectionSeen]);
 
   useEffect(() => {
-    if (isTournamentOpen) markSectionSeen('torneio');
-  }, [isTournamentOpen, markSectionSeen]);
+    if (isTournamentOpen || isTournamentPortalActive) markSectionSeen('torneio');
+  }, [isTournamentOpen, isTournamentPortalActive, markSectionSeen]);
 
   useEffect(() => {
     if (isLoreOpen || isLorePortalActive) markSectionSeen('lore');
@@ -2118,12 +2152,37 @@ export default function App() {
     const handleContext = (e: MouseEvent) => {
       e.preventDefault();
     };
-    
+
+    const handleDragStart = (e: DragEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-allow-media-drag="true"]')) return;
+      const tag = target.tagName;
+      if (tag === 'IMG' || tag === 'VIDEO' || target.closest('img, video')) {
+        e.preventDefault();
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isAdmin) return;
+      const ctrlOrMeta = e.ctrlKey || e.metaKey;
+      if (!ctrlOrMeta) return;
+      const key = e.key.toLowerCase();
+      // Block browser "Save Page" (Ctrl+S) and "View Source" (Ctrl+U) shortcuts
+      if (key === 's' || key === 'u') {
+        e.preventDefault();
+      }
+    };
+
     document.addEventListener('contextmenu', handleContext);
+    document.addEventListener('dragstart', handleDragStart);
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('contextmenu', handleContext);
+      document.removeEventListener('dragstart', handleDragStart);
+      document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [isAdmin]);
 
   const [fetchedVideos, setFetchedVideos] = useState<string[]>(() => {
     return readBrowserCache<string[]>('ld_cache_homeVideos_v2') || [];
@@ -2426,6 +2485,11 @@ export default function App() {
         onPortalPeak={() => setIsLoreOpen(true)}
         onComplete={() => setIsLorePortalActive(false)}
       />
+      <TournamentPortalTransition
+        active={isTournamentPortalActive}
+        onPortalPeak={() => setIsTournamentOpen(true)}
+        onComplete={() => setIsTournamentPortalActive(false)}
+      />
       {isLoreOpen && (
         <LoreView
           onClose={closeCurrentModal}
@@ -2727,6 +2791,7 @@ export default function App() {
 
                 <button
                   type="button"
+                  data-tour-id="tour-btn-sorteio"
                   onClick={() => {
                     markSectionSeen('sorteio');
                     setOpenRaffleSignal((n) => n + 1);
@@ -2756,7 +2821,7 @@ export default function App() {
                   data-tour-id="tour-btn-torneio"
                   onClick={() => {
                     markSectionSeen('torneio');
-                    setIsTournamentOpen(true);
+                    openTournamentWithPortal();
                   }}
                   title={sectionHasNew.torneio ? 'Novidades em Torneios' : 'Abrir Torneios'}
                   className={`px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] border-b-2 border-transparent hover:border-[#c8a252]/75 transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
@@ -2784,10 +2849,21 @@ export default function App() {
                 </button>
               </div>
 
-              {/* LINHA DE BAIXO: Tutorial, Catálogo, Lore, Efeito (só raio), Música (Play/Pause + segurar) */}
+              {/* LINHA DE BAIXO: Conheça o Site, Tutorial, Catálogo, Lore, Efeito (só raio), Música (Play/Pause + segurar) */}
               <div className="flex items-center justify-end gap-1.5 lg:gap-2">
                 <button
                   type="button"
+                  data-tour-id="tour-btn-conheca"
+                  onClick={() => openTourAtSlide(0)}
+                  className="px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] text-[#e6decb] hover:text-[#f0d27a] border-b-2 border-transparent hover:border-[#c8a252]/75 transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  title="Abrir apresentação guiada da Blair (Conheça o Site)"
+                >
+                  <Compass size={13} className="text-[#c8a252]" /> Conheça o Site
+                </button>
+
+                <button
+                  type="button"
+                  data-tour-id="tour-btn-tutorial"
                   onClick={() => setIsTutorialMatchOpen(true)}
                   className="px-2.5 py-1 text-[11px] font-cinzel font-bold uppercase tracking-[0.09em] text-[#f5dc93] hover:text-[#fff1c2] border-b-2 border-[#c8a252]/70 hover:border-[#f0d27a] transition-all duration-150 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   title="Partida Tutorial Guiada para Novatos (Tipos de Cartas, Campo e Combate)"
@@ -2849,8 +2925,20 @@ export default function App() {
               </div>
             </div>
 
-            {/* Menu de Usuário à extrema direita (inclui Cartas Populares, Conta e opções de perfil/admin) */}
-            <div ref={userMenuRef} data-tour-id="tour-btn-conta" className="relative pl-3 border-l border-[#c8a252]/25 shrink-0">
+            {/* Notificações do Jogador + Menu de Usuário à extrema direita */}
+            <div className="flex items-center gap-2 pl-3 border-l border-[#c8a252]/25 shrink-0">
+              {user && (
+                <PlayerNotificationsBell
+                  notifications={playerNotifications}
+                  unreadCount={playerUnreadCount}
+                  isUnread={isPlayerNotificationUnread}
+                  onMarkAsRead={markPlayerNotificationRead}
+                  onMarkAllAsRead={markAllPlayerNotificationsRead}
+                  onOpenTournament={handleOpenNotificationTournament}
+                  onOpenMarketplaceListing={handleOpenNotificationListing}
+                />
+              )}
+              <div ref={userMenuRef} data-tour-id="tour-btn-conta" className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setIsUserMenuOpen((prev) => !prev)}
@@ -3067,19 +3155,6 @@ export default function App() {
                     <span>Manual de Regras</span>
                   </button>
 
-                  <button
-                    type="button"
-                    data-tour-id="tour-btn-conheca"
-                    onClick={() => {
-                      setIsUserMenuOpen(false);
-                      openTourAtSlide(0);
-                    }}
-                    className="px-3 py-2 text-left text-xs text-[#dfd4be] hover:text-[#fdf4df] hover:bg-[#c8a252]/15 flex items-center gap-2 transition cursor-pointer"
-                  >
-                    <Compass size={14} className="text-[#e8c367]" />
-                    <span>Conheça o Site (Tour Blair)</span>
-                  </button>
-
                   {isAdmin && (
                     <>
                       <div className="border-t border-[#c8a252]/20 my-1" />
@@ -3146,6 +3221,7 @@ export default function App() {
                   )}
                 </div>
               )}
+              </div>
             </div>
           </div>
 
@@ -3156,6 +3232,18 @@ export default function App() {
               compact
               isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen}
             />
+            {user && (
+              <PlayerNotificationsBell
+                compact
+                notifications={playerNotifications}
+                unreadCount={playerUnreadCount}
+                isUnread={isPlayerNotificationUnread}
+                onMarkAsRead={markPlayerNotificationRead}
+                onMarkAllAsRead={markAllPlayerNotificationsRead}
+                onOpenTournament={handleOpenNotificationTournament}
+                onOpenMarketplaceListing={handleOpenNotificationListing}
+              />
+            )}
             <button
               type="button"
               onClick={() => {
@@ -3270,8 +3358,8 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       markSectionSeen('torneio');
-                      setIsTournamentOpen(true);
                       setIsMenuOpen(false);
+                      openTournamentWithPortal();
                     }}
                     className={`w-full py-2.5 px-2 text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-between gap-2 text-left ${
                       sectionHasNew.torneio
@@ -3295,6 +3383,13 @@ export default function App() {
                     className="w-full py-2.5 px-2 text-[#f5ecda] hover:text-[#e8c367] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2.5 text-left"
                   >
                     <Layers size={15} className="text-[#c8a252]" /> Deck Builder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setIsMenuOpen(false); openTourAtSlide(0); }}
+                    className="w-full py-2.5 px-2 text-[#f5ecda] hover:text-[#e8c367] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2.5 text-left"
+                  >
+                    <Compass size={15} className="text-[#c8a252]" /> Conheça o Site
                   </button>
                   <button
                     type="button"
@@ -3361,28 +3456,16 @@ export default function App() {
                     <Flame size={14} className="text-[#e8c367]" /> Cartas Populares (Meta)
                   </button>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      className="bg-[#141019] hover:bg-[#1e1826] text-[#dfd4be] px-3 py-2 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 border border-[#c8a252]/25"
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        document.getElementById('manual-regras')?.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                    >
-                      <BookOpen size={13} className="text-[#c8a252]" /> Manual
-                    </button>
-                    <button
-                      type="button"
-                      className="bg-[#141019] hover:bg-[#1e1826] text-[#f0d592] px-3 py-2 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 border border-[#c8a252]/30"
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        openTourAtSlide(0);
-                      }}
-                    >
-                      <Compass size={13} className="text-[#e8c367]" /> Tour Blair
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="bg-[#141019] hover:bg-[#1e1826] text-[#dfd4be] px-3 py-2 rounded-[3px] text-[11px] font-cinzel font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 border border-[#c8a252]/25"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      document.getElementById('manual-regras')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  >
+                    <BookOpen size={13} className="text-[#c8a252]" /> Manual de Regras
+                  </button>
                 </div>
 
                 {!user ? (
@@ -3579,6 +3662,8 @@ export default function App() {
                 preload="metadata"
                 controlsList="nodownload noplaybackrate"
                 disablePictureInPicture
+                disableRemotePlayback
+                draggable={false}
                 onContextMenu={(e) => e.preventDefault()}
                 onEnded={() => {
                   if (!activeVid.duration && backgroundVideos.length > 1) {

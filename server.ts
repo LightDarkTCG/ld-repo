@@ -1,5 +1,7 @@
 import express from 'express';
 import crypto from 'crypto';
+import dns from 'dns/promises';
+import net from 'net';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -17,6 +19,173 @@ const __dirname = path.dirname(__filename);
 
 const mode = process.env.NODE_ENV || 'development';
 const env = loadEnv(mode, __dirname, '');
+
+const ADMIN_EMAIL = 'viniciuspdiasuzumaki@gmail.com';
+const DEFAULT_STORE_WHATSAPP_PHONE = '5534992166735';
+const MAX_PROXY_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
+  'i.imgur.com',
+  'imgur.com',
+  'drive.google.com',
+  'drive.usercontent.google.com',
+  'lh3.googleusercontent.com',
+  'firebasestorage.googleapis.com',
+  'storage.googleapis.com',
+  'res.cloudinary.com',
+  'cdn.discordapp.com',
+  'media.discordapp.net'
+]);
+
+const loadFirebaseApiKey = (): string => {
+  try {
+    const cfgPath = path.join(__dirname, 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+      if (parsed?.apiKey) return String(parsed.apiKey).trim();
+    }
+  } catch {
+    // ignore
+  }
+  return String(process.env.VITE_FIREBASE_API_KEY || env.VITE_FIREBASE_API_KEY || '').trim();
+};
+
+const FIREBASE_WEB_API_KEY = loadFirebaseApiKey();
+const verifiedAdminTokenCache = new Map<string, number>();
+
+const verifyFirebaseAdminRequest = async (req: express.Request): Promise<boolean> => {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (!authHeader.startsWith('Bearer ')) return false;
+  const idToken = authHeader.slice('Bearer '.length).trim();
+  if (!idToken || idToken.length > 4096 || !FIREBASE_WEB_API_KEY) return false;
+
+  const tokenHash = crypto.createHash('sha256').update(idToken).digest('hex');
+  const cachedExp = verifiedAdminTokenCache.get(tokenHash);
+  const now = Date.now();
+  if (cachedExp && cachedExp > now) {
+    return true;
+  }
+
+  try {
+    const lookupRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken })
+      }
+    );
+    if (!lookupRes.ok) return false;
+    const data: any = await lookupRes.json();
+    const user = Array.isArray(data?.users) ? data.users[0] : null;
+    const email = String(user?.email || '').trim().toLowerCase();
+    if (email !== ADMIN_EMAIL) return false;
+
+    verifiedAdminTokenCache.set(tokenHash, now + 60_000);
+    if (verifiedAdminTokenCache.size > 200) {
+      for (const [k, exp] of verifiedAdminTokenCache.entries()) {
+        if (exp <= now) verifiedAdminTokenCache.delete(k);
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const isPrivateOrReservedIp = (ip: string): boolean => {
+  const cleaned = ip.toLowerCase().trim();
+  if (net.isIPv4(cleaned)) {
+    const parts = cleaned.split('.').map(Number);
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (net.isIPv6(cleaned)) {
+    if (cleaned === '::1' || cleaned === '::') return true;
+    if (cleaned.startsWith('fc') || cleaned.startsWith('fd')) return true;
+    if (cleaned.startsWith('fe8') || cleaned.startsWith('fe9') || cleaned.startsWith('fea') || cleaned.startsWith('feb')) return true;
+    if (cleaned.startsWith('::ffff:')) {
+      return isPrivateOrReservedIp(cleaned.slice('::ffff:'.length));
+    }
+    return false;
+  }
+  return true;
+};
+
+const isAllowedImageProxyHost = (hostname: string): boolean => {
+  const host = hostname.toLowerCase();
+  if (ALLOWED_IMAGE_PROXY_HOSTS.has(host)) return true;
+  if (host.endsWith('.googleusercontent.com')) return true;
+  if (host.endsWith('.firebasestorage.app')) return true;
+  return false;
+};
+
+const validateSafePublicHttpsUrl = async (
+  rawUrl: string,
+  requireImageHostAllowlist: boolean
+): Promise<URL | null> => {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    const host = parsed.hostname.toLowerCase();
+    if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+      return null;
+    }
+    if (requireImageHostAllowlist && !isAllowedImageProxyHost(host)) {
+      return null;
+    }
+    if (net.isIP(host)) {
+      if (isPrivateOrReservedIp(host)) return null;
+      return parsed;
+    }
+    const resolved = await dns.lookup(host, { all: true });
+    if (!resolved || resolved.length === 0) return null;
+    if (resolved.some((entry) => isPrivateOrReservedIp(entry.address))) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+const sanitizeCheckoutOriginUrl = (rawOrigin: unknown): string => {
+  const fallback = 'https://lightdark.com.br';
+  const raw = String(rawOrigin || '').trim();
+  if (!raw) return fallback;
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    if (parsed.protocol === 'https:' && host && !net.isIP(host)) {
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+    if (parsed.protocol === 'http:' && (host === 'localhost' || host === '127.0.0.1')) {
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const notifyRateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const checkNotifyRateLimit = (ip: string): boolean => {
+  const now = Date.now();
+  const entry = notifyRateLimitMap.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    notifyRateLimitMap.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    return true;
+  }
+  if (entry.count >= 12) return false;
+  entry.count += 1;
+  return true;
+};
 
 const getMpAccessToken = (): string => {
   return (
@@ -105,6 +274,14 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'geolocation=(), payment=()');
+    next();
+  });
+
   app.use(express.json({ limit: '5mb' }));
 
   // Health & Config Check
@@ -160,6 +337,13 @@ async function startServer() {
       if (wantsPublish && !verifiedUser) {
         res.status(401).json({
           error: 'Autenticação necessária para transmitir vídeo ou áudio nesta sala.'
+        });
+        return;
+      }
+
+      if (requestedRole === 'admin' && verifiedUser?.email !== ADMIN_EMAIL) {
+        res.status(403).json({
+          error: 'Apenas o administrador pode transmitir com a função admin.'
         });
         return;
       }
@@ -250,35 +434,94 @@ async function startServer() {
     }
   });
 
-  // Card Image Proxy for Canvas / PDF generation (avoids Imgur Referer/CORS blocks)
+  // Card Image Proxy for Canvas / Deck export (strict host allowlist, DNS check, MIME & size limits)
   app.get('/api/image-proxy', async (req, res) => {
     const rawUrl = String(req.query.url || '').trim();
-    if (!rawUrl || (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://'))) {
+    if (!rawUrl || rawUrl.length > 2048) {
       res.status(400).send('Invalid URL');
       return;
     }
 
     try {
-      const upstream = await fetch(rawUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
-          'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
-        },
-        referrerPolicy: 'no-referrer'
-      });
-
-      if (!upstream.ok) {
-        res.status(upstream.status).send('Failed to fetch upstream image');
+      let currentUrl = await validateSafePublicHttpsUrl(rawUrl, true);
+      if (!currentUrl) {
+        res.status(403).send('Image host not permitted');
         return;
       }
 
-      const contentType = upstream.headers.get('content-type') || 'image/png';
+      let upstream: globalThis.Response | null = null;
+      for (let hop = 0; hop < 3; hop++) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        try {
+          upstream = await fetch(currentUrl.toString(), {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+              'Accept': 'image/avif,image/webp,image/apng,image/png,image/jpeg,image/gif,*/*;q=0.5'
+            },
+            referrerPolicy: 'no-referrer',
+            redirect: 'manual',
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(timeout);
+        }
+
+        if (upstream.status >= 300 && upstream.status < 400) {
+          const location = upstream.headers.get('location');
+          if (!location) {
+            res.status(400).send('Invalid redirect');
+            return;
+          }
+          const nextUrlStr = new URL(location, currentUrl).toString();
+          const validatedNext = await validateSafePublicHttpsUrl(nextUrlStr, true);
+          if (!validatedNext) {
+            res.status(403).send('Redirect target not permitted');
+            return;
+          }
+          currentUrl = validatedNext;
+          upstream = null;
+          continue;
+        }
+        break;
+      }
+
+      if (!upstream || !upstream.ok) {
+        res.status(upstream?.status || 502).send('Failed to fetch upstream image');
+        return;
+      }
+
+      const contentType = (upstream.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
+      const allowedMimeTypes = new Set([
+        'image/png',
+        'image/jpeg',
+        'image/jpg',
+        'image/webp',
+        'image/gif',
+        'image/avif'
+      ]);
+      if (!allowedMimeTypes.has(contentType)) {
+        res.status(415).send('Unsupported media type');
+        return;
+      }
+
+      const declaredLength = Number(upstream.headers.get('content-length') || '0');
+      if (declaredLength > MAX_PROXY_IMAGE_BYTES) {
+        res.status(413).send('Image too large');
+        return;
+      }
+
       const arrayBuffer = await upstream.arrayBuffer();
+      if (arrayBuffer.byteLength > MAX_PROXY_IMAGE_BYTES) {
+        res.status(413).send('Image too large');
+        return;
+      }
+
       res.setHeader('Content-Type', contentType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=86400');
-      res.setHeader('Access-Control-Allow-Origin', '*');
       res.send(Buffer.from(arrayBuffer));
-    } catch (err) {
+    } catch {
       res.status(500).send('Proxy error');
     }
   });
@@ -349,22 +592,28 @@ async function startServer() {
       } = req.body || {};
 
       const numericAmount = Number(Number(amount).toFixed(2));
-      if (!numericAmount || numericAmount <= 0) {
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > 50000) {
         res.status(400).json({ error: 'Valor do pedido inválido para geração do PIX.' });
         return;
       }
 
+      const cleanOrderId = String(orderId || '').trim();
+      if (cleanOrderId && !/^[A-Za-z0-9_-]{3,40}$/.test(cleanOrderId)) {
+        res.status(400).json({ error: 'Identificador de pedido inválido.' });
+        return;
+      }
+
       const cleanCpf = String(payerCpf || '').replace(/\D/g, '');
-      const nameParts = String(payerName || 'Cliente Light Dark').trim().split(/\s+/);
+      const nameParts = String(payerName || 'Cliente Light Dark').trim().slice(0, 120).split(/\s+/);
       const firstName = nameParts[0] || 'Cliente';
       const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'TCG';
-      const email = String(payerEmail || '').trim() || 'comprador@lightdark.com.br';
+      const email = String(payerEmail || '').trim().slice(0, 160) || 'comprador@lightdark.com.br';
 
       const payload: any = {
         transaction_amount: numericAmount,
-        description: String(description || `Pedido #${orderId} - Light Dark TCG`).slice(0, 250),
+        description: String(description || `Pedido #${cleanOrderId || 'LD'} - Light Dark TCG`).slice(0, 250),
         payment_method_id: 'pix',
-        external_reference: String(orderId || `LD-${Date.now()}`),
+        external_reference: cleanOrderId || `LD-${Date.now()}`,
         payer: {
           email,
           first_name: firstName,
@@ -380,7 +629,7 @@ async function startServer() {
         }
       };
 
-      const idempotencyKey = `pix_${orderId || 'order'}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const idempotencyKey = `pix_${cleanOrderId || 'order'}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
       const mpResponse = await fetch('https://api.mercadopago.com/v1/payments', {
         method: 'POST',
@@ -399,10 +648,7 @@ async function startServer() {
           mpData?.cause?.[0]?.description ||
           mpData?.message ||
           'Não foi possível gerar o QR Code PIX no Mercado Pago.';
-        res.status(mpResponse.status).json({
-          error: detail,
-          details: mpData
-        });
+        res.status(mpResponse.status).json({ error: detail });
         return;
       }
 
@@ -420,7 +666,7 @@ async function startServer() {
     } catch (err: any) {
       console.error('Erro ao criar pagamento PIX Mercado Pago:', err);
       res.status(500).json({
-        error: err.message || 'Erro interno ao comunicar com o Mercado Pago.'
+        error: 'Erro interno ao comunicar com o Mercado Pago.'
       });
     }
   });
@@ -443,31 +689,46 @@ async function startServer() {
         originUrl
       } = req.body || {};
 
-      if (!Array.isArray(items) || items.length === 0) {
-        res.status(400).json({ error: 'O carrinho está vazio.' });
+      if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
+        res.status(400).json({ error: 'O carrinho é inválido ou excede o limite de itens.' });
         return;
       }
 
-      const discountRatio = Number(discountAmount) > 0
-        ? Math.max(0, 1 - Number(discountAmount) / items.reduce((acc: number, it: any) => acc + (Number(it.unitPrice) * Number(it.quantity || 1)), 0))
-        : 1;
+      const cleanOrderId = String(orderId || '').trim();
+      if (cleanOrderId && !/^[A-Za-z0-9_-]{3,40}$/.test(cleanOrderId)) {
+        res.status(400).json({ error: 'Identificador de pedido inválido.' });
+        return;
+      }
+
+      const subtotal = items.reduce(
+        (acc: number, it: any) =>
+          acc + Math.max(0, Number(it.unitPrice) || 0) * Math.max(1, Math.min(99, Number(it.quantity) || 1)),
+        0
+      );
+      if (!Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 50000) {
+        res.status(400).json({ error: 'Valor total do carrinho inválido.' });
+        return;
+      }
+
+      const numericDiscount = Math.max(0, Math.min(subtotal, Number(discountAmount) || 0));
+      const discountRatio = numericDiscount > 0 ? Math.max(0, 1 - numericDiscount / subtotal) : 1;
 
       const mpItems = items.map((item: any, idx: number) => ({
-        id: String(item.id || `item-${idx + 1}`),
+        id: String(item.id || `item-${idx + 1}`).slice(0, 80),
         title: String(item.title || 'Produto Light Dark TCG').slice(0, 250),
         description: String(item.variationName ? `${item.title} - ${item.variationName}` : item.title).slice(0, 250),
-        picture_url: item.imageUrl || undefined,
+        picture_url: typeof item.imageUrl === 'string' && item.imageUrl.startsWith('https://') ? item.imageUrl.slice(0, 500) : undefined,
         category_id: 'games',
-        quantity: Math.max(1, Number(item.quantity) || 1),
+        quantity: Math.max(1, Math.min(99, Number(item.quantity) || 1)),
         currency_id: 'BRL',
         unit_price: Number(Math.max(0.5, Number(item.unitPrice) * discountRatio).toFixed(2))
       }));
 
-      const numericShipping = Number(Number(shippingCost || 0).toFixed(2));
+      const numericShipping = Number(Math.max(0, Math.min(5000, Number(shippingCost || 0))).toFixed(2));
       if (numericShipping > 0) {
         mpItems.push({
           id: 'frete-envio',
-          title: `Frete e Envio (${payer?.shippingMethodName || 'Correios'})`,
+          title: `Frete e Envio (${String(payer?.shippingMethodName || 'Correios').slice(0, 80)})`,
           description: 'Custo de envio do pedido',
           picture_url: undefined,
           category_id: 'shipping',
@@ -477,21 +738,21 @@ async function startServer() {
         });
       }
 
-      const baseUrl = String(originUrl || 'https://lightdark.com.br').replace(/\/+$/, '');
+      const baseUrl = sanitizeCheckoutOriginUrl(originUrl);
       const cleanCpf = String(payer?.cpf || '').replace(/\D/g, '');
       const cleanCep = String(payer?.cep || '').replace(/\D/g, '');
-      const nameParts = String(payer?.name || 'Cliente Light Dark').trim().split(/\s+/);
+      const nameParts = String(payer?.name || 'Cliente Light Dark').trim().slice(0, 120).split(/\s+/);
       const firstName = nameParts[0] || 'Cliente';
       const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'TCG';
 
       const preferencePayload: any = {
         items: mpItems,
-        external_reference: String(orderId || `LD-${Date.now()}`),
+        external_reference: cleanOrderId || `LD-${Date.now()}`,
         statement_descriptor: 'LIGHTDARKTCG',
         payer: {
           name: firstName,
           surname: lastName,
-          email: String(payer?.email || 'comprador@lightdark.com.br').trim(),
+          email: String(payer?.email || 'comprador@lightdark.com.br').trim().slice(0, 160),
           ...(cleanCpf.length === 11
             ? {
                 identification: {
@@ -504,16 +765,16 @@ async function startServer() {
             ? {
                 address: {
                   zip_code: cleanCep,
-                  street_name: String(payer?.street || ''),
+                  street_name: String(payer?.street || '').slice(0, 160),
                   street_number: Number(String(payer?.number || '0').replace(/\D/g, '')) || 0
                 }
               }
             : {})
         },
         back_urls: {
-          success: `${baseUrl}/?mp_order=${encodeURIComponent(String(orderId || ''))}&mp_status=approved`,
-          failure: `${baseUrl}/?mp_order=${encodeURIComponent(String(orderId || ''))}&mp_status=failure`,
-          pending: `${baseUrl}/?mp_order=${encodeURIComponent(String(orderId || ''))}&mp_status=pending`
+          success: `${baseUrl}/?mp_order=${encodeURIComponent(cleanOrderId)}&mp_status=approved`,
+          failure: `${baseUrl}/?mp_order=${encodeURIComponent(cleanOrderId)}&mp_status=failure`,
+          pending: `${baseUrl}/?mp_order=${encodeURIComponent(cleanOrderId)}&mp_status=pending`
         },
         auto_return: 'approved'
       };
@@ -534,10 +795,7 @@ async function startServer() {
           mpData?.cause?.[0]?.description ||
           mpData?.message ||
           'Erro ao gerar link de Checkout no Mercado Pago.';
-        res.status(mpResponse.status).json({
-          error: detail,
-          details: mpData
-        });
+        res.status(mpResponse.status).json({ error: detail });
         return;
       }
 
@@ -549,7 +807,7 @@ async function startServer() {
     } catch (err: any) {
       console.error('Erro ao criar preferência Mercado Pago:', err);
       res.status(500).json({
-        error: err.message || 'Erro interno ao criar preferência no Mercado Pago.'
+        error: 'Erro interno ao criar preferência no Mercado Pago.'
       });
     }
   });
@@ -647,19 +905,28 @@ async function startServer() {
     }
   });
 
-  // 5. Self-Hosted Direct WhatsApp Connection (QR Code / Pairing Code)
-  app.get('/api/whatsapp/status', (_req, res) => {
+  // 5. Self-Hosted Direct WhatsApp Connection (Admin-Only Authenticated Endpoints)
+  app.get('/api/whatsapp/status', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    if (!(await verifyFirebaseAdminRequest(req))) {
+      res.status(403).json({ error: 'Acesso restrito ao administrador.' });
+      return;
+    }
     res.json(getWhatsAppBotStatus());
   });
 
   app.post('/api/whatsapp/connect', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    if (!(await verifyFirebaseAdminRequest(req))) {
+      res.status(403).json({ error: 'Acesso restrito ao administrador.' });
+      return;
+    }
     try {
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       const { usePairingCode, phoneNumber, forceReset } = req.body || {};
+      const cleanPhone = String(phoneNumber || DEFAULT_STORE_WHATSAPP_PHONE).replace(/\D/g, '');
       await startWhatsAppBot({
         usePairingCode: Boolean(usePairingCode),
-        phoneNumber: String(phoneNumber || '5534992166735'),
+        phoneNumber: cleanPhone || DEFAULT_STORE_WHATSAPP_PHONE,
         forceReset: Boolean(forceReset)
       });
 
@@ -673,38 +940,61 @@ async function startServer() {
       }
 
       res.json(getWhatsAppBotStatus());
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Erro ao iniciar conexão WhatsApp.' });
+    } catch {
+      res.status(500).json({ error: 'Erro ao iniciar conexão WhatsApp.' });
     }
   });
 
-  app.post('/api/whatsapp/disconnect', async (_req, res) => {
+  app.post('/api/whatsapp/disconnect', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    if (!(await verifyFirebaseAdminRequest(req))) {
+      res.status(403).json({ error: 'Acesso restrito ao administrador.' });
+      return;
+    }
     await disconnectWhatsAppBot(true);
     res.json(getWhatsAppBotStatus());
   });
 
   // 6. Automatic WhatsApp Notification on New Order / Approved Payment
+  // Security: target phone, CallMeBot key, and Webhook URL are strictly server-controlled (never accepted from client body).
   app.post('/api/whatsapp/notify-order', async (req, res) => {
     try {
-      const {
-        order,
-        eventType,
-        phone,
-        callmebotApiKey,
-        webhookUrl
-      } = req.body || {};
+      const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+        .split(',')[0]
+        .trim();
+      if (!checkNotifyRateLimit(clientIp)) {
+        res.status(429).json({ error: 'Muitas solicitações. Aguarde alguns minutos.' });
+        return;
+      }
 
+      const { order, eventType } = req.body || {};
       if (!order || !order.id) {
         res.status(400).json({ error: 'Dados do pedido ausentes.' });
         return;
       }
 
-      const itemsText = Array.isArray(order.items)
-        ? order.items
-            .map((it: any) => `• ${it.quantity}x ${it.title}${it.variationName ? ` (${it.variationName})` : ''}`)
-            .join('\n')
-        : '';
+      const orderIdStr = String(order.id).trim();
+      const isAdminCaller = await verifyFirebaseAdminRequest(req);
+      if (orderIdStr === 'TESTE-001') {
+        if (!isAdminCaller) {
+          res.status(403).json({ error: 'Apenas o administrador pode disparar alertas de teste.' });
+          return;
+        }
+      } else if (!/^LD-\d{8}-[A-Za-z0-9]{4,12}$/.test(orderIdStr)) {
+        res.status(400).json({ error: 'Código do pedido inválido.' });
+        return;
+      }
+
+      const numericTotal = Number(order.totalAmount || 0);
+      if (!Number.isFinite(numericTotal) || numericTotal <= 0 || numericTotal > 50000) {
+        res.status(400).json({ error: 'Valor do pedido inválido.' });
+        return;
+      }
+
+      const safeItems = Array.isArray(order.items) ? order.items.slice(0, 50) : [];
+      const itemsText = safeItems
+        .map((it: any) => `• ${Math.max(1, Math.min(99, Number(it.quantity) || 1))}x ${String(it.title || '').slice(0, 120)}${it.variationName ? ` (${String(it.variationName).slice(0, 80)})` : ''}`)
+        .join('\n');
 
       const addr = order.shippingAddress || {};
       const header =
@@ -714,16 +1004,16 @@ async function startServer() {
 
       const bonusesText =
         Array.isArray(order.unlockedBonusesSummary) && order.unlockedBonusesSummary.length > 0
-          ? order.unlockedBonusesSummary.map((b: string) => `• ${b}`).join('\n')
+          ? order.unlockedBonusesSummary.slice(0, 20).map((b: string) => `• ${String(b).slice(0, 140)}`).join('\n')
           : '';
 
       const message = [
         header,
-        `📦 *Pedido:* #${order.id}`,
-        `👤 *Cliente:* ${order.customerName || ''} (Tel: ${order.customerPhone || ''})`,
-        `💰 *Total:* R$ ${Number(order.totalAmount || 0).toFixed(2).replace('.', ',')} (${order.paymentMethod === 'pix' ? 'PIX' : 'Cartão/MP'})`,
-        `🚚 *Frete:* ${order.shippingMethodName || 'Correios'}`,
-        `📍 *Destino:* ${addr.street || ''}, ${addr.number || ''} - ${addr.city || ''}/${addr.state || ''} (CEP: ${addr.cep || ''})`,
+        `📦 *Pedido:* #${orderIdStr}`,
+        `👤 *Cliente:* ${String(order.customerName || '').slice(0, 120)} (Tel: ${String(order.customerPhone || '').slice(0, 30)})`,
+        `💰 *Total:* R$ ${numericTotal.toFixed(2).replace('.', ',')} (${order.paymentMethod === 'pix' ? 'PIX' : 'Cartão/MP'})`,
+        `🚚 *Frete:* ${String(order.shippingMethodName || 'Correios').slice(0, 80)}`,
+        `📍 *Destino:* ${String(addr.street || '').slice(0, 120)}, ${String(addr.number || '').slice(0, 20)} - ${String(addr.city || '').slice(0, 80)}/${String(addr.state || '').slice(0, 10)} (CEP: ${String(addr.cep || '').slice(0, 15)})`,
         itemsText ? `\n🃏 *Itens:*\n${itemsText}` : '',
         bonusesText ? `\n🎁 *Bônus Liberados:*\n${bonusesText}` : ''
       ]
@@ -732,11 +1022,12 @@ async function startServer() {
 
       const results: Record<string, any> = {};
 
+      // Strictly read destination and secrets from server environment variables
       const targetPhone = String(
-        phone || process.env.WHATSAPP_NOTIFY_PHONE || env.WHATSAPP_NOTIFY_PHONE || '5534992166735'
+        process.env.WHATSAPP_NOTIFY_PHONE || env.WHATSAPP_NOTIFY_PHONE || DEFAULT_STORE_WHATSAPP_PHONE
       ).replace(/\D/g, '');
-      const targetApiKey = String(callmebotApiKey || process.env.CALLMEBOT_API_KEY || env.CALLMEBOT_API_KEY || '').trim();
-      const targetWebhook = String(webhookUrl || process.env.WHATSAPP_WEBHOOK_URL || env.WHATSAPP_WEBHOOK_URL || '').trim();
+      const targetApiKey = String(process.env.CALLMEBOT_API_KEY || env.CALLMEBOT_API_KEY || '').trim();
+      const targetWebhook = String(process.env.WHATSAPP_WEBHOOK_URL || env.WHATSAPP_WEBHOOK_URL || '').trim();
 
       const fullPhone = targetPhone.startsWith('55') ? targetPhone : `55${targetPhone}`;
 
@@ -747,7 +1038,7 @@ async function startServer() {
         results.directBot = directRes;
       }
 
-      // 2nd Priority: CallMeBot (if API Key configured)
+      // 2nd Priority: CallMeBot (if configured on server env)
       if (targetPhone && targetApiKey) {
         const callUrl = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(fullPhone)}&text=${encodeURIComponent(message)}&apikey=${encodeURIComponent(targetApiKey)}`;
         const cbRes = await fetch(callUrl);
@@ -763,35 +1054,41 @@ async function startServer() {
         };
       }
 
-      // 3rd Priority: Custom Webhook (if configured)
+      // 3rd Priority: Custom Webhook (if configured on server env and validated as safe public HTTPS URL)
       if (targetWebhook) {
-        const whRes = await fetch(targetWebhook, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            eventType: eventType || 'new_order',
-            message,
-            text: message,
-            content: message,
-            phone: fullPhone,
-            order
-          })
-        });
-        results.webhook = { ok: whRes.ok, status: whRes.status };
+        const safeWebhook = await validateSafePublicHttpsUrl(targetWebhook, false);
+        if (safeWebhook) {
+          const whRes = await fetch(safeWebhook.toString(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              eventType: eventType === 'payment_approved' ? 'payment_approved' : 'new_order',
+              message,
+              text: message,
+              content: message,
+              phone: fullPhone,
+              orderId: orderIdStr,
+              totalAmount: numericTotal
+            })
+          });
+          results.webhook = { ok: whRes.ok, status: whRes.status };
+        }
       }
 
       const delivered = Boolean(results.directBot?.ok || results.callmebot?.ok || results.webhook?.ok);
-      res.json({
-        sent: delivered,
-        phone: fullPhone,
-        botConnected: botStatus.status === 'connected',
-        needsSetup: botStatus.status !== 'connected' && !targetApiKey && !targetWebhook,
-        results,
-        message
-      });
+      if (isAdminCaller) {
+        res.json({
+          sent: delivered,
+          botConnected: botStatus.status === 'connected',
+          needsSetup: botStatus.status !== 'connected' && !targetApiKey && !targetWebhook,
+          results
+        });
+      } else {
+        res.json({ sent: delivered });
+      }
     } catch (err: any) {
       console.error('Erro ao disparar notificação WhatsApp:', err);
-      res.status(500).json({ error: err.message || 'Erro ao enviar notificação WhatsApp.' });
+      res.status(500).json({ error: 'Erro ao enviar notificação WhatsApp.' });
     }
   });
 

@@ -122,6 +122,13 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
+    if (role === 'admin' && verifiedUser?.email !== 'viniciuspdiasuzumaki@gmail.com') {
+      res.status(403).json({
+        error: 'Apenas o administrador pode transmitir com a função admin.'
+      });
+      return;
+    }
+
     const sessionSuffix = crypto.randomBytes(4).toString('hex');
     const safeUid = (verifiedUser?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
     const identity = safeUid

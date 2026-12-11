@@ -1455,7 +1455,16 @@ export const LoreView = ({
                                     {embedVid.isIframe ? (
                                       <iframe src={embedVid.src} className="w-full h-full border-0" allow="autoplay; fullscreen" title={ev.title} />
                                     ) : (
-                                      <video src={embedVid.src} controls className="w-full h-full object-contain" />
+                                      <video
+                                        src={embedVid.src}
+                                        controls
+                                        controlsList="nodownload noplaybackrate"
+                                        disablePictureInPicture
+                                        disableRemotePlayback
+                                        draggable={false}
+                                        onContextMenu={(e) => e.preventDefault()}
+                                        className="w-full h-full object-contain"
+                                      />
                                     )}
                                   </div>
                                 )}
@@ -1827,7 +1836,16 @@ export const LoreView = ({
                                     {embed.isIframe ? (
                                       <iframe src={embed.src} className="w-full h-full border-0" allow="autoplay; fullscreen" title={blk.caption || 'Vídeo'} />
                                     ) : (
-                                      <video src={embed.src} controls className="w-full h-full object-contain" />
+                                      <video
+                                        src={embed.src}
+                                        controls
+                                        controlsList="nodownload noplaybackrate"
+                                        disablePictureInPicture
+                                        disableRemotePlayback
+                                        draggable={false}
+                                        onContextMenu={(e) => e.preventDefault()}
+                                        className="w-full h-full object-contain"
+                                      />
                                     )}
                                   </div>
                                   {blk.caption && <figcaption className="text-xs text-center text-slate-400 italic font-playfair">{blk.caption}</figcaption>}

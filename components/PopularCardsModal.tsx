@@ -209,13 +209,13 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
                 </div>
 
                 {report?.topOverallCard && (
-                  <div className="hidden md:flex items-center gap-2 text-slate-300">
-                    <Crown size={15} className="text-amber-400" />
+                  <div className="hidden md:flex items-center gap-2 text-[#d5c8b0]">
+                    <Crown size={15} className="text-[#e8c367]" />
                     <span>#1 Mais Usada ({popularMode === 'mesao' ? 'Mesão' : 'Normal'}):</span>
-                    <span className="text-amber-300 font-bold">
+                    <span className="text-[#f4e5c2] font-bold">
                       {report.topOverallCard.card.name}
                     </span>
-                    <span className="text-slate-500 text-[11px]">
+                    <span className="text-[#9e917a] text-[11px] font-mono">
                       ({report.topOverallCard.usagePercentage}%)
                     </span>
                   </div>
@@ -224,76 +224,76 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
 
               {/* Busca rápida */}
               <div className="relative w-full sm:w-64">
-                <Search size={14} className="absolute left-3 top-2.5 text-slate-500" />
+                <Search size={14} className="absolute left-3 top-2.5 text-[#9e917a]" />
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
                   placeholder="Filtrar por nome ou arquétipo..."
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 rounded-xl py-1.5 pl-8 pr-3 text-xs text-white placeholder-slate-600 outline-none transition"
+                  className="w-full bg-[#0b090e] border border-[#c8a252]/30 focus:border-[#e8c367] rounded-[3px] py-1.5 pl-8 pr-3 text-xs text-[#f3ead8] placeholder-[#7f7463] outline-none transition"
                 />
               </div>
             </div>
 
             {/* ABAS POR CATEGORIA */}
-            <div className="px-4 sm:px-6 pt-3 border-b border-slate-800/80 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none bg-slate-950 shrink-0">
+            <div className="px-4 sm:px-6 pt-3 border-b border-[#c8a252]/20 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none bg-[#0d0a11] shrink-0">
               <button
                 onClick={() => setActiveTab('overview')}
-                className={`px-3 sm:px-4 py-2 rounded-t-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap border-b-2 ${
+                className={`px-3 sm:px-4 py-2 rounded-t-[3px] text-[11px] font-cinzel font-bold uppercase tracking-[0.12em] transition flex items-center gap-1.5 whitespace-nowrap border-b-2 cursor-pointer ${
                   activeTab === 'overview'
-                    ? 'border-purple-500 text-purple-300 bg-purple-950/40'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                    ? 'border-[#e8c367] text-[#f4e5c2] bg-[#1a1421]'
+                    : 'border-transparent text-[#9e917a] hover:text-[#dfd4be]'
                 }`}
               >
-                <TrendingUp size={14} />
+                <TrendingUp size={13} />
                 <span>Visão Geral</span>
               </button>
 
               <button
                 onClick={() => setActiveTab('heroi')}
-                className={`px-3 sm:px-4 py-2 rounded-t-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap border-b-2 ${
+                className={`px-3 sm:px-4 py-2 rounded-t-[3px] text-[11px] font-cinzel font-bold uppercase tracking-[0.12em] transition flex items-center gap-1.5 whitespace-nowrap border-b-2 cursor-pointer ${
                   activeTab === 'heroi'
-                    ? 'border-amber-500 text-amber-300 bg-amber-950/30'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                    ? 'border-[#e8c367] text-[#f4e5c2] bg-[#1f1810]'
+                    : 'border-transparent text-[#9e917a] hover:text-[#dfd4be]'
                 }`}
               >
-                <Crown size={14} />
+                <Crown size={13} />
                 <span>Heróis (Top 10)</span>
               </button>
 
               <button
                 onClick={() => setActiveTab('combatente')}
-                className={`px-3 sm:px-4 py-2 rounded-t-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap border-b-2 ${
+                className={`px-3 sm:px-4 py-2 rounded-t-[3px] text-[11px] font-cinzel font-bold uppercase tracking-[0.12em] transition flex items-center gap-1.5 whitespace-nowrap border-b-2 cursor-pointer ${
                   activeTab === 'combatente'
-                    ? 'border-red-500 text-red-300 bg-red-950/30'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                    ? 'border-red-400 text-red-200 bg-red-950/30'
+                    : 'border-transparent text-[#9e917a] hover:text-[#dfd4be]'
                 }`}
               >
-                <Sword size={14} />
+                <Sword size={13} />
                 <span>Combatentes (Top 10)</span>
               </button>
 
               <button
                 onClick={() => setActiveTab('equipamento')}
-                className={`px-3 sm:px-4 py-2 rounded-t-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap border-b-2 ${
+                className={`px-3 sm:px-4 py-2 rounded-t-[3px] text-[11px] font-cinzel font-bold uppercase tracking-[0.12em] transition flex items-center gap-1.5 whitespace-nowrap border-b-2 cursor-pointer ${
                   activeTab === 'equipamento'
-                    ? 'border-blue-500 text-blue-300 bg-blue-950/30'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                    ? 'border-[#cbd5e1] text-[#f1f5f9] bg-[#181c26]'
+                    : 'border-transparent text-[#9e917a] hover:text-[#dfd4be]'
                 }`}
               >
-                <Shield size={14} />
+                <Shield size={13} />
                 <span>Equipamentos (Top 10)</span>
               </button>
 
               <button
                 onClick={() => setActiveTab('efeito')}
-                className={`px-3 sm:px-4 py-2 rounded-t-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap border-b-2 ${
+                className={`px-3 sm:px-4 py-2 rounded-t-[3px] text-[11px] font-cinzel font-bold uppercase tracking-[0.12em] transition flex items-center gap-1.5 whitespace-nowrap border-b-2 cursor-pointer ${
                   activeTab === 'efeito'
-                    ? 'border-emerald-500 text-emerald-300 bg-emerald-950/30'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                    ? 'border-emerald-400 text-emerald-200 bg-emerald-950/30'
+                    : 'border-transparent text-[#9e917a] hover:text-[#dfd4be]'
                 }`}
               >
-                <Sparkles size={14} />
+                <Sparkles size={13} />
                 <span>Efeitos (Top 10)</span>
               </button>
             </div>
@@ -302,7 +302,7 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
 
         {/* CONTEÚDO PRINCIPAL */}
         <div
-          className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#08080c] space-y-6"
+          className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#0b090e] space-y-6"
           onScroll={(e) => {
             if (e.currentTarget.scrollTop > 35 && !isTopBarMinimized) {
               setIsTopBarMinimized(true);
@@ -310,27 +310,31 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
           }}
         >
           {isLoading ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-400">
-              <RefreshCw size={28} className="animate-spin text-purple-500" />
-              <span className="text-sm font-semibold">Calculando cartas mais usadas nos decks da comunidade...</span>
+            <div className="py-20 flex flex-col items-center justify-center gap-3 text-[#b8aa93]">
+              <RefreshCw size={28} className="animate-spin text-[#e8c367]" />
+              <span className="text-sm font-cinzel font-semibold tracking-wider text-[#dfd4be]">
+                Calculando cartas mais usadas nos decks da comunidade...
+              </span>
             </div>
           ) : !report ? (
-            <div className="py-20 text-center text-slate-500 text-sm">
+            <div className="py-20 text-center text-[#9e917a] text-sm">
               Não foi possível carregar as cartas populares.
             </div>
           ) : activeTab === 'overview' ? (
             /* VISÃO GERAL: PÓDIOS DAS 4 CATEGORIAS */
             <div className="space-y-6">
               {report.totalDecksAnalyzed === 0 && (
-                <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-950/50 via-slate-900 to-purple-950/50 border border-purple-500/40 text-center flex flex-col items-center justify-center gap-2.5">
-                  <div className="w-11 h-11 rounded-2xl bg-purple-900/60 border border-purple-500/50 flex items-center justify-center text-purple-300">
+                <div className="p-5 rounded-[3px] bg-gradient-to-r from-[#1a1322] via-[#120e17] to-[#1a1322] border border-[#c8a252]/40 text-center flex flex-col items-center justify-center gap-2.5 shadow-[inset_0_1px_0_rgba(232,195,103,0.12)]">
+                  <div className="w-11 h-11 rounded-[3px] bg-[#1e1726] border border-[#c8a252]/45 flex items-center justify-center text-[#e8c367]">
                     <Flame size={22} />
                   </div>
-                  <h3 className="text-base font-bold text-white">Ranking Resetado (Ciclo dos Últimos 30 Dias)</h3>
-                  <p className="text-xs text-slate-300 max-w-xl leading-relaxed">
-                    A lista de cartas populares foi resetada e agora contabiliza exclusivamente os decks salvos nos <strong>últimos 30 dias</strong> por jogadores com <strong>conta de e-mail e senha cadastrada</strong>.
+                  <h3 className="text-base font-cinzel font-bold uppercase tracking-[0.08em] text-[#f4e5c2]">
+                    Ranking Resetado (Ciclo dos Últimos 30 Dias)
+                  </h3>
+                  <p className="text-xs text-[#d5c8b0] max-w-xl leading-relaxed">
+                    A lista de cartas populares foi resetada e agora contabiliza exclusivamente os decks salvos nos <strong className="text-[#f4e5c2]">últimos 30 dias</strong> por jogadores com <strong className="text-[#f4e5c2]">conta de e-mail e senha cadastrada</strong>.
                   </p>
-                  <p className="text-xs text-purple-300">
+                  <p className="text-xs text-[#c8a252]">
                     Cartas com molduras legadas e modernas serão exibidas exclusivamente na sua versão <strong>Moderna</strong>. Salve seus decks para definir o novo meta!
                   </p>
                   {onOpenDeckBuilder && (
@@ -339,7 +343,7 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
                         onClose();
                         onOpenDeckBuilder();
                       }}
-                      className="mt-1 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition shadow-lg shadow-purple-950/50"
+                      className="arena-btn mt-1 px-4 py-2 rounded-[3px] bg-gradient-to-r from-[#8b6a2c] via-[#c8a252] to-[#8b6a2c] hover:brightness-110 text-[#120d06] font-cinzel font-black uppercase tracking-[0.12em] text-xs transition cursor-pointer"
                     >
                       Montar e Salvar Deck
                     </button>
@@ -351,8 +355,8 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
                 {/* Heróis */}
                 <CategoryPodiumCard
                   title="Heróis mais Usados"
-                  icon={<Crown size={18} className="text-amber-400" />}
-                  badgeColor="bg-amber-950/60 border-amber-500/40 text-amber-300"
+                  icon={<Crown size={17} className="text-[#e8c367]" />}
+                  badgeColor="bg-[#241c0d] border-[#c8a252]/45 text-[#f4e5c2]"
                   cards={report.herois.slice(0, 3)}
                   onSelectTab={() => setActiveTab('heroi')}
                   onSelectCard={onSelectCard}
@@ -363,8 +367,8 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
                 {/* Combatentes */}
                 <CategoryPodiumCard
                   title="Combatentes mais Usados"
-                  icon={<Sword size={18} className="text-red-400" />}
-                  badgeColor="bg-red-950/60 border-red-500/40 text-red-300"
+                  icon={<Sword size={17} className="text-red-400" />}
+                  badgeColor="bg-red-950/50 border-red-500/40 text-red-200"
                   cards={report.combatentes.slice(0, 3)}
                   onSelectTab={() => setActiveTab('combatente')}
                   onSelectCard={onSelectCard}
@@ -375,8 +379,8 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
                 {/* Equipamentos */}
                 <CategoryPodiumCard
                   title="Equipamentos mais Usados"
-                  icon={<Shield size={18} className="text-blue-400" />}
-                  badgeColor="bg-blue-950/60 border-blue-500/40 text-blue-300"
+                  icon={<Shield size={17} className="text-[#cbd5e1]" />}
+                  badgeColor="bg-[#181c26] border-[#94a3b8]/40 text-[#e2e8f0]"
                   cards={report.equipamentos.slice(0, 3)}
                   onSelectTab={() => setActiveTab('equipamento')}
                   onSelectCard={onSelectCard}
@@ -387,8 +391,8 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
                 {/* Efeitos */}
                 <CategoryPodiumCard
                   title="Efeitos mais Usados"
-                  icon={<Sparkles size={18} className="text-emerald-400" />}
-                  badgeColor="bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
+                  icon={<Sparkles size={17} className="text-emerald-400" />}
+                  badgeColor="bg-emerald-950/50 border-emerald-500/40 text-emerald-200"
                   cards={report.efeitos.slice(0, 3)}
                   onSelectTab={() => setActiveTab('efeito')}
                   onSelectCard={onSelectCard}
@@ -398,16 +402,16 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
               </div>
 
               {/* Dica informativa */}
-              <div className="p-4 rounded-2xl bg-purple-950/30 border border-purple-500/30 flex flex-wrap items-center justify-between gap-4">
+              <div className="p-4 rounded-[3px] bg-gradient-to-r from-[#16111c] via-[#120e17] to-[#16111c] border border-[#c8a252]/30 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-purple-900/40 border border-purple-500/50 flex items-center justify-center text-purple-300 shrink-0">
-                    <Zap size={20} />
+                  <div className="w-10 h-10 rounded-[3px] bg-[#1d1725] border border-[#c8a252]/40 flex items-center justify-center text-[#e8c367] shrink-0">
+                    <Zap size={19} />
                   </div>
                   <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-white">
+                    <h4 className="text-xs sm:text-sm font-cinzel font-bold tracking-[0.06em] text-[#f4e5c2]">
                       Monte ou aprimore seu deck com as cartas mais fortes
                     </h4>
-                    <p className="text-[11px] sm:text-xs text-slate-400">
+                    <p className="text-[11px] sm:text-xs text-[#b8aa93]">
                       Clique em qualquer carta para ver seus efeitos detalhados ou copie seu código para adicionar diretamente ao seu deck.
                     </p>
                   </div>
@@ -419,7 +423,7 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
                       onClose();
                       onOpenDeckBuilder();
                     }}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs transition shadow-lg shadow-purple-950/80 active:scale-95 flex items-center gap-2 shrink-0"
+                    className="arena-btn px-4 py-2 rounded-[3px] bg-gradient-to-r from-[#8b6a2c] via-[#c8a252] to-[#8b6a2c] hover:brightness-110 text-[#120d06] font-cinzel font-black uppercase tracking-[0.12em] text-xs transition active:scale-95 flex items-center gap-2 shrink-0 cursor-pointer"
                   >
                     <Layers size={14} />
                     <span>Ir para Monte seu Deck</span>
@@ -433,7 +437,7 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
               {activeTab === 'heroi' && (
                 <Top10List
                   categoryTitle="Top 10 Heróis da Comunidade"
-                  categoryIcon={<Crown size={20} className="text-amber-400" />}
+                  categoryIcon={<Crown size={20} className="text-[#e8c367]" />}
                   cards={filterCards(report.herois)}
                   onSelectCard={onSelectCard}
                   onCopyCode={handleCopyCode}
@@ -453,7 +457,7 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
               {activeTab === 'equipamento' && (
                 <Top10List
                   categoryTitle="Top 10 Equipamentos da Comunidade"
-                  categoryIcon={<Shield size={20} className="text-blue-400" />}
+                  categoryIcon={<Shield size={20} className="text-[#cbd5e1]" />}
                   cards={filterCards(report.equipamentos)}
                   onSelectCard={onSelectCard}
                   onCopyCode={handleCopyCode}
@@ -475,13 +479,13 @@ export const PopularCardsModal: React.FC<PopularCardsModalProps> = ({
         </div>
 
         {/* RODAPÉ */}
-        <div className="p-3 sm:p-4 bg-slate-950 border-t border-slate-800 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+        <div className="p-3 sm:p-4 bg-[#100c15] border-t border-[#c8a252]/25 text-[11px] text-[#9e917a] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <span>
             Estatísticas calculadas a partir de todos os decks salvos na nuvem pelos jogadores.
           </span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition text-xs"
+            className="arena-btn px-4 py-1.5 rounded-[3px] bg-[#1a1421] hover:bg-[#261d30] border border-[#c8a252]/35 text-[#dfd4be] hover:text-[#f4e5c2] font-cinzel font-bold uppercase tracking-[0.12em] transition text-[11px] cursor-pointer"
           >
             Fechar
           </button>
@@ -503,79 +507,87 @@ const CategoryPodiumCard: React.FC<{
   copiedCode: string | null;
 }> = ({ title, icon, badgeColor, cards, onSelectTab, onSelectCard, onCopyCode, copiedCode }) => {
   return (
-    <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-lg hover:border-slate-700 transition">
+    <div className="bg-[#120e17] border border-[#c8a252]/25 rounded-[3px] p-4 flex flex-col justify-between shadow-[0_12px_30px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(232,195,103,0.08)] hover:border-[#c8a252]/50 transition">
       <div>
-        <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-800">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-[#c8a252]/20">
+          <div className="flex items-center gap-2 min-w-0">
             {icon}
-            <h3 className="text-xs sm:text-sm font-bold text-white">{title}</h3>
+            <h3 className="text-xs sm:text-[13px] font-cinzel font-bold tracking-[0.04em] text-[#f4e5c2] truncate">
+              {title}
+            </h3>
           </div>
-          <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold border ${badgeColor}`}>
+          <span className={`px-2 py-0.5 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-wider border shrink-0 ${badgeColor}`}>
             Top 3
           </span>
         </div>
 
         <div className="space-y-2.5">
           {cards.length === 0 ? (
-            <div className="py-7 text-center text-slate-500 text-xs italic">
+            <div className="py-7 text-center text-[#8f826d] text-xs italic">
               Aguardando decks nos últimos 30 dias.
             </div>
           ) : (
             cards.map((item, idx) => (
-              <div 
+              <div
                 key={`${item.code}-${item.rank}-${idx}`}
-                className="p-2 rounded-xl bg-slate-950/80 border border-slate-800/80 hover:border-purple-500/40 transition flex items-center gap-2.5 group cursor-pointer"
+                className="p-2 rounded-[3px] bg-[#0b090e] border border-[#c8a252]/18 hover:border-[#e8c367]/55 transition flex items-center gap-2.5 group cursor-pointer"
                 onClick={() => onSelectCard && onSelectCard(item.card)}
               >
-              {/* Badge Rank */}
-              <div className={`w-6 h-6 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${
-                item.rank === 1 ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/30' :
-                item.rank === 2 ? 'bg-slate-300 text-slate-950' :
-                'bg-amber-800 text-amber-100'
-              }`}>
-                #{item.rank}
-              </div>
-
-              {/* Miniatura */}
-              <div className="w-9 h-12 rounded bg-slate-800 overflow-hidden shrink-0 border border-slate-700">
-                {item.card.imageUrl ? (
-                  <img src={item.card.imageUrl} alt={item.card.name} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full bg-slate-800 flex items-center justify-center text-[8px] text-slate-500">TCG</div>
-                )}
-              </div>
-
-              {/* Informações */}
-              <div className="flex-1 min-w-0">
-                <h4 className="text-xs font-bold text-white truncate group-hover:text-purple-300 transition">
-                  {item.card.name}
-                </h4>
-                <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
-                  <span className="text-purple-300 font-semibold">{item.usagePercentage}%</span>
+                {/* Badge Rank */}
+                <div
+                  className={`w-6 h-6 rounded-[2px] flex items-center justify-center font-cinzel font-black text-[11px] shrink-0 ${
+                    item.rank === 1
+                      ? 'bg-gradient-to-b from-[#e8c367] to-[#a98233] text-[#140e05] shadow-[0_0_10px_rgba(232,195,103,0.3)]'
+                      : item.rank === 2
+                      ? 'bg-gradient-to-b from-[#e2e8f0] to-[#94a3b8] text-[#0f172a]'
+                      : 'bg-gradient-to-b from-[#b47142] to-[#7c4620] text-[#fff3e6]'
+                  }`}
+                >
+                  #{item.rank}
                 </div>
-              </div>
 
-              {/* Copiar */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCopyCode(item.code);
-                }}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-slate-800 transition"
-                title="Copiar Código"
-              >
-                {copiedCode === item.code ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-              </button>
-            </div>
-          ))
-        )}
+                {/* Miniatura */}
+                <div className="w-9 h-12 rounded-[2px] bg-[#16111c] overflow-hidden shrink-0 border border-[#c8a252]/30">
+                  {item.card.imageUrl ? (
+                    <img src={item.card.imageUrl} alt={item.card.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full bg-[#16111c] flex items-center justify-center text-[8px] text-[#8f826d]">
+                      TCG
+                    </div>
+                  )}
+                </div>
+
+                {/* Informações */}
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-xs font-bold text-[#f3ead8] truncate group-hover:text-[#e8c367] transition">
+                    {item.card.name}
+                  </h4>
+                  <div className="flex items-center gap-1.5 text-[10px] text-[#9e917a] mt-0.5">
+                    <span className="text-[#e8c367] font-mono font-semibold">{item.usagePercentage}%</span>
+                  </div>
+                </div>
+
+                {/* Copiar */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCopyCode(item.code);
+                  }}
+                  className="p-1.5 rounded-[2px] text-[#8f826d] hover:text-[#f4e5c2] hover:bg-[#1e1726] transition cursor-pointer"
+                  title="Copiar Código"
+                >
+                  {copiedCode === item.code ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                </button>
+              </div>
+            ))
+          )}
+        </div>
       </div>
-    </div>
 
       <button
         onClick={onSelectTab}
-        className="mt-4 w-full py-2 rounded-xl bg-slate-800/80 hover:bg-purple-900/40 text-purple-300 hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5 border border-slate-700 hover:border-purple-500/50"
+        className="arena-btn mt-4 w-full py-2 rounded-[3px] bg-[#181220] hover:bg-[#231b2e] text-[#e8c367] hover:text-[#f8ebcb] text-[11px] font-cinzel font-bold uppercase tracking-[0.12em] transition flex items-center justify-center gap-1.5 border border-[#c8a252]/30 hover:border-[#e8c367]/60 cursor-pointer"
       >
         <span>Ver Todas as 10 Cartas</span>
         <span>→</span>
@@ -595,20 +607,26 @@ const Top10List: React.FC<{
 }> = ({ categoryTitle, categoryIcon, cards, onSelectCard, onCopyCode, copiedCode }) => {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+      <div className="flex items-center justify-between pb-3 border-b border-[#c8a252]/20">
         <div className="flex items-center gap-2.5">
           {categoryIcon}
-          <h3 className="text-base sm:text-lg font-black text-white">{categoryTitle}</h3>
+          <h3 className="text-base sm:text-lg font-cinzel font-bold uppercase tracking-[0.06em] text-[#f4e5c2]">
+            {categoryTitle}
+          </h3>
         </div>
-        <span className="text-xs text-slate-400 font-medium">
+        <span className="text-xs text-[#9e917a] font-mono">
           {cards.length} cartas encontradas
         </span>
       </div>
 
       {cards.length === 0 ? (
-        <div className="py-14 text-center text-slate-500 text-xs flex flex-col items-center justify-center gap-1.5">
-          <p className="font-semibold text-slate-400">Nenhuma carta encontrada para esta categoria nos últimos 30 dias.</p>
-          <p className="text-[11px] text-slate-500">Salve decks com sua conta registrada por e-mail e senha para compor o Top 10!</p>
+        <div className="py-14 text-center text-[#9e917a] text-xs flex flex-col items-center justify-center gap-1.5">
+          <p className="font-semibold text-[#d5c8b0]">
+            Nenhuma carta encontrada para esta categoria nos últimos 30 dias.
+          </p>
+          <p className="text-[11px] text-[#8f826d]">
+            Salve decks com sua conta registrada por e-mail e senha para compor o Top 10!
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -619,84 +637,90 @@ const Top10List: React.FC<{
               <div
                 key={`${item.code}-${item.rank}-${idx}`}
                 onClick={() => onSelectCard && onSelectCard(item.card)}
-                className={`p-3 sm:p-4 rounded-2xl border transition-all duration-200 flex items-center gap-3.5 group cursor-pointer ${
+                className={`p-3 sm:p-4 rounded-[3px] border transition-all duration-200 flex items-center gap-3.5 group cursor-pointer ${
                   item.rank === 1
-                    ? 'bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 border-amber-500/50 shadow-lg shadow-amber-950/30 hover:border-amber-400'
+                    ? 'bg-gradient-to-r from-[#221a0d] via-[#14101a] to-[#120e17] border-[#e8c367]/60 shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:border-[#e8c367]'
                     : item.rank === 2
-                    ? 'bg-slate-900/90 border-slate-600/60 hover:border-slate-400'
+                    ? 'bg-[#120e17] border-[#cbd5e1]/40 hover:border-[#e2e8f0]/70'
                     : item.rank === 3
-                    ? 'bg-slate-900/90 border-amber-800/60 hover:border-amber-600'
-                    : 'bg-slate-900/70 border-slate-800 hover:border-purple-500/40'
+                    ? 'bg-[#120e17] border-[#b47142]/45 hover:border-[#d48b58]/75'
+                    : 'bg-[#110d16] border-[#c8a252]/20 hover:border-[#c8a252]/55'
                 }`}
               >
                 {/* Ranking Badge */}
-                <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 shadow-md ${
-                  item.rank === 1
-                    ? 'bg-amber-400 text-slate-950 ring-2 ring-amber-300'
-                    : item.rank === 2
-                    ? 'bg-slate-300 text-slate-950 ring-2 ring-slate-200'
-                    : item.rank === 3
-                    ? 'bg-amber-700 text-amber-100 ring-2 ring-amber-600'
-                    : 'bg-slate-800 text-slate-300 border border-slate-700'
-                }`}>
+                <div
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[3px] flex items-center justify-center font-cinzel font-black text-sm shrink-0 shadow-md ${
+                    item.rank === 1
+                      ? 'bg-gradient-to-b from-[#f0cf7b] to-[#a98233] text-[#140e05] ring-1 ring-[#f4e5c2]/60'
+                      : item.rank === 2
+                      ? 'bg-gradient-to-b from-[#e2e8f0] to-[#94a3b8] text-[#0f172a] ring-1 ring-white/40'
+                      : item.rank === 3
+                      ? 'bg-gradient-to-b from-[#b47142] to-[#7c4620] text-[#fff3e6] ring-1 ring-[#d48b58]/50'
+                      : 'bg-[#1a1421] text-[#cfc2aa] border border-[#c8a252]/25'
+                  }`}
+                >
                   #{item.rank}
                 </div>
 
                 {/* Imagem da carta */}
-                <div className="w-12 h-16 sm:w-14 sm:h-20 rounded-lg bg-slate-950 overflow-hidden shrink-0 border border-slate-700/80 shadow-md group-hover:scale-105 transition-transform">
+                <div className="w-12 h-16 sm:w-14 sm:h-20 rounded-[2px] bg-[#0b090e] overflow-hidden shrink-0 border border-[#c8a252]/30 shadow-md group-hover:scale-105 transition-transform">
                   {item.card.imageUrl ? (
-                    <img 
-                      src={item.card.imageUrl} 
-                      alt={item.card.name} 
-                      className="w-full h-full object-cover" 
-                      loading="lazy" 
+                    <img
+                      src={item.card.imageUrl}
+                      alt={item.card.name}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[9px] text-slate-500 font-bold">TCG</div>
+                    <div className="w-full h-full flex items-center justify-center text-[9px] text-[#8f826d] font-bold">
+                      TCG
+                    </div>
                   )}
                 </div>
 
                 {/* Dados da carta */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <h4 className="text-xs sm:text-sm font-black text-white truncate group-hover:text-purple-300 transition">
+                    <h4 className="text-xs sm:text-sm font-cinzel font-bold text-[#f3ead8] truncate group-hover:text-[#e8c367] transition">
                       {item.card.name}
                     </h4>
                     {isTop3 && (
-                      <Crown size={13} className={item.rank === 1 ? 'text-amber-400' : 'text-slate-400'} />
+                      <Crown size={13} className={item.rank === 1 ? 'text-[#e8c367]' : 'text-[#cbd5e1]'} />
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-slate-400 mt-0.5">
-                    <span className="font-mono text-slate-300">{item.code}</span>
+                  <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-[#9e917a] mt-0.5">
+                    <span className="font-mono text-[#d5c8b0]">{item.code}</span>
                     <span>•</span>
-                    <span className="text-purple-400 font-semibold">{item.card.archetype || 'Sem arquétipo'}</span>
+                    <span className="text-[#c8a252] font-semibold">{item.card.archetype || 'Sem arquétipo'}</span>
                     {item.card.ct !== undefined && (
                       <>
                         <span>•</span>
-                        <span className="text-pink-300 font-bold">CT {item.card.ct}</span>
+                        <span className="text-[#e8c367] font-bold">CT {item.card.ct}</span>
                       </>
                     )}
                     {item.card.attack !== undefined && (
                       <span className="text-red-300 font-bold">ATK {item.card.attack}</span>
                     )}
                     {item.card.defense !== undefined && (
-                      <span className="text-blue-300 font-bold">DEF {item.card.defense}</span>
+                      <span className="text-sky-300 font-bold">DEF {item.card.defense}</span>
                     )}
                   </div>
 
                   {/* Barra de popularidade */}
                   <div className="mt-2 space-y-1">
                     <div className="flex items-center justify-between text-[10px]">
-                      <span className="text-slate-400 font-medium">Presença nos Decks:</span>
-                      <span className="font-bold text-purple-300">{item.usagePercentage}%</span>
+                      <span className="text-[#9e917a] font-medium">Presença nos Decks:</span>
+                      <span className="font-mono font-bold text-[#e8c367]">{item.usagePercentage}%</span>
                     </div>
-                    <div className="w-full bg-slate-950 h-1.5 rounded-full overflow-hidden border border-slate-800">
-                      <div 
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          item.rank === 1 ? 'bg-gradient-to-r from-amber-500 to-red-500' :
-                          item.rank <= 3 ? 'bg-gradient-to-r from-purple-500 to-indigo-500' :
-                          'bg-purple-600'
+                    <div className="w-full bg-[#09070c] h-1.5 rounded-[1px] overflow-hidden border border-[#c8a252]/20">
+                      <div
+                        className={`h-full transition-all duration-500 ${
+                          item.rank === 1
+                            ? 'bg-gradient-to-r from-[#c8a252] to-[#f4e5c2]'
+                            : item.rank <= 3
+                            ? 'bg-gradient-to-r from-[#8b6a2c] to-[#e8c367]'
+                            : 'bg-[#c8a252]/75'
                         }`}
                         style={{ width: `${Math.max(8, Math.min(100, item.usagePercentage))}%` }}
                       />
@@ -712,7 +736,7 @@ const Top10List: React.FC<{
                       e.stopPropagation();
                       if (onSelectCard) onSelectCard(item.card);
                     }}
-                    className="p-2 rounded-xl bg-slate-800 hover:bg-purple-600 text-slate-300 hover:text-white transition shadow-sm"
+                    className="p-2 rounded-[3px] bg-[#1a1421] hover:bg-[#c8a252] border border-[#c8a252]/30 text-[#dfd4be] hover:text-[#120d06] transition shadow-sm cursor-pointer"
                     title="Ver Detalhes da Carta"
                   >
                     <Eye size={15} />
@@ -724,7 +748,7 @@ const Top10List: React.FC<{
                       e.stopPropagation();
                       onCopyCode(item.code);
                     }}
-                    className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition shadow-sm"
+                    className="p-2 rounded-[3px] bg-[#1a1421] hover:bg-[#261d30] border border-[#c8a252]/30 text-[#dfd4be] hover:text-[#f4e5c2] transition shadow-sm cursor-pointer"
                     title="Copiar Código"
                   >
                     {copiedCode === item.code ? (
@@ -742,3 +766,4 @@ const Top10List: React.FC<{
     </div>
   );
 };
+

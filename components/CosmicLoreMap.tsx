@@ -5734,6 +5734,11 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                                 <video
                                   src={embed.src}
                                   controls
+                                  controlsList="nodownload noplaybackrate"
+                                  disablePictureInPicture
+                                  disableRemotePlayback
+                                  draggable={false}
+                                  onContextMenu={(e) => e.preventDefault()}
                                   className="w-full h-full object-contain"
                                 />
                               )}
@@ -5755,7 +5760,16 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                                 className="rounded-xl overflow-hidden border border-white/15 bg-[#0b0b14] flex flex-col"
                               >
                                 {m.type === 'video' ? (
-                                  <video src={m.url} controls className="w-full h-48 object-cover" />
+                                  <video
+                                    src={m.url}
+                                    controls
+                                    controlsList="nodownload noplaybackrate"
+                                    disablePictureInPicture
+                                    disableRemotePlayback
+                                    draggable={false}
+                                    onContextMenu={(e) => e.preventDefault()}
+                                    className="w-full h-48 object-cover"
+                                  />
                                 ) : (
                                   <img src={m.url} alt={m.caption || ''} className="w-full h-48 object-cover" />
                                 )}
@@ -6036,6 +6050,11 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
                                   <video
                                     src={ev.mediaUrl}
                                     controls
+                                    controlsList="nodownload noplaybackrate"
+                                    disablePictureInPicture
+                                    disableRemotePlayback
+                                    draggable={false}
+                                    onContextMenu={(e) => e.preventDefault()}
                                     className="w-full max-h-64 rounded-lg border border-white/10 bg-black object-contain"
                                   />
                                 ) : (

@@ -25,22 +25,28 @@ export default async function handler(req: any, res: any) {
     } = body;
 
     const numericAmount = Number(Number(amount).toFixed(2));
-    if (!numericAmount || numericAmount <= 0) {
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > 50000) {
       res.status(400).json({ error: 'Valor do pedido inválido para geração do PIX.' });
       return;
     }
 
+    const cleanOrderId = String(orderId || '').trim();
+    if (cleanOrderId && !/^[A-Za-z0-9_-]{3,40}$/.test(cleanOrderId)) {
+      res.status(400).json({ error: 'Identificador de pedido inválido.' });
+      return;
+    }
+
     const cleanCpf = String(payerCpf || '').replace(/\D/g, '');
-    const nameParts = String(payerName || 'Cliente Light Dark').trim().split(/\s+/);
+    const nameParts = String(payerName || 'Cliente Light Dark').trim().slice(0, 120).split(/\s+/);
     const firstName = nameParts[0] || 'Cliente';
     const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'TCG';
-    const email = String(payerEmail || '').trim() || 'comprador@lightdark.com.br';
+    const email = String(payerEmail || '').trim().slice(0, 160) || 'comprador@lightdark.com.br';
 
     const payload: any = {
       transaction_amount: numericAmount,
-      description: String(description || `Pedido #${orderId} - Light Dark TCG`).slice(0, 250),
+      description: String(description || `Pedido #${cleanOrderId || 'LD'} - Light Dark TCG`).slice(0, 250),
       payment_method_id: 'pix',
-      external_reference: String(orderId || `LD-${Date.now()}`),
+      external_reference: cleanOrderId || `LD-${Date.now()}`,
       payer: {
         email,
         first_name: firstName,
@@ -56,7 +62,7 @@ export default async function handler(req: any, res: any) {
       }
     };
 
-    const idempotencyKey = `pix_${orderId || 'order'}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const idempotencyKey = `pix_${cleanOrderId || 'order'}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
     const mpResponse = await fetch('https://api.mercadopago.com/v1/payments', {
       method: 'POST',
@@ -75,10 +81,7 @@ export default async function handler(req: any, res: any) {
         mpData?.cause?.[0]?.description ||
         mpData?.message ||
         'Não foi possível gerar o QR Code PIX no Mercado Pago.';
-      res.status(mpResponse.status).json({
-        error: detail,
-        details: mpData
-      });
+      res.status(mpResponse.status).json({ error: detail });
       return;
     }
 
@@ -96,7 +99,7 @@ export default async function handler(req: any, res: any) {
   } catch (err: any) {
     console.error('Erro ao criar pagamento PIX Mercado Pago:', err);
     res.status(500).json({
-      error: err.message || 'Erro interno ao comunicar com o Mercado Pago.'
+      error: 'Erro interno ao comunicar com o Mercado Pago.'
     });
   }
 }

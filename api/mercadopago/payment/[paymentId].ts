@@ -7,7 +7,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     const paymentId = String(req.query?.paymentId || '').replace(/\D/g, '');
-    if (!paymentId) {
+    if (!paymentId || paymentId.length > 30) {
       res.status(400).json({ error: 'ID de pagamento inválido.' });
       return;
     }
@@ -34,7 +34,7 @@ export default async function handler(req: any, res: any) {
       paymentTypeId: mpData.payment_type_id,
       dateApproved: mpData.date_approved
     });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Erro ao consultar pagamento.' });
+  } catch {
+    res.status(500).json({ error: 'Erro ao consultar pagamento.' });
   }
 }

@@ -7,7 +7,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     const orderId = String(req.query?.orderId || '').trim();
-    if (!orderId) {
+    if (!orderId || !/^[A-Za-z0-9_-]{3,40}$/.test(orderId)) {
       res.status(400).json({ error: 'ID do pedido inválido.' });
       return;
     }
@@ -43,7 +43,7 @@ export default async function handler(req: any, res: any) {
       paymentMethodId: latestPayment.payment_method_id,
       dateApproved: latestPayment.date_approved
     });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Erro ao consultar pedido no Mercado Pago.' });
+  } catch {
+    res.status(500).json({ error: 'Erro ao consultar pedido no Mercado Pago.' });
   }
 }

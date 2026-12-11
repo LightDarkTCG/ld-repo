@@ -1577,10 +1577,11 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({ card: initialC
                 placeholder="Uma história se perde no tempo sem ninguém para contá-la..."
               />
             ) : (
-              <p 
-                className="text-slate-400 font-serif leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: card.lore ? `"${card.lore}"` : '"Dados fragmentados... a história desta entidade perdeu-se no rasgo do Macroverso."' }}
-              />
+              <p className="text-slate-400 font-serif leading-relaxed whitespace-pre-wrap">
+                {card.lore
+                  ? `"${card.lore}"`
+                  : '"Dados fragmentados... a história desta entidade perdeu-se no rasgo do Macroverso."'}
+              </p>
             )}
           </div>
 

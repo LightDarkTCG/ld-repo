@@ -29,6 +29,8 @@ import {
   Gem,
   Dices,
   Music,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db, readBrowserCache, writeBrowserCache } from '../firebase';
@@ -47,6 +49,20 @@ import {
   setDuelBackgroundMusic,
   stopDuelBackgroundMusic,
 } from './SpotifySoundtrackSection';
+import {
+  DECK_DUEL_ORDER,
+  DeckDuelId,
+  DeckDuelOverride,
+  DeckDuelScenario,
+  DeckDuelsOverrides,
+  isDeckDuelCompleted,
+  resolveDeckDuel,
+  resolveDeckDuelCard,
+} from './tutorialDeckDuelsData';
+import {
+  DeckDuelAdminEditorModal,
+  TutorialDeckDuelPlayer,
+} from './TutorialDeckDuelPlayer';
 
 interface GuidedTutorialMatchModalProps {
   isOpen: boolean;
@@ -81,6 +97,7 @@ interface DuelStepSpec extends EditableDuelStepText {
 interface TutorialTextOverrides {
   slides?: Record<string, Partial<EditableSlideText>>;
   duelSteps?: Record<string, Partial<EditableDuelStepText>>;
+  deckDuels?: DeckDuelsOverrides;
   updatedAt?: string;
 }
 
@@ -1592,8 +1609,19 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
     return readBrowserCache<TutorialTextOverrides>(TUTORIAL_TEXTS_CACHE_KEY) || {};
   });
 
-  const [mode, setMode] = useState<'lessons' | 'duel'>('lessons');
+  const [mode, setMode] = useState<'chapters' | 'lessons' | 'duel' | 'deck_duel'>('chapters');
+  const [activeDeckDuelId, setActiveDeckDuelId] = useState<DeckDuelId>('o_escolhido');
+  const [editingDeckDuelId, setEditingDeckDuelId] = useState<DeckDuelId | null>(null);
+  const [savingDeckDuel, setSavingDeckDuel] = useState(false);
+  const [deckDuelEditorFeedback, setDeckDuelEditorFeedback] = useState<string | null>(null);
   const [lessonIndex, setLessonIndex] = useState(0);
+  const [chapter1Completed, setChapter1Completed] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && localStorage.getItem(TUTORIAL_COMPLETED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   // Interactive Lesson Local States
   const [heroDemoTab, setHeroDemoTab] = useState<'same' | 'synergy' | 'condition' | 'field'>('same');
@@ -1811,6 +1839,12 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
     const trackId = hasMahinaEntered ? DUEL_TRACK_MAHINA_ID : DUEL_TRACK_SALAZAR_ID;
     setDuelBackgroundMusic(trackId, duelMusicMuted);
   }, [isOpen, mode, duelFinished, hasMahinaEntered, duelMusicMuted]);
+
+  useEffect(() => {
+    if (duelFinished) {
+      setChapter1Completed(true);
+    }
+  }, [duelFinished]);
 
   useEffect(() => {
     return () => {
@@ -2300,8 +2334,8 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
 
     // Step 37 -> 38: Round 3 -> 4! AFTER round-start priority explanation, refresh Mana (12), reset hasAttacked, BOTH draw 1!
     if (duelStepIndex === 37) {
-      const drawnCard = findPureModernCardByName(liveCards, 'Viorie', 'Combatente');
-      const drawnInst = makeInstance(drawnCard, 'drawn_viorie_r4');
+      const drawnCard = findPureModernCardByName(liveCards, 'Aqua', 'Combatente');
+      const drawnInst = makeInstance(drawnCard, 'drawn_aqua_r4');
       setActionLocked(true);
       flyCard(drawnCard, 'player-deck', 'mulligan-hand', { durationMs: 460 });
       flyCard(null, 'bot-deck', 'bot-hand', { faceDown: true, durationMs: 460 });
@@ -3018,7 +3052,12 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
   // ADMIN TEXT EDITOR HANDLERS
   // ============================================================================
   const openEditor = () => {
-    if (mode === 'lessons') {
+    if (mode === 'deck_duel') {
+      setDeckDuelEditorFeedback(null);
+      setEditingDeckDuelId(activeDeckDuelId);
+      return;
+    }
+    if (mode === 'lessons' || mode === 'chapters') {
       setEditorTab('slides');
       setEditorTargetKey(currentLessonKey);
       setDraftSlide(getSlideText(currentLessonKey));
@@ -3050,6 +3089,7 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
       const nextOverrides: TutorialTextOverrides = {
         slides: { ...(textOverrides.slides || {}) },
         duelSteps: { ...(textOverrides.duelSteps || {}) },
+        deckDuels: { ...(textOverrides.deckDuels || {}) },
         updatedAt: new Date().toISOString(),
       };
 
@@ -3068,6 +3108,62 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
     } finally {
       setSavingEditor(false);
     }
+  };
+
+  const resolvedDeckDuels = useMemo<Record<DeckDuelId, DeckDuelScenario>>(
+    () => ({
+      o_escolhido: resolveDeckDuel('o_escolhido', textOverrides.deckDuels),
+      mundo_em_chamas: resolveDeckDuel('mundo_em_chamas', textOverrides.deckDuels),
+      corruptor_profano: resolveDeckDuel('corruptor_profano', textOverrides.deckDuels),
+      deusa_da_lua: resolveDeckDuel('deusa_da_lua', textOverrides.deckDuels),
+      mechs_e_mangas: resolveDeckDuel('mechs_e_mangas', textOverrides.deckDuels),
+      principe_do_macroverso: resolveDeckDuel('principe_do_macroverso', textOverrides.deckDuels),
+      mahina_veu: resolveDeckDuel('mahina_veu', textOverrides.deckDuels),
+      insanis: resolveDeckDuel('insanis', textOverrides.deckDuels),
+    }),
+    [textOverrides.deckDuels]
+  );
+
+  const handleSaveDeckDuel = async (duelId: DeckDuelId, override: DeckDuelOverride) => {
+    if (!isAdmin) return;
+    setSavingDeckDuel(true);
+    setDeckDuelEditorFeedback(null);
+    try {
+      const prevForDuel = textOverrides.deckDuels?.[duelId] || {};
+      const mergedDuel: DeckDuelOverride = {
+        ...prevForDuel,
+        ...override,
+        steps: {
+          ...(prevForDuel.steps || {}),
+          ...(override.steps || {}),
+        },
+      };
+      const nextOverrides: TutorialTextOverrides = {
+        slides: { ...(textOverrides.slides || {}) },
+        duelSteps: { ...(textOverrides.duelSteps || {}) },
+        deckDuels: {
+          ...(textOverrides.deckDuels || {}),
+          [duelId]: mergedDuel,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+      await setDoc(doc(db, 'homeSettings', 'guidedTutorialTexts'), nextOverrides, { merge: true });
+      setTextOverrides(nextOverrides);
+      writeBrowserCache(TUTORIAL_TEXTS_CACHE_KEY, nextOverrides);
+      setDeckDuelEditorFeedback('Duelo salvo com sucesso!');
+    } catch {
+      setDeckDuelEditorFeedback('Não foi possível salvar este duelo agora.');
+    } finally {
+      setSavingDeckDuel(false);
+    }
+  };
+
+  const handleToggleDeckDuelPublish = async (duelId: DeckDuelId) => {
+    if (!isAdmin) return;
+    const current = resolvedDeckDuels[duelId];
+    await handleSaveDeckDuel(duelId, {
+      publishedForPublic: !current.publishedForPublic,
+    });
   };
 
   if (!isOpen) return null;
@@ -4792,14 +4888,29 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
           </span>
           <span className="hidden md:inline text-xs font-lore text-[#b7aa92] whitespace-nowrap">
             ·{' '}
-            {mode === 'lessons'
-              ? `${lessonIndex + 1}/${LESSON_ORDER.length} ${LESSON_SHORT_LABELS[currentLessonKey]}`
-              : `Duelo · Etapa ${duelStepIndex + 1}/${DEFAULT_DUEL_STEPS.length}`}
+            {mode === 'chapters'
+              ? '9 Duelos Guiados (1 por Deck)'
+              : mode === 'deck_duel'
+              ? `Duelo ${resolvedDeckDuels[activeDeckDuelId].duelNumber}/9 · ${resolvedDeckDuels[activeDeckDuelId].deckName}`
+              : mode === 'lessons'
+              ? `Aula ${lessonIndex + 1}/${LESSON_ORDER.length} · ${LESSON_SHORT_LABELS[currentLessonKey]}`
+              : `Duelo Guiado vs Asmonious (${duelStepIndex + 1}/${DEFAULT_DUEL_STEPS.length})`}
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="flex items-center bg-[#0b090e] border border-[#c8a252]/35 p-0.5">
+            <button
+              type="button"
+              onClick={() => setMode('chapters')}
+              className={`px-2.5 py-1 text-[10px] font-cinzel font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
+                mode === 'chapters'
+                  ? 'bg-[#2a2013] text-[#e8c367]'
+                  : 'text-[#b7aa92] hover:text-[#f5ecda]'
+              }`}
+            >
+              Fases
+            </button>
             <button
               type="button"
               onClick={() => setMode('lessons')}
@@ -4877,6 +4988,387 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
           </button>
         </div>
       </header>
+
+      {/* ====================================================================
+          MODE 0: 9 GUIDED DUELS ROADMAP (1 POR DECK • MAHINA VÉU #8 • INSANIS #9)
+      ==================================================================== */}
+      {mode === 'chapters' && (
+        <div className="flex-1 min-h-0 overflow-y-auto bg-[radial-gradient(ellipse_at_top,rgba(200,162,82,0.08),transparent_55%),#0b090e] px-4 py-6 sm:px-8 sm:py-8">
+          <div className="max-w-6xl mx-auto space-y-6">
+            <div className="border-b border-[#c8a252]/25 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-cinzel font-bold uppercase tracking-[0.22em] text-[#c8a252]">
+                  Academia de Luz e Trevas · 9 Decks Estruturais
+                </p>
+                <h1 className="font-cinzel font-black text-2xl sm:text-3xl text-[#f5ecda] mt-1 tracking-wide">
+                  Trilha dos 9 Duelos Guiados
+                </h1>
+                <p className="text-xs sm:text-sm font-lore text-[#b8aa93] mt-1.5 max-w-2xl leading-relaxed">
+                  Um duelo guiado para cada um dos 9 Decks Estruturais, mostrando seus combos e mecânicas na prática — culminando em Mahina Véu (#8) e Insanis (#9).
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="px-3 py-1.5 rounded-[3px] bg-[#14101b] border border-[#c8a252]/35 text-[11px] font-cinzel font-bold uppercase tracking-wider text-[#e8c367]">
+                  {isAdmin
+                    ? '9 de 9 Liberados (ADM)'
+                    : `${
+                        1 +
+                        DECK_DUEL_ORDER.filter(
+                          (id) => resolvedDeckDuels[id].publishedForPublic
+                        ).length
+                      } de 9 Liberados`}
+                </span>
+              </div>
+            </div>
+
+            {/* DUELO 1 — TUTORIAL ORIGINAL INTACTO (AULAS + DUELO GUIADO VS ASMONIOUS) */}
+            <div className="bg-gradient-to-br from-[#191322] via-[#120e17] to-[#17121e] border border-[#c8a252]/55 rounded-[3px] p-5 sm:p-6 shadow-[0_18px_45px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(232,195,103,0.14)]">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div className="space-y-2.5 flex-1">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="px-2.5 py-0.5 rounded-[2px] bg-[#2a2013] border border-[#e8c367]/60 text-[10px] font-cinzel font-black uppercase tracking-[0.16em] text-[#f4e5c2]">
+                      Duelo 1 / 9 · Tutorial Original (Mahina vs Asmonious)
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-[2px] text-[10px] font-cinzel font-bold uppercase tracking-[0.14em] border flex items-center gap-1 ${
+                        chapter1Completed
+                          ? 'bg-emerald-950/60 border-emerald-500/45 text-emerald-300'
+                          : 'bg-[#1c1526] border-[#c8a252]/35 text-[#e8c367]'
+                      }`}
+                    >
+                      {chapter1Completed ? (
+                        <>
+                          <CheckCircle2 size={11} />
+                          <span>Concluído</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles size={11} />
+                          <span>Disponível para Todos</span>
+                        </>
+                      )}
+                    </span>
+                    <span className="text-[11px] font-mono text-[#9e917a]">
+                      {LESSON_ORDER.length} aulas + Duelo Guiado vs Asmonious ({DEFAULT_DUEL_STEPS.length} etapas · Deck Herdeiro do Caos)
+                    </span>
+                  </div>
+
+                  <h2 className="font-cinzel font-black text-xl sm:text-2xl text-[#f5ecda] tracking-wide">
+                    Fundamentos &amp; Duelo Guiado vs Asmonious
+                  </h2>
+                  <p className="text-xs sm:text-sm font-lore text-[#d5c8b0] leading-relaxed max-w-2xl">
+                    O tutorial clássico original mantido intacto: percorra as {LESSON_ORDER.length} aulas interativas de regras e jogue o duelo guiado completo de Mahina (Herdeiro do Caos) contra Asmonious em 4 rodadas.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 lg:w-60">
+                  <button
+                    type="button"
+                    onClick={() => setMode('lessons')}
+                    className="ld-forged-cta px-4 py-2.5 text-xs font-cinzel font-black uppercase tracking-[0.12em] flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <BookOpen size={14} />
+                    <span>Iniciar Aulas</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetDuel();
+                      setMode('duel');
+                    }}
+                    className="px-4 py-2.5 rounded-[3px] bg-[#1a1421] hover:bg-[#251d30] border border-[#c8a252]/45 hover:border-[#e8c367] text-[#f4e5c2] text-xs font-cinzel font-bold uppercase tracking-[0.12em] flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <Sword size={14} className="text-[#e8c367]" />
+                    <span>Jogar Duelo vs Asmonious</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* DUELOS 2 A 9 — 1 PARA CADA DECK ESTRUTURAL (PENÚLTIMO: MAHINA VÉU • ÚLTIMO: INSANIS) */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="text-xs font-cinzel font-bold uppercase tracking-[0.18em] text-[#b8aa93] flex items-center gap-2">
+                  {isAdmin ? (
+                    <Unlock size={13} className="text-[#e8c367]" />
+                  ) : (
+                    <Lock size={13} className="text-[#9e917a]" />
+                  )}
+                  <span>Duelos 2 a 9 · Combos &amp; Mecânicas de Cada Deck</span>
+                </h3>
+                <span className="text-[11px] text-[#8f826d] font-mono">
+                  {isAdmin
+                    ? 'Modo ADM: todos liberados para você jogar, testar e editar (bloqueados para o público até você publicar)'
+                    : 'Duelos em revisão — liberados conforme validação'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                {DECK_DUEL_ORDER.map((duelId) => {
+                  const duel = resolvedDeckDuels[duelId];
+                  const heroCard = resolveDeckDuelCard(duel.heroName, liveCards, duel.heroCode);
+                  const isLockedForViewer = !isAdmin && !duel.publishedForPublic;
+                  const isDone = isDeckDuelCompleted(duelId);
+                  const isPenultimate = duel.duelNumber === 8;
+                  const isFinalBoss = duel.duelNumber === 9;
+
+                  return (
+                    <div
+                      key={duel.id}
+                      aria-disabled={isLockedForViewer}
+                      className={`relative rounded-[3px] p-4 flex flex-col justify-between gap-3.5 border transition ${
+                        isLockedForViewer
+                          ? 'bg-[#100c15] border-[#c8a252]/18 opacity-75 select-none'
+                          : isFinalBoss
+                          ? 'bg-gradient-to-b from-[#1e121b] to-[#120d17] border-[#e8c367]/65 hover:border-[#f4e5c2] shadow-[0_12px_32px_rgba(0,0,0,0.55)]'
+                          : isPenultimate
+                          ? 'bg-gradient-to-b from-[#161224] to-[#110d17] border-[#c8a252]/50 hover:border-[#e8c367] shadow-[0_12px_30px_rgba(0,0,0,0.5)]'
+                          : 'bg-[#120e17] border-[#c8a252]/35 hover:border-[#e8c367]/70 shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
+                      }`}
+                    >
+                      <div className="space-y-2.5">
+                        {/* Topo: Número + Status */}
+                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-[2px] border text-[10px] font-cinzel font-black uppercase tracking-[0.12em] ${
+                              isLockedForViewer
+                                ? 'bg-[#17121f] border-[#c8a252]/20 text-[#9e917a]'
+                                : isFinalBoss
+                                ? 'bg-[#361b12] border-[#e8c367]/75 text-[#f7e5b7]'
+                                : 'bg-[#241c0d] border-[#c8a252]/45 text-[#e8c367]'
+                            }`}
+                          >
+                            Duelo {duel.duelNumber}/9
+                            {isFinalBoss ? ' · Final' : isPenultimate ? ' · Penúltimo' : ''}
+                          </span>
+
+                          {isAdmin ? (
+                            <span
+                              className={`px-1.5 py-0.5 rounded-[2px] border text-[9px] font-cinzel font-bold uppercase tracking-[0.08em] flex items-center gap-1 ${
+                                duel.publishedForPublic
+                                  ? 'bg-emerald-950/60 border-emerald-500/45 text-emerald-300'
+                                  : 'bg-[#241a10] border-[#c8a252]/45 text-[#e8c367]'
+                              }`}
+                            >
+                              {duel.publishedForPublic ? (
+                                <>
+                                  <Unlock size={9} />
+                                  <span>Público</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock size={9} />
+                                  <span>ADM</span>
+                                </>
+                              )}
+                            </span>
+                          ) : duel.publishedForPublic ? (
+                            <span
+                              className={`px-1.5 py-0.5 rounded-[2px] border text-[9px] font-cinzel font-bold uppercase tracking-[0.1em] flex items-center gap-1 ${
+                                isDone
+                                  ? 'bg-emerald-950/60 border-emerald-500/45 text-emerald-300'
+                                  : 'bg-[#1c1526] border-[#c8a252]/35 text-[#e8c367]'
+                              }`}
+                            >
+                              {isDone ? (
+                                <>
+                                  <CheckCircle2 size={9} />
+                                  <span>Vencido</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Sparkles size={9} />
+                                  <span>Liberado</span>
+                                </>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded-[2px] bg-[#1a1520] border border-[#94a3b8]/25 text-[9px] font-cinzel font-bold uppercase tracking-[0.1em] text-[#94a3b8] flex items-center gap-1">
+                              <Lock size={9} />
+                              <span>Em Revisão</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Miniatura do Herói + Nome do Deck */}
+                        <div className="flex items-start gap-2.5 pt-0.5">
+                          <div
+                            className={`w-11 h-15 rounded-[2px] overflow-hidden border shrink-0 bg-[#0b090e] ${
+                              isLockedForViewer
+                                ? 'border-[#c8a252]/20 grayscale opacity-60'
+                                : 'border-[#c8a252]/50'
+                            }`}
+                          >
+                            {heroCard.imageUrl ? (
+                              <img
+                                src={heroCard.imageUrl}
+                                alt={duel.heroName}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-[#c8a252]">
+                                <Crown size={14} />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <h4
+                              className={`font-cinzel font-bold text-sm leading-snug ${
+                                isLockedForViewer ? 'text-[#d5c8b0]' : 'text-[#f5ecda]'
+                              }`}
+                            >
+                              {duel.deckName}
+                            </h4>
+                            <p className="text-[10px] font-cinzel text-[#c8a252] truncate mt-0.5">
+                              {duel.heroName}
+                            </p>
+                            <p className="text-[10px] font-mono text-[#8f826d]">
+                              {duel.steps.length} etapas · {duel.duration}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Tags de combos/mecânicas */}
+                        <div className="flex flex-wrap gap-1">
+                          {duel.mechanicsTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="px-1.5 py-0.5 rounded-[2px] bg-[#0d0a12] border border-[#c8a252]/20 text-[9px] font-mono text-[#b8aa93]"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+
+                        <p
+                          className={`text-[11px] font-lore leading-relaxed ${
+                            isLockedForViewer ? 'text-[#8f826d]' : 'text-[#cfc2aa]'
+                          }`}
+                        >
+                          {duel.summary}
+                        </p>
+                      </div>
+
+                      {isLockedForViewer ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="w-full py-2 px-3 rounded-[3px] bg-[#15111b] border border-[#c8a252]/15 text-[#7f7463] text-[10px] font-cinzel font-bold uppercase tracking-[0.12em] flex items-center justify-center gap-1.5 cursor-not-allowed"
+                        >
+                          <Lock size={11} />
+                          <span>Bloqueado • Em Revisão</span>
+                        </button>
+                      ) : isAdmin ? (
+                        <div className="space-y-1.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveDeckDuelId(duel.id);
+                                setMode('deck_duel');
+                              }}
+                              className="ld-forged-cta py-2 px-2 text-[10px] font-cinzel font-black uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Sword size={11} />
+                              <span>Jogar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeckDuelEditorFeedback(null);
+                                setEditingDeckDuelId(duel.id);
+                              }}
+                              className="py-2 px-2 rounded-[3px] bg-[#1b1523] hover:bg-[#271e32] border border-[#c8a252]/45 text-[#e8c367] text-[10px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Edit2 size={11} />
+                              <span>Editar</span>
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={savingDeckDuel}
+                            onClick={() => handleToggleDeckDuelPublish(duel.id)}
+                            className={`w-full py-1.5 px-2 rounded-[3px] border text-[9px] font-cinzel font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50 ${
+                              duel.publishedForPublic
+                                ? 'bg-[#1a1421] hover:bg-[#2a1919] border-[#c8a252]/30 text-[#d5c8b0]'
+                                : 'bg-emerald-950/40 hover:bg-emerald-900/50 border-emerald-500/40 text-emerald-200'
+                            }`}
+                          >
+                            {duel.publishedForPublic ? (
+                              <>
+                                <Lock size={10} />
+                                <span>Travar p/ Público</span>
+                              </>
+                            ) : (
+                              <>
+                                <Unlock size={10} />
+                                <span>Liberar p/ Público</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveDeckDuelId(duel.id);
+                            setMode('deck_duel');
+                          }}
+                          className="ld-forged-cta w-full py-2 px-3 text-[11px] font-cinzel font-black uppercase tracking-[0.12em] flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Sword size={12} />
+                          <span>{isDone ? 'Refazer Duelo' : 'Jogar Duelo'}</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          MODE 0B: INTERACTIVE DECK GUIDED DUELS (DUELOS 2 A 9)
+      ==================================================================== */}
+      {mode === 'deck_duel' && (() => {
+        const currentIdx = DECK_DUEL_ORDER.indexOf(activeDeckDuelId);
+        const nextId =
+          currentIdx >= 0 && currentIdx < DECK_DUEL_ORDER.length - 1
+            ? DECK_DUEL_ORDER[currentIdx + 1]
+            : null;
+        const nextScenario = nextId ? resolvedDeckDuels[nextId] : null;
+        const canOpenNext = Boolean(
+          nextScenario && (isAdmin || nextScenario.publishedForPublic)
+        );
+
+        return (
+          <TutorialDeckDuelPlayer
+            scenario={resolvedDeckDuels[activeDeckDuelId]}
+            liveCards={liveCards}
+            isAdmin={isAdmin}
+            onBackToChapters={() => setMode('chapters')}
+            onOpenAdminEditor={(duelId) => {
+              setDeckDuelEditorFeedback(null);
+              setEditingDeckDuelId(duelId);
+            }}
+            onTogglePublish={handleToggleDeckDuelPublish}
+            onOpenNextDuel={
+              canOpenNext && nextId
+                ? () => setActiveDeckDuelId(nextId)
+                : undefined
+            }
+            nextDuelLabel={
+              nextScenario
+                ? `Duelo ${nextScenario.duelNumber}: ${nextScenario.deckName}`
+                : undefined
+            }
+            savingPublish={savingDeckDuel}
+          />
+        );
+      })()}
 
       {/* ====================================================================
           MODE 1: DYNAMIC ANIMATED LESSONS
@@ -5883,6 +6375,13 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
                     </button>
                     <button
                       type="button"
+                      onClick={() => setMode('chapters')}
+                      className="px-4 py-2 bg-[#1a1421] hover:bg-[#251d30] border border-[#c8a252]/45 text-xs font-cinzel font-bold uppercase text-[#e8c367] cursor-pointer"
+                    >
+                      Ver Fases
+                    </button>
+                    <button
+                      type="button"
                       onClick={onClose}
                       className="px-4 py-2 bg-[#120e17] border border-[#c8a252]/35 text-xs font-cinzel font-bold uppercase text-[#dfd4be] hover:text-[#f5ecda] cursor-pointer"
                     >
@@ -6196,6 +6695,19 @@ export const GuidedTutorialMatchModal: React.FC<GuidedTutorialMatchModalProps> =
             </div>
           </div>
         </div>
+      )}
+
+      {/* ====================================================================
+          ADMIN EDITOR MODAL — DUELOS GUIADOS DOS DECKS (DUELOS 2 A 9)
+      ==================================================================== */}
+      {isAdmin && editingDeckDuelId && (
+        <DeckDuelAdminEditorModal
+          scenario={resolvedDeckDuels[editingDeckDuelId]}
+          saving={savingDeckDuel}
+          feedback={deckDuelEditorFeedback}
+          onClose={() => setEditingDeckDuelId(null)}
+          onSave={handleSaveDeckDuel}
+        />
       )}
     </div>
   );
