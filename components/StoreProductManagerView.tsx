@@ -48,6 +48,7 @@ import {
   fetchStoreSettings,
   formatBRL,
   formatCep,
+  isProductEligibleForUberlandiaPickup,
   isProductVisibleInStore,
   lookupCepAddress,
   optimizeBase64ImagesInProducts,
@@ -3460,6 +3461,26 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                         className="accent-emerald-500 w-4 h-4"
                       />
                       <span>Frete Grátis neste Produto</span>
+                    </label>
+
+                    <label className="flex items-start gap-2 text-xs font-bold text-cyan-300 cursor-pointer bg-cyan-950/35 border border-cyan-500/35 rounded-lg p-2.5">
+                      <input
+                        type="checkbox"
+                        checked={isProductEligibleForUberlandiaPickup(prod)}
+                        onChange={(e) =>
+                          updateProductAt(i, (p) => ({
+                            ...p,
+                            allowUberlandiaPickup: e.target.checked
+                          }))
+                        }
+                        className="accent-cyan-500 w-4 h-4 mt-0.5 shrink-0"
+                      />
+                      <span className="leading-snug">
+                        Permitir "Retirar com o Vendedor" (Grátis)
+                        <span className="block text-[10px] font-semibold text-amber-300 uppercase tracking-wide mt-0.5">
+                          Somente em Uberlândia - MG
+                        </span>
+                      </span>
                     </label>
                   </div>
                 </div>

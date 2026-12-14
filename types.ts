@@ -237,6 +237,7 @@ export interface ExclusiveProduct {
   stock?: number;
   weightGrams?: number;
   freeShipping?: boolean;
+  allowUberlandiaPickup?: boolean;
   allowInternalCheckout?: boolean;
   // Endereço de Origem do Produto / Fornecedor Terceiro
   originAddressMode?: 'store_default' | 'custom_supplier';
@@ -267,6 +268,7 @@ export interface CartItem {
   preOrderReleaseDate?: string;
   weightGrams: number;
   freeShipping?: boolean;
+  allowUberlandiaPickup?: boolean;
   maxStock?: number;
   originName?: string;
   originCep?: string;
@@ -350,7 +352,15 @@ export interface MarketplaceSellerReview {
 }
 
 export interface ShippingOption {
-  id: 'pac' | 'sedex' | 'mini' | 'jadlog_package' | 'jadlog_com' | 'loggi_express' | 'free';
+  id:
+    | 'pac'
+    | 'sedex'
+    | 'mini'
+    | 'jadlog_package'
+    | 'jadlog_com'
+    | 'loggi_express'
+    | 'free'
+    | 'uberlandia_pickup';
   name: string;
   company: string;
   price: number;

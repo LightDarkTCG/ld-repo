@@ -375,6 +375,7 @@ export function buildCartItemFromProduct(
     preOrderReleaseDate: product.preOrderReleaseDate || product.noLinkMessage,
     weightGrams: Number(chosenVar?.weightGrams || product.weightGrams || 250),
     freeShipping: Boolean(product.freeShipping),
+    allowUberlandiaPickup: isProductEligibleForUberlandiaPickup(product),
     maxStock: chosenVar?.stock !== undefined ? chosenVar.stock : product.stock,
     originName: isCustomSupplier ? product.customOriginName : undefined,
     originCep: isCustomSupplier ? product.customOriginCep : undefined,
@@ -639,10 +640,14 @@ export function applyProgressivePricingToCart(
   return productByItem.map(({ item, matched, groupKey }) => {
     const baseUnitPrice = getCatalogBasePriceForCartItem(item, matched);
     const totalGroupQty = groupQtyMap.get(groupKey) || item.quantity || 1;
+    const allowPickup = matched
+      ? isProductEligibleForUberlandiaPickup(matched)
+      : item.allowUberlandiaPickup !== false;
     if (!matched || !matched.enableBoosterPreSaleBonus) {
       return {
         ...item,
-        baseUnitPrice: item.baseUnitPrice || baseUnitPrice
+        baseUnitPrice: item.baseUnitPrice || baseUnitPrice,
+        allowUberlandiaPickup: allowPickup
       };
     }
     const bonusEval = evaluateProductQuantityBonuses(matched, totalGroupQty, baseUnitPrice);
@@ -652,7 +657,8 @@ export function applyProgressivePricingToCart(
       baseUnitPrice,
       unitPrice: effectivePrice,
       formattedPrice: formatBRL(effectivePrice),
-      appliedTierMinQuantity: bonusEval.activePriceTier?.minQuantity
+      appliedTierMinQuantity: bonusEval.activePriceTier?.minQuantity,
+      allowUberlandiaPickup: allowPickup
     };
   });
 }
@@ -811,12 +817,75 @@ export function getCarrierTrackingUrl(carrier?: string, trackingCode?: string): 
   return `https://rastreamento.correios.com.br/app/index.php?objetos=${encodeURIComponent(code)}`;
 }
 
+export const UBERLANDIA_PICKUP_OPTION_ID = 'uberlandia_pickup';
+
+function normalizeCityKey(raw?: string): string {
+  return (raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export function isUberlandiaCep(cepRaw?: string): boolean {
+  const digits = (cepRaw || '').replace(/\D/g, '');
+  if (digits.length !== 8) return false;
+  const num = Number(digits);
+  return num >= 38400000 && num <= 38419999;
+}
+
+export function isUberlandiaDestination(
+  cepRaw?: string,
+  city?: string,
+  stateUf?: string
+): boolean {
+  const digits = (cepRaw || '').replace(/\D/g, '');
+  if (digits.length === 8) {
+    return isUberlandiaCep(digits);
+  }
+  const cityKey = normalizeCityKey(city);
+  const uf = (stateUf || '').trim().toUpperCase();
+  return cityKey === 'uberlandia' && (!uf || uf === 'MG');
+}
+
+export function isProductEligibleForUberlandiaPickup(
+  product?: ExclusiveProduct | null
+): boolean {
+  if (!product) return false;
+  if (product.allowUberlandiaPickup === true) return true;
+  if (product.allowUberlandiaPickup === false) return false;
+  if (
+    product.originAddressMode === 'custom_supplier' &&
+    (product.customOriginCity || product.customOriginCep)
+  ) {
+    return isUberlandiaDestination(
+      product.customOriginCep,
+      product.customOriginCity,
+      product.customOriginState
+    );
+  }
+  return true;
+}
+
+export function buildUberlandiaPickupOption(): ShippingOption {
+  return {
+    id: UBERLANDIA_PICKUP_OPTION_ID,
+    name: 'Retirar com o Vendedor (Somente em Uberlândia)',
+    company: 'Somente em Uberlândia - MG',
+    price: 0,
+    estimatedDays: 'A combinar via WhatsApp · Somente em Uberlândia/MG',
+    description:
+      'Retirada presencial gratuita diretamente com o vendedor. Disponível SOMENTE em Uberlândia - MG.'
+  };
+}
+
 export function calculateShippingOptions(
   cepRaw: string,
   stateUf: string,
   items: CartItem[],
   subtotal: number,
-  settings: StoreSettings = DEFAULT_STORE_SETTINGS
+  settings: StoreSettings = DEFAULT_STORE_SETTINGS,
+  destCity?: string
 ): ShippingOption[] {
   const cleanCep = cepRaw.replace(/\D/g, '');
   if (cleanCep.length !== 8 || items.length === 0) return [];
@@ -854,11 +923,16 @@ export function calculateShippingOptions(
   const extraWeightCost = extraKg * (rates.extraPerKg || 6);
 
   const allItemsFreeShipping = items.every((i) => i.freeShipping);
+  const allItemsAllowUberlandiaPickup = items.every((i) => i.allowUberlandiaPickup !== false);
   const qualifiesFreeShipping =
     allItemsFreeShipping ||
     (settings.freeShippingThreshold > 0 && subtotal >= settings.freeShippingThreshold);
 
   const options: ShippingOption[] = [];
+
+  if (allItemsAllowUberlandiaPickup && isUberlandiaDestination(cleanCep, destCity, stateUf)) {
+    options.push(buildUberlandiaPickupOption());
+  }
 
   if (qualifiesFreeShipping) {
     options.push({

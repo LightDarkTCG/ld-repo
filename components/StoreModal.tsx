@@ -61,6 +61,7 @@ import {
 import {
   addToCart,
   applyProgressivePricingToCart,
+  buildUberlandiaPickupOption,
   calculateShippingOptions,
   clearCart,
   computeTierEffectiveUnitPrice,
@@ -82,12 +83,15 @@ import {
   getStoreOrderById,
   isCouponExpired,
   formatCouponExpiry,
+  isProductEligibleForUberlandiaPickup,
+  isUberlandiaCep,
   isValidCpf,
   lookupCepAddress,
   parseBRLPrice,
   subscribeMarketplaceListings,
   syncOrderPaymentStatus,
   tierHasPriceRule,
+  UBERLANDIA_PICKUP_OPTION_ID,
   updateCartItemQuantity
 } from '../storeService';
 import { CommunityMarketplaceView } from './CommunityMarketplaceView';
@@ -498,9 +502,23 @@ export const StoreModal: React.FC<StoreModalProps> = ({
     return pricedCart.some((item) => isCartItemCurrentlyPreOrder(item));
   }, [pricedCart, activeProducts]);
 
+  const allCartItemsAllowUberlandiaPickup = useMemo(() => {
+    return (
+      pricedCart.length > 0 &&
+      pricedCart.every((item) => item.allowUberlandiaPickup !== false)
+    );
+  }, [pricedCart]);
+
+  const [preferUberlandiaPickup, setPreferUberlandiaPickup] = useState(false);
+
   const shippingOptions: ShippingOption[] = useMemo(() => {
     const clean = cep.replace(/\D/g, '');
-    if (clean.length !== 8) return [];
+    if (clean.length !== 8) {
+      if (preferUberlandiaPickup && allCartItemsAllowUberlandiaPickup) {
+        return [buildUberlandiaPickupOption()];
+      }
+      return [];
+    }
     // Even if cart is empty, allow previewing shipping rates using a standard 250g item
     const itemsForCalc: CartItem[] =
       pricedCart.length > 0
@@ -513,12 +531,22 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               unitPrice: 89.9,
               formattedPrice: 'R$ 89,90',
               quantity: 1,
-              weightGrams: 250
+              weightGrams: 250,
+              allowUberlandiaPickup: true
             }
           ];
     const subForCalc = pricedCart.length > 0 ? subtotal : 89.9;
-    return calculateShippingOptions(clean, stateUf, itemsForCalc, subForCalc, storeSettings);
-  }, [cep, stateUf, pricedCart, subtotal, storeSettings]);
+    return calculateShippingOptions(clean, stateUf, itemsForCalc, subForCalc, storeSettings, city);
+  }, [
+    cep,
+    stateUf,
+    city,
+    pricedCart,
+    subtotal,
+    storeSettings,
+    preferUberlandiaPickup,
+    allCartItemsAllowUberlandiaPickup
+  ]);
 
   useEffect(() => {
     if (shippingOptions.length > 0) {
@@ -532,6 +560,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   const selectedShipping: ShippingOption | null = useMemo(() => {
     return shippingOptions.find((o) => o.id === selectedShippingId) || shippingOptions[0] || null;
   }, [shippingOptions, selectedShippingId]);
+
+  const isUberlandiaPickupSelected = selectedShipping?.id === UBERLANDIA_PICKUP_OPTION_ID;
 
   const discountAmount = useMemo(() => {
     if (!appliedCoupon) return 0;
@@ -559,6 +589,9 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
     const digits = formatted.replace(/\D/g, '');
     if (digits.length === 8) {
+      if (!isUberlandiaCep(digits)) {
+        setPreferUberlandiaPickup(false);
+      }
       setCepLoading(true);
       try {
         const addr = await lookupCepAddress(digits);
@@ -634,12 +667,30 @@ export const StoreModal: React.FC<StoreModalProps> = ({
       setCheckoutError('Por favor, informe seu WhatsApp/Telefone com DDD.');
       return;
     }
-    if (cep.replace(/\D/g, '').length !== 8 || !street.trim() || !number.trim() || !city.trim() || !stateUf.trim()) {
-      setCheckoutError('Preencha o CEP e o endereço completo de entrega (Rua, Número, Cidade e UF).');
+    if (!selectedShipping) {
+      setCheckoutError('Selecione uma modalidade de frete ou retirada em Uberlândia.');
       return;
     }
-    if (!selectedShipping) {
-      setCheckoutError('Selecione uma modalidade de frete.');
+    const cleanCheckoutCep = cep.replace(/\D/g, '');
+    if (isUberlandiaPickupSelected) {
+      if (!allCartItemsAllowUberlandiaPickup) {
+        setCheckoutError('Um ou mais itens do carrinho não possuem retirada presencial em Uberlândia.');
+        return;
+      }
+      if (cleanCheckoutCep.length > 0 && (cleanCheckoutCep.length !== 8 || !isUberlandiaCep(cleanCheckoutCep))) {
+        setCheckoutError(
+          'A opção "Retirar com o Vendedor" está disponível SOMENTE em Uberlândia - MG. Informe um CEP de Uberlândia ou volte e selecione um frete.'
+        );
+        return;
+      }
+    } else if (
+      cleanCheckoutCep.length !== 8 ||
+      !street.trim() ||
+      !number.trim() ||
+      !city.trim() ||
+      !stateUf.trim()
+    ) {
+      setCheckoutError('Preencha o CEP e o endereço completo de entrega (Rua, Número, Cidade e UF).');
       return;
     }
 
@@ -689,15 +740,25 @@ export const StoreModal: React.FC<StoreModalProps> = ({
         customerName: customerName.trim(),
         customerCpf: customerCpf.replace(/\D/g, ''),
         customerPhone: customerPhone.trim(),
-        shippingAddress: {
-          cep: cep.replace(/\D/g, ''),
-          street: street.trim(),
-          number: number.trim(),
-          complement: complement.trim() || undefined,
-          neighborhood: neighborhood.trim(),
-          city: city.trim(),
-          state: stateUf.trim().toUpperCase()
-        },
+        shippingAddress: isUberlandiaPickupSelected
+          ? {
+              cep: cleanCheckoutCep || '38400000',
+              street: street.trim() || 'Retirar com o Vendedor (Somente em Uberlândia)',
+              number: number.trim() || 'S/N',
+              complement: complement.trim() || undefined,
+              neighborhood: neighborhood.trim() || 'Uberlândia',
+              city: 'Uberlândia',
+              state: 'MG'
+            }
+          : {
+              cep: cleanCheckoutCep,
+              street: street.trim(),
+              number: number.trim(),
+              complement: complement.trim() || undefined,
+              neighborhood: neighborhood.trim(),
+              city: city.trim(),
+              state: stateUf.trim().toUpperCase()
+            },
         items: normalizedCartItems,
         subtotal: Number(subtotal.toFixed(2)),
         shippingMethodId: selectedShipping.id,
@@ -1605,6 +1666,19 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                               </div>
                             )}
 
+                            {/* Retirada com o Vendedor — Somente em Uberlândia */}
+                            {isProductEligibleForUberlandiaPickup(prod) && (
+                              <div className="px-2 py-1.5 rounded-[2px] bg-[#0e201b] border border-[#4fa379]/40 flex items-center justify-between gap-1.5 text-[10px]">
+                                <span className="text-[#9be0bc] font-bold flex items-center gap-1 min-w-0">
+                                  <MapPin size={11} className="text-[#78d9a6] shrink-0" />
+                                  <span className="truncate">Retirar com o Vendedor (Grátis)</span>
+                                </span>
+                                <span className="text-[9px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded-[2px] bg-[#2a1f12] text-[#e8c367] border border-[#c8a252]/40 shrink-0">
+                                  Somente em Uberlândia
+                                </span>
+                              </div>
+                            )}
+
                             {/* Mini Preview de Imagens Individuais das Cartas do Produto */}
                             {Array.isArray(prod.productCards) && prod.productCards.length > 0 && (
                               <div
@@ -2485,12 +2559,73 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
                         {cepError && <p className="text-xs text-red-400">{cepError}</p>}
 
+                        {/* Atalho explícito: Retirar com o Vendedor (Somente em Uberlândia) */}
+                        {allCartItemsAllowUberlandiaPickup && (() => {
+                          const cleanDigits = cep.replace(/\D/g, '');
+                          const isOtherCityCep = cleanDigits.length === 8 && !isUberlandiaCep(cleanDigits);
+                          if (isOtherCityCep) {
+                            return (
+                              <div className="p-2.5 rounded-xl bg-slate-950/75 border border-slate-800 text-[11px] text-slate-400 flex items-center gap-2">
+                                <MapPin size={13} className="text-slate-500 shrink-0" />
+                                <span>
+                                  Retirar com o vendedor está disponível <strong className="text-slate-300">somente em Uberlândia - MG</strong>.
+                                </span>
+                              </div>
+                            );
+                          }
+                          if (cleanDigits.length < 8) {
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = !preferUberlandiaPickup;
+                                  setPreferUberlandiaPickup(next);
+                                  if (next) {
+                                    setSelectedShippingId(UBERLANDIA_PICKUP_OPTION_ID);
+                                    if (!city.trim()) setCity('Uberlândia');
+                                    if (!stateUf.trim()) setStateUf('MG');
+                                  }
+                                }}
+                                className={`w-full p-3 rounded-xl border text-left transition flex items-center justify-between gap-2 cursor-pointer ${
+                                  preferUberlandiaPickup
+                                    ? 'bg-emerald-950/60 border-emerald-500 text-white'
+                                    : 'bg-slate-950/80 border-emerald-500/35 hover:border-emerald-400 text-slate-200'
+                                }`}
+                              >
+                                <div className="flex items-start gap-2.5">
+                                  <MapPin size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-xs font-black text-white">
+                                        Retirar com o Vendedor
+                                      </span>
+                                      <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/50">
+                                        Somente em Uberlândia
+                                      </span>
+                                    </div>
+                                    <div className="text-[11px] text-slate-300 mt-0.5">
+                                      Mora em Uberlândia - MG? Clique para retirar pessoalmente sem frete.
+                                    </div>
+                                  </div>
+                                </div>
+                                <span className="text-xs font-black font-mono text-emerald-400 shrink-0">
+                                  GRÁTIS
+                                </span>
+                              </button>
+                            );
+                          }
+                          return null;
+                        })()}
+
                         {shippingOptions.length > 0 ? (
                           <div className="space-y-2">
                             {shippingOptions.map((opt) => {
                               const isSel = selectedShipping?.id === opt.id;
+                              const isPickupOpt = opt.id === UBERLANDIA_PICKUP_OPTION_ID;
                               const companyLower = (opt.company || '').toLowerCase();
-                              const badgeColor = companyLower.includes('loggi')
+                              const badgeColor = isPickupOpt
+                                ? 'bg-emerald-950/90 text-emerald-300 border-emerald-500/50'
+                                : companyLower.includes('loggi')
                                 ? 'bg-sky-950/90 text-sky-300 border-sky-500/40'
                                 : companyLower.includes('jadlog')
                                 ? 'bg-rose-950/90 text-rose-300 border-rose-500/40'
@@ -2501,7 +2636,9 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                   onClick={() => setSelectedShippingId(opt.id)}
                                   className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${
                                     isSel
-                                      ? 'bg-purple-950/60 border-purple-500 text-white'
+                                      ? isPickupOpt
+                                        ? 'bg-emerald-950/60 border-emerald-400 text-white'
+                                        : 'bg-purple-950/60 border-purple-500 text-white'
                                       : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
                                   }`}
                                 >
@@ -2511,7 +2648,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                       name="drawerShippingOption"
                                       checked={isSel}
                                       onChange={() => setSelectedShippingId(opt.id)}
-                                      className="accent-purple-500"
+                                      className={isPickupOpt ? 'accent-emerald-500' : 'accent-purple-500'}
                                     />
                                     <div>
                                       <div className="flex items-center gap-2 flex-wrap">
@@ -2525,7 +2662,15 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                         </span>
                                       </div>
                                       <div className="text-[11px] text-slate-400">
-                                        Prazo estimado: <strong>{opt.estimatedDays}</strong>
+                                        {isPickupOpt ? (
+                                          <strong className="text-amber-300">
+                                            Retirada presencial · Somente em Uberlândia - MG (combinar via WhatsApp)
+                                          </strong>
+                                        ) : (
+                                          <>
+                                            Prazo estimado: <strong>{opt.estimatedDays}</strong>
+                                          </>
+                                        )}
                                       </div>
                                     </div>
                                   </div>
@@ -2538,7 +2683,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                           </div>
                         ) : (
                           <p className="text-xs text-slate-400">
-                            Informe seu CEP de 8 dígitos para selecionar o frete via Correios, Jadlog ou Loggi.
+                            Informe seu CEP de 8 dígitos para calcular o frete via Correios, Jadlog ou Loggi (ou selecione retirada presencial acima se estiver em Uberlândia - MG).
                           </p>
                         )}
                       </div>
@@ -2650,112 +2795,171 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
                   <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
                     <h3 className="text-xs font-black uppercase tracking-wider text-purple-300 border-b border-slate-800 pb-2">
-                      2. Endereço de Entrega ({selectedShipping?.name || 'Frete'})
+                      {isUberlandiaPickupSelected
+                        ? '2. Retirada com o Vendedor — Somente em Uberlândia/MG (GRÁTIS)'
+                        : `2. Endereço de Entrega (${selectedShipping?.name || 'Frete'})`}
                     </h3>
 
-                    <div className="grid grid-cols-3 gap-3">
-                      <div className="col-span-1">
-                        <label className="text-xs text-slate-400 block mb-1">CEP *</label>
-                        <input
-                          type="text"
-                          required
-                          value={cep}
-                          onChange={(e) => handleCepChange(e.target.value)}
-                          placeholder="00000-000"
-                          maxLength={9}
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none"
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <label className="text-xs text-slate-400 block mb-1">
-                          Rua / Logradouro *
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={street}
-                          onChange={(e) => setStreet(e.target.value)}
-                          placeholder="Rua, Avenida..."
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                        />
-                      </div>
-                    </div>
+                    {isUberlandiaPickupSelected ? (
+                      <div className="space-y-3">
+                        <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/45 text-xs text-emerald-100 space-y-1">
+                          <div className="font-black text-amber-300 uppercase tracking-wide flex items-center gap-1.5">
+                            <MapPin size={14} className="text-emerald-400 shrink-0" />
+                            <span>Válido SOMENTE em Uberlândia - MG</span>
+                          </div>
+                          <p className="text-[11px] text-slate-300 leading-relaxed">
+                            Você escolheu <strong className="text-white">Retirar com o Vendedor</strong> sem custo de frete. Após a confirmação do pagamento, combinaremos o local e horário da retirada em Uberlândia pelo WhatsApp informado acima.
+                          </p>
+                        </div>
 
-                    <div className="grid grid-cols-3 gap-3">
-                      <div>
-                        <label className="text-xs text-slate-400 block mb-1">Número *</label>
-                        <input
-                          type="text"
-                          required
-                          value={number}
-                          onChange={(e) => setNumber(e.target.value)}
-                          placeholder="123"
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <label className="text-xs text-slate-400 block mb-1">
-                          Complemento (Apto, Bloco)
-                        </label>
-                        <input
-                          type="text"
-                          value={complement}
-                          onChange={(e) => setComplement(e.target.value)}
-                          placeholder="Opcional"
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                        />
-                      </div>
-                    </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-xs text-slate-400 block mb-1">
+                              Bairro em Uberlândia (opcional)
+                            </label>
+                            <input
+                              type="text"
+                              value={neighborhood}
+                              onChange={(e) => setNeighborhood(e.target.value)}
+                              placeholder="Ex: Centro, Santa Mônica..."
+                              className="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs text-slate-400 block mb-1">
+                              CEP de Uberlândia (opcional)
+                            </label>
+                            <input
+                              type="text"
+                              value={cep}
+                              onChange={(e) => handleCepChange(e.target.value)}
+                              placeholder="38400-000"
+                              maxLength={9}
+                              className="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none"
+                            />
+                          </div>
+                        </div>
 
-                    <div className="grid grid-cols-5 gap-3">
-                      <div className="col-span-2">
-                        <label className="text-xs text-slate-400 block mb-1">Bairro *</label>
-                        <input
-                          type="text"
-                          required
-                          value={neighborhood}
-                          onChange={(e) => setNeighborhood(e.target.value)}
-                          placeholder="Bairro"
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                        />
+                        <div>
+                          <label className="text-xs text-slate-400 block mb-1">
+                            Observações / Melhor horário para retirada (opcional)
+                          </label>
+                          <input
+                            type="text"
+                            value={customerNotes}
+                            onChange={(e) => setCustomerNotes(e.target.value)}
+                            placeholder="Ex: Posso retirar após as 18h ou no fim de semana..."
+                            className="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                          />
+                        </div>
                       </div>
-                      <div className="col-span-2">
-                        <label className="text-xs text-slate-400 block mb-1">Cidade *</label>
-                        <input
-                          type="text"
-                          required
-                          value={city}
-                          onChange={(e) => setCity(e.target.value)}
-                          placeholder="Cidade"
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                        />
-                      </div>
-                      <div className="col-span-1">
-                        <label className="text-xs text-slate-400 block mb-1">UF *</label>
-                        <input
-                          type="text"
-                          required
-                          maxLength={2}
-                          value={stateUf}
-                          onChange={(e) => setStateUf(e.target.value.toUpperCase())}
-                          placeholder="SP"
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-2 py-2 text-xs text-white font-mono uppercase text-center outline-none"
-                        />
-                      </div>
-                    </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-3 gap-3">
+                          <div className="col-span-1">
+                            <label className="text-xs text-slate-400 block mb-1">CEP *</label>
+                            <input
+                              type="text"
+                              required
+                              value={cep}
+                              onChange={(e) => handleCepChange(e.target.value)}
+                              placeholder="00000-000"
+                              maxLength={9}
+                              className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none"
+                            />
+                          </div>
+                          <div className="col-span-2">
+                            <label className="text-xs text-slate-400 block mb-1">
+                              Rua / Logradouro *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={street}
+                              onChange={(e) => setStreet(e.target.value)}
+                              placeholder="Rua, Avenida..."
+                              className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                            />
+                          </div>
+                        </div>
 
-                    <div>
-                      <label className="text-xs text-slate-400 block mb-1">
-                        Observações do Pedido (opcional)
-                      </label>
-                      <input
-                        type="text"
-                        value={customerNotes}
-                        onChange={(e) => setCustomerNotes(e.target.value)}
-                        placeholder="Algum detalhe sobre entrega ou pedido..."
-                        className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                      />
-                    </div>
+                        <div className="grid grid-cols-3 gap-3">
+                          <div>
+                            <label className="text-xs text-slate-400 block mb-1">Número *</label>
+                            <input
+                              type="text"
+                              required
+                              value={number}
+                              onChange={(e) => setNumber(e.target.value)}
+                              placeholder="123"
+                              className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                            />
+                          </div>
+                          <div className="col-span-2">
+                            <label className="text-xs text-slate-400 block mb-1">
+                              Complemento (Apto, Bloco)
+                            </label>
+                            <input
+                              type="text"
+                              value={complement}
+                              onChange={(e) => setComplement(e.target.value)}
+                              placeholder="Opcional"
+                              className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-5 gap-3">
+                          <div className="col-span-2">
+                            <label className="text-xs text-slate-400 block mb-1">Bairro *</label>
+                            <input
+                              type="text"
+                              required
+                              value={neighborhood}
+                              onChange={(e) => setNeighborhood(e.target.value)}
+                              placeholder="Bairro"
+                              className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                            />
+                          </div>
+                          <div className="col-span-2">
+                            <label className="text-xs text-slate-400 block mb-1">Cidade *</label>
+                            <input
+                              type="text"
+                              required
+                              value={city}
+                              onChange={(e) => setCity(e.target.value)}
+                              placeholder="Cidade"
+                              className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                            />
+                          </div>
+                          <div className="col-span-1">
+                            <label className="text-xs text-slate-400 block mb-1">UF *</label>
+                            <input
+                              type="text"
+                              required
+                              maxLength={2}
+                              value={stateUf}
+                              onChange={(e) => setStateUf(e.target.value.toUpperCase())}
+                              placeholder="SP"
+                              className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-2 py-2 text-xs text-white font-mono uppercase text-center outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-xs text-slate-400 block mb-1">
+                            Observações do Pedido (opcional)
+                          </label>
+                          <input
+                            type="text"
+                            value={customerNotes}
+                            onChange={(e) => setCustomerNotes(e.target.value)}
+                            placeholder="Algum detalhe sobre entrega ou pedido..."
+                            className="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                          />
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   {/* Payment Method Selector */}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, ShoppingCart, Play, Image as ImageIcon, ChevronLeft, ChevronRight, Layers, Sword, Shield, Sparkles, ExternalLink, Copy, Check, Info, Calendar, Dices, Share2, Ticket, Gift, Plus, Minus } from 'lucide-react';
+import { X, ShoppingCart, Play, Image as ImageIcon, ChevronLeft, ChevronRight, Layers, Sword, Shield, Sparkles, ExternalLink, Copy, Check, Info, Calendar, Dices, Share2, Ticket, Gift, Plus, Minus, MapPin } from 'lucide-react';
 import { ExclusiveProduct, ProductMediaItem, CardData, ProductPriceVariation, ProductIndividualCardItem, RafflePublicConfig } from '../types';
 import { parseDeckFromCode, ParsedDeckData, DeckCardEntry } from '../deckUtils';
 import {
@@ -8,6 +8,7 @@ import {
   formatBRL,
   formatTierRewardLabel,
   getOfficialProductShareUrl,
+  isProductEligibleForUberlandiaPickup,
   parseBRLPrice,
   tierHasPriceRule
 } from '../storeService';
@@ -734,6 +735,26 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       <div className="text-sm font-black text-amber-400">
                         {product.preOrderReleaseDate || product.noLinkMessage || 'Reserva Garantida · Envio via Correios c/ Rastreio'}
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Retirada com o Vendedor — Somente em Uberlândia */}
+                {isProductEligibleForUberlandiaPickup(product) && (
+                  <div className="p-3.5 rounded-xl bg-emerald-950/45 border border-emerald-500/45 flex items-start gap-3 text-left">
+                    <MapPin size={20} className="text-emerald-400 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-black text-emerald-300 uppercase tracking-wide">
+                          Retirar com o Vendedor (Grátis)
+                        </span>
+                        <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/50">
+                          Somente em Uberlândia
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 mt-1 leading-snug">
+                        Disponível exclusivamente para retirada presencial em <strong className="text-white">Uberlândia - MG</strong>. Selecione esta opção no carrinho ou informe seu CEP de Uberlândia.
+                      </p>
                     </div>
                   </div>
                 )}
