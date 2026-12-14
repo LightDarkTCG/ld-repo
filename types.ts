@@ -191,10 +191,12 @@ export type StoreProductCategory =
 
 export interface ProductQuantityBonusTier {
   id: string;
-  minQuantity: number; // Quantidade mínima de boosters para liberar o bônus (ex: 4, 8, 12, 24)
-  bonusTitle: string; // Ex: "1 Carta Promo Exclusiva Foil"
+  minQuantity: number; // Quantidade mínima para liberar o bônus/preço (ex: 4, 8, 12, 24)
+  bonusTitle: string; // Ex: "1 Carta Promo Exclusiva Foil" (pode ficar vazio se a meta for apenas queda de preço unitário)
   bonusDescription?: string; // Detalhes opcionais do brinde
   badge?: string; // Ex: "Mais Popular", "Meta Máxima"
+  unitPrice?: string; // Novo preço unitário ao atingir esta meta (ex: "R$ 17,90")
+  discountPercent?: number; // Alternativa: desconto percentual no preço unitário (ex: 10 = -10%)
 }
 
 export interface ExclusiveProduct {
@@ -256,6 +258,8 @@ export interface CartItem {
   variationName?: string;
   badge?: string;
   unitPrice: number;
+  baseUnitPrice?: number;
+  appliedTierMinQuantity?: number;
   formattedPrice: string;
   quantity: number;
   imageUrl?: string;

@@ -725,6 +725,15 @@ export const CustomerOrdersArea: React.FC<CustomerOrdersAreaProps> = ({
                                 {item.isPreOrder && (
                                   <span className="text-amber-300 font-bold">[Pré-Venda]</span>
                                 )}
+                                {item.baseUnitPrice && item.baseUnitPrice > item.unitPrice && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-300">
+                                    <span className="line-through text-slate-500">
+                                      {formatBRL(item.baseUnitPrice)}
+                                    </span>
+                                    <span>→</span>
+                                    <strong>{formatBRL(item.unitPrice)}/un.</strong>
+                                  </span>
+                                )}
                               </div>
                               {Array.isArray(item.unlockedBonuses) && item.unlockedBonuses.length > 0 && (
                                 <div className="mt-1 space-y-0.5">

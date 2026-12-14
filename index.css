@@ -1177,9 +1177,95 @@ a,
 
 @media (prefers-reduced-motion: reduce) {
   .ld-nav-new-glow::before,
-  .ld-nav-new-glow-cta {
+  .ld-nav-new-glow-cta,
+  .ld-title-fx-shimmer,
+  .ld-title-fx-breathe,
+  .ld-title-fx-float,
+  .ld-title-fx-ember,
+  .ld-title-fx-chromatic {
     animation: none !important;
   }
+}
+
+/* ==================== CUSTOMIZABLE HERO & SECTION TITLE EFFECTS ==================== */
+@keyframes ld-title-shimmer-kf {
+  0% {
+    filter: brightness(1) drop-shadow(0 2px 12px var(--ld-glow-color, rgba(232, 195, 103, 0.45)));
+  }
+  45% {
+    filter: brightness(1.32) drop-shadow(0 0 24px var(--ld-glow-color, rgba(248, 224, 148, 0.85)));
+  }
+  55% {
+    filter: brightness(1.38) drop-shadow(0 0 30px var(--ld-glow-color, rgba(255, 240, 198, 0.95)));
+  }
+  100% {
+    filter: brightness(1) drop-shadow(0 2px 12px var(--ld-glow-color, rgba(232, 195, 103, 0.45)));
+  }
+}
+
+@keyframes ld-title-breathe-kf {
+  0%, 100% {
+    opacity: 0.9;
+    filter: drop-shadow(0 0 10px var(--ld-glow-color, rgba(200, 162, 82, 0.45)));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 28px var(--ld-glow-color, rgba(232, 195, 103, 0.92)));
+  }
+}
+
+@keyframes ld-title-float-kf {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+@keyframes ld-title-ember-kf {
+  0%, 100% {
+    filter: brightness(1) drop-shadow(0 2px 12px rgba(220, 38, 38, 0.65)) drop-shadow(0 0 22px rgba(245, 158, 11, 0.35));
+  }
+  35% {
+    filter: brightness(1.18) drop-shadow(0 0 20px rgba(239, 68, 68, 0.92)) drop-shadow(0 0 36px rgba(251, 191, 36, 0.58));
+  }
+  70% {
+    filter: brightness(1.06) drop-shadow(0 2px 15px rgba(185, 28, 28, 0.78)) drop-shadow(0 0 26px rgba(245, 158, 11, 0.42));
+  }
+}
+
+@keyframes ld-title-chromatic-kf {
+  0%, 100% {
+    text-shadow: -2px 0 rgba(239, 68, 68, 0.72), 2px 0 rgba(56, 189, 248, 0.72), 0 4px 16px rgba(0, 0, 0, 0.85);
+  }
+  50% {
+    text-shadow: -3.5px 0.5px rgba(244, 63, 94, 0.85), 3.5px -0.5px rgba(34, 211, 238, 0.85), 0 4px 18px rgba(0, 0, 0, 0.9);
+  }
+}
+
+.ld-title-fx-shimmer {
+  animation: ld-title-shimmer-kf 3.4s ease-in-out infinite;
+  will-change: filter;
+}
+
+.ld-title-fx-breathe {
+  animation: ld-title-breathe-kf 3.8s ease-in-out infinite;
+  will-change: opacity, filter;
+}
+
+.ld-title-fx-float {
+  animation: ld-title-float-kf 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ld-title-fx-ember {
+  animation: ld-title-ember-kf 2.8s ease-in-out infinite;
+  will-change: filter;
+}
+
+.ld-title-fx-chromatic {
+  animation: ld-title-chromatic-kf 3.2s ease-in-out infinite;
 }
 
 

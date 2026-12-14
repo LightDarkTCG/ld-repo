@@ -2,7 +2,15 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, ShoppingCart, Play, Image as ImageIcon, ChevronLeft, ChevronRight, Layers, Sword, Shield, Sparkles, ExternalLink, Copy, Check, Info, Calendar, Dices, Share2, Ticket, Gift, Plus, Minus } from 'lucide-react';
 import { ExclusiveProduct, ProductMediaItem, CardData, ProductPriceVariation, ProductIndividualCardItem, RafflePublicConfig } from '../types';
 import { parseDeckFromCode, ParsedDeckData, DeckCardEntry } from '../deckUtils';
-import { evaluateProductQuantityBonuses, formatBRL, getOfficialProductShareUrl, parseBRLPrice } from '../storeService';
+import {
+  computeTierEffectiveUnitPrice,
+  evaluateProductQuantityBonuses,
+  formatBRL,
+  formatTierRewardLabel,
+  getOfficialProductShareUrl,
+  parseBRLPrice,
+  tierHasPriceRule
+} from '../storeService';
 import { formatRaffleDateBR, getProductRaffleUnitsPerTicket, getRaffleTicketRuleLabel, isProductEligibleForRaffle } from '../raffleService';
 import { MulliganSimulatorModal } from './MulliganSimulatorModal';
 
@@ -145,8 +153,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     1,
     maxStock && maxStock > 0 ? Math.min(maxStock, selectedQuantity) : selectedQuantity
   );
-  const bonusEval = evaluateProductQuantityBonuses(product, safeQuantity);
   const numericUnitPrice = parseBRLPrice(currentPrice) || 0;
+  const bonusEval = evaluateProductQuantityBonuses(product, safeQuantity, numericUnitPrice);
+  const effectiveUnitPrice =
+    hasBoosterBonus && bonusEval.effectiveUnitPrice > 0
+      ? bonusEval.effectiveUnitPrice
+      : numericUnitPrice;
   const previewTickets = isRaffleEligible ? Math.floor(safeQuantity / raffleUnitsPerTicket) : 0;
 
   const renderCardGrid = (entries: DeckCardEntry[]) => {
@@ -463,8 +475,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             <strong className="text-amber-300 font-mono">
                               +{bonusEval.remainingForNext}
                             </strong>{' '}
-                            booster(s) para liberar:{' '}
-                            <strong className="text-white">{bonusEval.nextTier.bonusTitle}</strong>
+                            un. para liberar:{' '}
+                            <strong className="text-white">
+                              {formatTierRewardLabel(bonusEval.nextTier, numericUnitPrice)}
+                            </strong>
                           </>
                         ) : (
                           <span className="text-emerald-300 font-bold">
@@ -477,6 +491,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     <div className="space-y-1.5 pt-1 border-t border-slate-800">
                       {bonusEval.tiers.map((t) => {
                         const unlocked = bonusEval.unlockedTiers.some((u) => u.id === t.id);
+                        const isActivePrice = bonusEval.activePriceTier?.id === t.id;
+                        const hasTierPrice = tierHasPriceRule(t);
+                        const tierUnitVal = hasTierPrice
+                          ? computeTierEffectiveUnitPrice(numericUnitPrice, t)
+                          : numericUnitPrice;
+                        const tierPct =
+                          hasTierPrice && numericUnitPrice > 0 && tierUnitVal < numericUnitPrice
+                            ? Math.round(((numericUnitPrice - tierUnitVal) / numericUnitPrice) * 100)
+                            : Number(t.discountPercent) || 0;
                         return (
                           <div
                             key={t.id}
@@ -488,13 +511,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               )
                             }
                             className={`p-2 rounded-lg border text-xs flex items-start gap-2 cursor-pointer transition ${
-                              unlocked
+                              unlocked || isActivePrice
                                 ? 'bg-emerald-950/50 border-emerald-500/50 text-emerald-100'
                                 : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-amber-500/40'
                             }`}
                           >
                             <span className="mt-0.5 shrink-0">
-                              {unlocked ? (
+                              {unlocked || isActivePrice ? (
                                 <Check size={13} className="text-emerald-400" />
                               ) : (
                                 <span className="inline-block w-3 h-3 rounded-full border border-slate-600" />
@@ -503,9 +526,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center flex-wrap gap-1.5">
                                 <span className="font-mono font-black text-amber-300">
-                                  {t.minQuantity}+ boosters:
+                                  {t.minQuantity}+ un.:
                                 </span>
-                                <span className="font-bold text-white">{t.bonusTitle}</span>
+                                {hasTierPrice && (
+                                  <span className="text-[11px] font-mono font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/45">
+                                    {tierUnitVal > 0 ? `${formatBRL(tierUnitVal)}/un.` : `-${tierPct}%`}
+                                    {tierUnitVal > 0 && tierPct > 0 ? ` (-${tierPct}%)` : ''}
+                                  </span>
+                                )}
+                                {t.bonusTitle && (
+                                  <span className="font-bold text-white">{t.bonusTitle}</span>
+                                )}
                                 {t.badge && (
                                   <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">
                                     {t.badge}
@@ -650,28 +681,45 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
                 {/* Exibição do Preço Selecionado */}
                 {currentPrice && currentPrice.trim() !== '' && (
-                  <div className="flex items-center justify-between bg-slate-900/90 border border-emerald-500/40 px-4 py-3 rounded-xl shadow-inner">
+                  <div className="flex items-center justify-between gap-3 bg-slate-900/90 border border-emerald-500/40 px-4 py-3 rounded-xl shadow-inner">
                     <div>
                       <span className="text-xs text-slate-300 font-bold uppercase tracking-wider block">
-                        {hasBoosterBonus && safeQuantity > 1
-                          ? `Total (${safeQuantity}x ${formatBRL(numericUnitPrice)}):`
+                        {hasBoosterBonus && (safeQuantity > 1 || bonusEval.hasPriceDrop)
+                          ? `Total (${safeQuantity}x ${formatBRL(effectiveUnitPrice)}/un.):`
                           : hasVariations
                           ? `Valor da Versão (${selectedVariation?.name}):`
                           : 'Valor do Produto:'}
                       </span>
+                      {hasBoosterBonus && bonusEval.hasPriceDrop && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="text-[11px] font-mono text-slate-400 line-through">
+                            {formatBRL(numericUnitPrice)}/un.
+                          </span>
+                          <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                            -{bonusEval.priceDropPercent}% · Economize {formatBRL(bonusEval.totalSavings)}
+                          </span>
+                        </div>
+                      )}
                       {hasVariations && selectedVariation?.badge && (
                         <span className="text-[10px] text-amber-300 font-mono flex items-center gap-1 mt-0.5">
                           <Sparkles size={10} /> {selectedVariation.badge}
                         </span>
                       )}
                     </div>
-                    <span className="text-2xl font-black text-emerald-400 font-mono">
-                      {hasBoosterBonus && safeQuantity > 1 && numericUnitPrice > 0
-                        ? formatBRL(numericUnitPrice * safeQuantity)
-                        : currentPrice.startsWith('R$')
-                        ? currentPrice
-                        : `R$ ${currentPrice}`}
-                    </span>
+                    <div className="text-right shrink-0">
+                      {hasBoosterBonus && bonusEval.hasPriceDrop && numericUnitPrice > 0 && (
+                        <span className="block text-xs font-mono text-slate-500 line-through">
+                          {formatBRL(numericUnitPrice * safeQuantity)}
+                        </span>
+                      )}
+                      <span className="text-2xl font-black text-emerald-400 font-mono">
+                        {hasBoosterBonus && (safeQuantity > 1 || bonusEval.hasPriceDrop) && effectiveUnitPrice > 0
+                          ? formatBRL(effectiveUnitPrice * safeQuantity)
+                          : currentPrice.startsWith('R$')
+                          ? currentPrice
+                          : `R$ ${currentPrice}`}
+                      </span>
+                    </div>
                   </div>
                 )}
 

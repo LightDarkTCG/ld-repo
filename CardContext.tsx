@@ -1023,9 +1023,35 @@ export const CardProvider = ({ children }: { children: ReactNode }) => {
         });
       });
 
-      canonicalCards.sort((a, b) => compareCardCodes(a.code, b.code));
-      setAllMergedCards(canonicalCards);
-      writeBrowserCache(CARDS_CACHE_KEY, canonicalCards);
+      const isAutoProductPlaceholder = (c: CardData): boolean => {
+        if (c.type === 'Token') return false;
+        const isNatalAutoCode = /^2026\/NATAL\//i.test(c.code || '');
+        const isAutoDesc =
+          c.archetype === 'Neutro' &&
+          /^Carta da cole[çc][ãa]o /i.test((c.description || '').trim());
+        return isNatalAutoCode || isAutoDesc;
+      };
+
+      const realCardImages = new Set<string>();
+      canonicalCards.forEach((c) => {
+        if (isAutoProductPlaceholder(c)) return;
+        if (c.imageUrl) realCardImages.add(c.imageUrl);
+        if (Array.isArray(c.variants)) {
+          c.variants.forEach((v) => {
+            if (v.imageUrl) realCardImages.add(v.imageUrl);
+          });
+        }
+      });
+
+      const dedupedCanonicalCards = canonicalCards.filter((c) => {
+        if (!isAutoProductPlaceholder(c)) return true;
+        if (c.imageUrl && realCardImages.has(c.imageUrl)) return false;
+        return true;
+      });
+
+      dedupedCanonicalCards.sort((a, b) => compareCardCodes(a.code, b.code));
+      setAllMergedCards(dedupedCanonicalCards);
+      writeBrowserCache(CARDS_CACHE_KEY, dedupedCanonicalCards);
       setLoading(false);
     }, (err: any) => {
       if (err.code !== 'unavailable') console.error(err);

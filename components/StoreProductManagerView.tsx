@@ -44,12 +44,16 @@ import {
 import { useCards } from '../CardContext';
 import {
   DEFAULT_STORE_SETTINGS,
+  computeTierEffectiveUnitPrice,
   fetchStoreSettings,
+  formatBRL,
   formatCep,
   isProductVisibleInStore,
   lookupCepAddress,
   optimizeBase64ImagesInProducts,
+  parseBRLPrice,
   saveStoreSettings,
+  tierHasPriceRule,
   uploadMarketplaceImage
 } from '../storeService';
 import {
@@ -840,7 +844,13 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
           ? cards.find((c) => c.code.toLowerCase() === pc.cardCode!.trim().toLowerCase())
           : isTokenCard
           ? undefined
-          : cards.find((c) => c.name.toLowerCase() === (pc.name || '').toLowerCase());
+          : cards.find((c) => c.name.toLowerCase() === (pc.name || '').toLowerCase()) ||
+            cards.find(
+              (c) =>
+                c.type !== 'Token' &&
+                (c.imageUrl === pc.imageUrl ||
+                  (Array.isArray(c.variants) && c.variants.some((v) => v.imageUrl === pc.imageUrl)))
+            );
 
         if (existingCard) {
           const existingVariants = Array.isArray(existingCard.variants) ? [...existingCard.variants] : [];
@@ -1586,7 +1596,7 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                         <span>Pré-Venda de Booster · Bônus por Quantidade & Regra de Tickets</span>
                       </h5>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        Configure metas progressivas de bônus conforme a quantidade de boosters pedidos e defina quantos boosters geram 1 ticket no sorteio.
+                        Configure metas progressivas com <strong className="text-emerald-300">queda automática no preço unitário</strong> e/ou brindes extras conforme a quantidade pedida, além da regra de tickets no sorteio.
                       </p>
                     </div>
 
@@ -1655,217 +1665,399 @@ export const StoreProductManagerView: React.FC<StoreProductManagerViewProps> = (
                     </div>
                   </div>
 
-                  {/* Configuração das Metas de Bônus por Quantidade */}
-                  {prod.enableBoosterPreSaleBonus && (
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="flex items-center gap-2 text-xs text-slate-200 font-semibold cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={prod.quantityBonusCumulative !== false}
-                            onChange={(e) =>
-                              updateProductAt(i, (p) => ({
-                                ...p,
-                                quantityBonusCumulative: e.target.checked
-                              }))
-                            }
-                            className="w-4 h-4 accent-emerald-500 rounded"
-                          />
-                          <span>
-                            Metas acumulativas (cliente recebe todos os bônus das metas atingidas até a quantidade pedida)
-                          </span>
-                        </label>
+                  {/* Configuração das Metas de Bônus e Queda de Preço Unitário por Quantidade */}
+                  {prod.enableBoosterPreSaleBonus && (() => {
+                    const baseProdPrice =
+                      parseBRLPrice(prod.price || prod.priceVariations?.[0]?.price || '') || 0;
+                    const sortedPreviewTiers = (Array.isArray(prod.quantityBonusTiers)
+                      ? prod.quantityBonusTiers
+                      : []
+                    )
+                      .filter(
+                        (t) =>
+                          t &&
+                          Number(t.minQuantity) > 0 &&
+                          (Boolean((t.bonusTitle || '').trim()) || tierHasPriceRule(t))
+                      )
+                      .slice()
+                      .sort((a, b) => Number(a.minQuantity) - Number(b.minQuantity));
 
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const sampleTiers: ProductQuantityBonusTier[] = [
-                                {
-                                  id: `tier_${Date.now()}_1`,
-                                  minQuantity: 4,
-                                  bonusTitle: '1 Carta Promo Exclusiva da Pré-Venda',
-                                  bonusDescription: 'Arte promocional garantida a partir de 4 boosters',
-                                  badge: 'Meta 1'
-                                },
-                                {
-                                  id: `tier_${Date.now()}_2`,
-                                  minQuantity: 8,
-                                  bonusTitle: '+1 Booster Extra Grátis',
-                                  bonusDescription: 'Leve 1 booster adicional sem custo',
-                                  badge: 'Mais Escolhido'
-                                },
-                                {
-                                  id: `tier_${Date.now()}_3`,
-                                  minQuantity: 12,
-                                  bonusTitle: '2 Cartas Promo Foil + 1 Booster Extra',
-                                  bonusDescription: 'Combo especial de colecionador',
-                                  badge: 'Super Bônus'
-                                },
-                                {
-                                  id: `tier_${Date.now()}_4`,
-                                  minQuantity: 24,
-                                  bonusTitle: 'Caixa Display + Playmat ou Promo Ultra Rara',
-                                  bonusDescription: 'Meta máxima da pré-venda de boosters',
-                                  badge: 'Meta Máxima'
-                                }
-                              ];
-                              updateProductAt(i, (p) => ({
-                                ...p,
-                                quantityBonusTiers: sampleTiers,
-                                raffleUnitsPerTicket: p.raffleUnitsPerTicket || 2
-                              }));
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold transition cursor-pointer"
-                          >
-                            Carregar Metas Exemplo
-                          </button>
+                    return (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="flex items-center gap-2 text-xs text-slate-200 font-semibold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={prod.quantityBonusCumulative !== false}
+                              onChange={(e) =>
+                                updateProductAt(i, (p) => ({
+                                  ...p,
+                                  quantityBonusCumulative: e.target.checked
+                                }))
+                              }
+                              className="w-4 h-4 accent-emerald-500 rounded"
+                            />
+                            <span>
+                              Brindes acumulativos (preço unitário usa sempre o melhor valor da maior meta atingida)
+                            </span>
+                          </label>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const currentTiers = Array.isArray(prod.quantityBonusTiers)
-                                ? prod.quantityBonusTiers
-                                : [];
-                              const lastQty = currentTiers.reduce(
-                                (mx, t) => Math.max(mx, Number(t.minQuantity) || 0),
-                                0
-                              );
-                              const nextTier: ProductQuantityBonusTier = {
-                                id: `tier_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                                minQuantity: lastQty > 0 ? lastQty + 4 : 4,
-                                bonusTitle: '',
-                                bonusDescription: '',
-                                badge: ''
-                              };
-                              updateProductAt(i, (p) => ({
-                                ...p,
-                                quantityBonusTiers: [...currentTiers, nextTier]
-                              }));
-                            }}
-                            className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
-                          >
-                            <Plus size={13} />
-                            <span>Adicionar Meta</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {Array.isArray(prod.quantityBonusTiers) && prod.quantityBonusTiers.length > 0 ? (
-                        <div className="space-y-2.5">
-                          {prod.quantityBonusTiers.map((tier, tIdx) => (
-                            <div
-                              key={tier.id || tIdx}
-                              className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-950/90 border border-slate-800 hover:border-amber-500/40 rounded-xl p-3 transition"
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const calcUnitStr = (pctOff: number) =>
+                                  baseProdPrice > 0
+                                    ? formatBRL(Number((baseProdPrice * (1 - pctOff / 100)).toFixed(2)))
+                                    : '';
+                                const sampleTiers: ProductQuantityBonusTier[] = [
+                                  {
+                                    id: `tier_${Date.now()}_1`,
+                                    minQuantity: 4,
+                                    unitPrice: calcUnitStr(5) || undefined,
+                                    discountPercent: baseProdPrice > 0 ? undefined : 5,
+                                    bonusTitle: '1 Carta Promo Exclusiva da Pré-Venda',
+                                    bonusDescription: 'Arte promocional garantida + desconto por unidade a partir de 4 un.',
+                                    badge: 'Meta 1'
+                                  },
+                                  {
+                                    id: `tier_${Date.now()}_2`,
+                                    minQuantity: 8,
+                                    unitPrice: calcUnitStr(10) || undefined,
+                                    discountPercent: baseProdPrice > 0 ? undefined : 10,
+                                    bonusTitle: '+1 Booster Extra Grátis',
+                                    bonusDescription: 'Leve 1 booster adicional sem custo + preço unitário menor',
+                                    badge: 'Mais Escolhido'
+                                  },
+                                  {
+                                    id: `tier_${Date.now()}_3`,
+                                    minQuantity: 12,
+                                    unitPrice: calcUnitStr(15) || undefined,
+                                    discountPercent: baseProdPrice > 0 ? undefined : 15,
+                                    bonusTitle: '2 Cartas Promo Foil + 1 Booster Extra',
+                                    bonusDescription: 'Combo especial de colecionador com desconto progressivo',
+                                    badge: 'Super Bônus'
+                                  },
+                                  {
+                                    id: `tier_${Date.now()}_4`,
+                                    minQuantity: 24,
+                                    unitPrice: calcUnitStr(20) || undefined,
+                                    discountPercent: baseProdPrice > 0 ? undefined : 20,
+                                    bonusTitle: 'Caixa Display + Playmat ou Promo Ultra Rara',
+                                    bonusDescription: 'Meta máxima com menor preço unitário da pré-venda',
+                                    badge: 'Meta Máxima'
+                                  }
+                                ];
+                                updateProductAt(i, (p) => ({
+                                  ...p,
+                                  quantityBonusTiers: sampleTiers,
+                                  raffleUnitsPerTicket: p.raffleUnitsPerTicket || 2
+                                }));
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold transition cursor-pointer"
                             >
-                              <div className="sm:col-span-2">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-amber-300 block mb-1">
-                                  A partir de (Qtd.)
-                                </label>
-                                <input
-                                  type="number"
-                                  min={1}
-                                  value={tier.minQuantity || ''}
-                                  onChange={(e) => {
-                                    const val = Math.max(1, Math.round(Number(e.target.value) || 1));
-                                    updateProductAt(i, (p) => {
-                                      const list = [...(p.quantityBonusTiers || [])];
-                                      list[tIdx] = { ...list[tIdx], minQuantity: val };
-                                      return { ...p, quantityBonusTiers: list };
-                                    });
-                                  }}
-                                  placeholder="Ex: 4"
-                                  className="w-full bg-slate-900 border border-amber-500/40 rounded-lg px-2.5 py-2 text-xs text-amber-300 font-mono font-black outline-none"
-                                />
-                              </div>
+                              Carregar Metas Exemplo
+                            </button>
 
-                              <div className="sm:col-span-4">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block mb-1">
-                                  Bônus Liberado *
-                                </label>
-                                <input
-                                  type="text"
-                                  value={tier.bonusTitle || ''}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    updateProductAt(i, (p) => {
-                                      const list = [...(p.quantityBonusTiers || [])];
-                                      list[tIdx] = { ...list[tIdx], bonusTitle: val };
-                                      return { ...p, quantityBonusTiers: list };
-                                    });
-                                  }}
-                                  placeholder="Ex: 1 Carta Promo Foil Exclusiva"
-                                  className="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-lg px-2.5 py-2 text-xs text-white font-semibold outline-none"
-                                />
-                              </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const currentTiers = Array.isArray(prod.quantityBonusTiers)
+                                  ? prod.quantityBonusTiers
+                                  : [];
+                                const lastQty = currentTiers.reduce(
+                                  (mx, t) => Math.max(mx, Number(t.minQuantity) || 0),
+                                  0
+                                );
+                                const nextTier: ProductQuantityBonusTier = {
+                                  id: `tier_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                  minQuantity: lastQty > 0 ? lastQty + 4 : 4,
+                                  bonusTitle: '',
+                                  bonusDescription: '',
+                                  badge: '',
+                                  unitPrice: '',
+                                  discountPercent: undefined
+                                };
+                                updateProductAt(i, (p) => ({
+                                  ...p,
+                                  quantityBonusTiers: [...currentTiers, nextTier]
+                                }));
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Plus size={13} />
+                              <span>Adicionar Meta</span>
+                            </button>
+                          </div>
+                        </div>
 
-                              <div className="sm:col-span-3">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                                  Detalhe Opcional
-                                </label>
-                                <input
-                                  type="text"
-                                  value={tier.bonusDescription || ''}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    updateProductAt(i, (p) => {
-                                      const list = [...(p.quantityBonusTiers || [])];
-                                      list[tIdx] = { ...list[tIdx], bonusDescription: val };
-                                      return { ...p, quantityBonusTiers: list };
-                                    });
-                                  }}
-                                  placeholder="Ex: Enviada junto no pacote"
-                                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-300 outline-none"
-                                />
-                              </div>
+                        {Array.isArray(prod.quantityBonusTiers) && prod.quantityBonusTiers.length > 0 ? (
+                          <div className="space-y-2.5">
+                            {prod.quantityBonusTiers.map((tier, tIdx) => {
+                              const parsedTierPrice = tier.unitPrice ? parseBRLPrice(tier.unitPrice) : 0;
+                              const tierDiscPct = Number(tier.discountPercent) || 0;
+                              const effectiveTierUnit = tierHasPriceRule(tier)
+                                ? computeTierEffectiveUnitPrice(baseProdPrice, tier)
+                                : baseProdPrice;
+                              const tierDropsPrice =
+                                baseProdPrice > 0 &&
+                                tierHasPriceRule(tier) &&
+                                effectiveTierUnit > 0 &&
+                                effectiveTierUnit < baseProdPrice;
+                              const computedPctOff = tierDropsPrice
+                                ? Math.round(((baseProdPrice - effectiveTierUnit) / baseProdPrice) * 100)
+                                : tierDiscPct > 0
+                                ? Math.round(tierDiscPct)
+                                : 0;
 
-                              <div className="sm:col-span-2">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                                  Etiqueta
-                                </label>
-                                <input
-                                  type="text"
-                                  value={tier.badge || ''}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    updateProductAt(i, (p) => {
-                                      const list = [...(p.quantityBonusTiers || [])];
-                                      list[tIdx] = { ...list[tIdx], badge: val };
-                                      return { ...p, quantityBonusTiers: list };
-                                    });
-                                  }}
-                                  placeholder="Mais Popular"
-                                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-purple-300 outline-none"
-                                />
-                              </div>
-
-                              <div className="sm:col-span-1 flex justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateProductAt(i, (p) => ({
-                                      ...p,
-                                      quantityBonusTiers: (p.quantityBonusTiers || []).filter(
-                                        (_, idx2) => idx2 !== tIdx
-                                      )
-                                    }));
-                                  }}
-                                  title="Remover esta meta"
-                                  className="p-2 rounded-lg bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-700/50 transition cursor-pointer"
+                              return (
+                                <div
+                                  key={tier.id || tIdx}
+                                  className="bg-slate-950/90 border border-slate-800 hover:border-amber-500/40 rounded-xl p-3 space-y-2.5 transition"
                                 >
-                                  <Trash2 size={14} />
-                                </button>
-                              </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                                    <div className="sm:col-span-2">
+                                      <label className="text-[10px] font-bold uppercase tracking-wider text-amber-300 block mb-1">
+                                        A partir de (Qtd.)
+                                      </label>
+                                      <input
+                                        type="number"
+                                        min={1}
+                                        value={tier.minQuantity || ''}
+                                        onChange={(e) => {
+                                          const val = Math.max(1, Math.round(Number(e.target.value) || 1));
+                                          updateProductAt(i, (p) => {
+                                            const list = [...(p.quantityBonusTiers || [])];
+                                            list[tIdx] = { ...list[tIdx], minQuantity: val };
+                                            return { ...p, quantityBonusTiers: list };
+                                          });
+                                        }}
+                                        placeholder="Ex: 4"
+                                        className="w-full bg-slate-900 border border-amber-500/40 rounded-lg px-2.5 py-2 text-xs text-amber-300 font-mono font-black outline-none"
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-3">
+                                      <label className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 block mb-1">
+                                        Novo Preço Unitário (R$)
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={tier.unitPrice || ''}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          updateProductAt(i, (p) => {
+                                            const list = [...(p.quantityBonusTiers || [])];
+                                            list[tIdx] = {
+                                              ...list[tIdx],
+                                              unitPrice: val,
+                                              discountPercent: val.trim() ? undefined : list[tIdx].discountPercent
+                                            };
+                                            return { ...p, quantityBonusTiers: list };
+                                          });
+                                        }}
+                                        placeholder={
+                                          baseProdPrice > 0
+                                            ? `Ex: ${formatBRL(Number((baseProdPrice * 0.9).toFixed(2)))}`
+                                            : 'Ex: R$ 17,90'
+                                        }
+                                        className="w-full bg-slate-900 border border-emerald-500/45 focus:border-emerald-400 rounded-lg px-2.5 py-2 text-xs text-emerald-300 font-mono font-bold outline-none"
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-2">
+                                      <label className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/90 block mb-1">
+                                        Ou Desconto (%)
+                                      </label>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={99}
+                                        step="0.5"
+                                        value={tier.discountPercent ?? ''}
+                                        onChange={(e) => {
+                                          const raw = e.target.value;
+                                          const num = raw === '' ? undefined : Math.max(0, Math.min(99, Number(raw) || 0));
+                                          updateProductAt(i, (p) => {
+                                            const list = [...(p.quantityBonusTiers || [])];
+                                            list[tIdx] = {
+                                              ...list[tIdx],
+                                              discountPercent: num && num > 0 ? num : undefined,
+                                              unitPrice: num && num > 0 ? '' : list[tIdx].unitPrice
+                                            };
+                                            return { ...p, quantityBonusTiers: list };
+                                          });
+                                        }}
+                                        placeholder="Ex: 10"
+                                        className="w-full bg-slate-900 border border-emerald-500/35 focus:border-emerald-400 rounded-lg px-2.5 py-2 text-xs text-emerald-200 font-mono font-bold outline-none"
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-4">
+                                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block mb-1">
+                                        Bônus / Brinde Extra (Opcional se houver preço)
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={tier.bonusTitle || ''}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          updateProductAt(i, (p) => {
+                                            const list = [...(p.quantityBonusTiers || [])];
+                                            list[tIdx] = { ...list[tIdx], bonusTitle: val };
+                                            return { ...p, quantityBonusTiers: list };
+                                          });
+                                        }}
+                                        placeholder="Ex: 1 Carta Promo Foil (ou deixe vazio)"
+                                        className="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-lg px-2.5 py-2 text-xs text-white font-semibold outline-none"
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-1 flex justify-end">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          updateProductAt(i, (p) => ({
+                                            ...p,
+                                            quantityBonusTiers: (p.quantityBonusTiers || []).filter(
+                                              (_, idx2) => idx2 !== tIdx
+                                            )
+                                          }));
+                                        }}
+                                        title="Remover esta meta"
+                                        className="p-2 rounded-lg bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-700/50 transition cursor-pointer"
+                                      >
+                                        <Trash2 size={14} />
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center pt-1 border-t border-slate-800/80">
+                                    <div className="sm:col-span-5">
+                                      <input
+                                        type="text"
+                                        value={tier.bonusDescription || ''}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          updateProductAt(i, (p) => {
+                                            const list = [...(p.quantityBonusTiers || [])];
+                                            list[tIdx] = { ...list[tIdx], bonusDescription: val };
+                                            return { ...p, quantityBonusTiers: list };
+                                          });
+                                        }}
+                                        placeholder="Detalhe opcional (ex: Enviada junto no pacote)"
+                                        className="w-full bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300 outline-none"
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-3">
+                                      <input
+                                        type="text"
+                                        value={tier.badge || ''}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          updateProductAt(i, (p) => {
+                                            const list = [...(p.quantityBonusTiers || [])];
+                                            list[tIdx] = { ...list[tIdx], badge: val };
+                                            return { ...p, quantityBonusTiers: list };
+                                          });
+                                        }}
+                                        placeholder="Etiqueta (ex: Mais Popular)"
+                                        className="w-full bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-purple-300 outline-none"
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-4 text-right">
+                                      {tierHasPriceRule(tier) ? (
+                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-[11px] font-mono text-emerald-300">
+                                          {baseProdPrice > 0 && tierDropsPrice ? (
+                                            <>
+                                              <span className="line-through text-slate-500">
+                                                {formatBRL(baseProdPrice)}
+                                              </span>
+                                              <span>→</span>
+                                              <strong className="text-emerald-200">
+                                                {formatBRL(effectiveTierUnit)}/un.
+                                              </strong>
+                                              {computedPctOff > 0 && (
+                                                <span className="text-[10px] font-black text-amber-300">
+                                                  (-{computedPctOff}%)
+                                                </span>
+                                              )}
+                                            </>
+                                          ) : parsedTierPrice > 0 ? (
+                                            <strong className="text-emerald-200">
+                                              {formatBRL(parsedTierPrice)}/un.
+                                            </strong>
+                                          ) : (
+                                            <strong className="text-emerald-200">
+                                              -{tierDiscPct}% por unidade
+                                            </strong>
+                                          )}
+                                        </span>
+                                      ) : (
+                                        <span className="text-[10px] text-slate-500 font-mono">
+                                          Mantém preço base{baseProdPrice > 0 ? ` (${formatBRL(baseProdPrice)}/un.)` : ''}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="p-4 rounded-xl bg-slate-950/70 border border-dashed border-amber-500/35 text-center text-xs text-slate-400">
+                            Nenhuma meta cadastrada ainda. Clique em <strong className="text-amber-300">Adicionar Meta</strong> ou <strong className="text-slate-200">Carregar Metas Exemplo</strong> para definir quedas de preço unitário e/ou brindes por quantidade.
+                          </div>
+                        )}
+
+                        {/* Simulação ao vivo da tabela progressiva de preço unitário */}
+                        {sortedPreviewTiers.some((t) => tierHasPriceRule(t)) && (
+                          <div className="p-3 rounded-xl bg-emerald-950/25 border border-emerald-500/35 space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-300">
+                              <span>Prévia da Tabela de Preço Unitário Progressivo:</span>
+                              {baseProdPrice > 0 && (
+                                <span className="font-mono text-slate-400">
+                                  Base: {formatBRL(baseProdPrice)}/un.
+                                </span>
+                              )}
                             </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="p-4 rounded-xl bg-slate-950/70 border border-dashed border-amber-500/35 text-center text-xs text-slate-400">
-                          Nenhuma meta cadastrada ainda. Clique em <strong className="text-amber-300">Adicionar Meta</strong> ou <strong className="text-slate-200">Carregar Metas Exemplo</strong> para definir os bônus por quantidade de boosters.
-                        </div>
-                      )}
-                    </div>
-                  )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {baseProdPrice > 0 && (
+                                <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-800 text-[11px] font-mono">
+                                  <span className="text-slate-400">1+ un.: </span>
+                                  <strong className="text-slate-200">{formatBRL(baseProdPrice)}/un.</strong>
+                                </div>
+                              )}
+                              {sortedPreviewTiers.map((t, idxT) => {
+                                if (!tierHasPriceRule(t)) return null;
+                                const eff = computeTierEffectiveUnitPrice(baseProdPrice, t);
+                                const pct =
+                                  baseProdPrice > 0 && eff < baseProdPrice
+                                    ? Math.round(((baseProdPrice - eff) / baseProdPrice) * 100)
+                                    : Number(t.discountPercent) || 0;
+                                return (
+                                  <div
+                                    key={t.id || idxT}
+                                    className="px-2.5 py-1.5 rounded-lg bg-emerald-950/70 border border-emerald-500/45 text-[11px] font-mono"
+                                  >
+                                    <span className="text-amber-300 font-black">{t.minQuantity}+ un.: </span>
+                                    <strong className="text-emerald-300">
+                                      {eff > 0 ? `${formatBRL(eff)}/un.` : `-${pct}%`}
+                                    </strong>
+                                    {eff > 0 && pct > 0 && (
+                                      <span className="text-[10px] text-emerald-200/80 ml-1">(-{pct}%)</span>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

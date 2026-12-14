@@ -5,7 +5,7 @@ import {
   ShoppingCart, ExternalLink, Search, Filter, Box, ArrowDownAZ,
   Menu, X, ChevronRight, ChevronDown, ChevronUp, Scale, Ghost, Instagram, MessageCircle, Mail, Music, Info,
   Sword, Shield, Clock, AlertTriangle, Users, FileText, CheckCircle, Crown, Youtube, Settings, Sparkles,
-  LogIn, LogOut, BookmarkCheck, Cloud, User as UserIcon, Edit2, Check, Flame, Trophy, Award, Package, Truck, Ticket, GraduationCap, Compass
+  LogIn, LogOut, BookmarkCheck, Cloud, User as UserIcon, Edit2, Check, Flame, Trophy, Award, Package, Truck, Ticket, GraduationCap, Compass, Palette
 } from 'lucide-react';
 import { Card } from './components/Card';
 import { GameField } from './components/GameField';
@@ -44,6 +44,21 @@ import { useSectionNewIndicators } from './hooks/useSectionNewIndicators';
 import { usePlayerNotifications } from './hooks/usePlayerNotifications';
 import { PlayerNotificationsBell } from './components/PlayerNotificationsBell';
 import { downloadPresentationGuidePdf } from './utils/presentationPdfGenerator';
+import {
+  HomeAestheticSettings,
+  resolveHomeAesthetics,
+  buildVideoOverlayBackground,
+  buildVideoBottomFadeBackground,
+  buildVideoFilterCss,
+  buildMainTitleInlineStyle,
+  buildSideTextInlineStyle,
+  getTitleEffectClass,
+  getSideTextEffectClass,
+  getSectionTitleEffectClass,
+  getHeroHeightClasses,
+  getSynopsisFontCss,
+  hexToRgba
+} from './utils/homeAesthetics';
 import {
   useThemeTextures,
   useSiteEffects,
@@ -120,7 +135,14 @@ const GameLore: React.FC<{
   textureSlot?: ThemeTextureSlot;
   showPlaceholderBadge?: boolean;
   onConfigureTexture?: (slotId: string) => void;
-}> = ({ textureSlot, showPlaceholderBadge, onConfigureTexture }) => {
+  aesthetics?: HomeAestheticSettings;
+  siteEffectsEnabled?: boolean;
+}> = ({ textureSlot, showPlaceholderBadge, onConfigureTexture, aesthetics, siteEffectsEnabled = true }) => {
+  const secTitleColor = aesthetics?.sectionTitleColor || '#f5ecda';
+  const secAccentColor = aesthetics?.sectionAccentColor || '#c8a252';
+  const secScale = (aesthetics?.sectionTitleScale ?? 100) / 100;
+  const secEffectClass = getSectionTitleEffectClass(aesthetics?.sectionTitleEffect, siteEffectsEnabled);
+
   return (
     <section id="sobre-light-dark" className="py-24 ld-medieval-section border-b border-[#c8a252]/20 relative overflow-hidden">
        {textureSlot && (
@@ -135,16 +157,39 @@ const GameLore: React.FC<{
 
        <div className="container mx-auto px-4 sm:px-6 max-w-3xl relative z-10">
           <div className="text-center mb-10">
-            <span className="block text-[11px] font-cinzel uppercase tracking-[0.3em] text-[#c8a252]/85 mb-2.5">
+            <span
+              className="block text-[11px] font-cinzel uppercase tracking-[0.3em] mb-2.5"
+              style={{ color: hexToRgba(secAccentColor, 0.9) }}
+            >
               Crônicas do Macroverso
             </span>
-            <h2 className="text-3xl md:text-5xl font-cinzel font-black text-[#f5ecda] mb-5 uppercase tracking-[0.1em] drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]">
+            <h2
+              className={`font-cinzel font-black mb-5 uppercase tracking-[0.1em] drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)] ${secEffectClass}`}
+              style={{
+                color: secTitleColor,
+                fontSize: `clamp(${Math.round(28 * secScale)}px, ${(3.6 * secScale).toFixed(2)}vw, ${Math.round(48 * secScale)}px)`,
+                filter:
+                  siteEffectsEnabled && aesthetics?.sectionTitleEffect === 'glow'
+                    ? `drop-shadow(0 0 18px ${secAccentColor})`
+                    : undefined,
+                ['--ld-glow-color' as any]: secAccentColor
+              }}
+            >
               Sobre Light Dark
             </h2>
             <div className="flex items-center justify-center gap-3">
-              <div className="h-[1px] w-20 bg-gradient-to-r from-transparent to-[#c8a252]/70" />
-              <div className="w-2 h-2 rotate-45 border border-[#e8c367] bg-[#6b1419]" />
-              <div className="h-[1px] w-20 bg-gradient-to-l from-transparent to-[#c8a252]/70" />
+              <div
+                className="h-[1px] w-20"
+                style={{ background: `linear-gradient(to right, transparent, ${hexToRgba(secAccentColor, 0.72)})` }}
+              />
+              <div
+                className="w-2 h-2 rotate-45 border bg-[#6b1419]"
+                style={{ borderColor: secAccentColor }}
+              />
+              <div
+                className="h-[1px] w-20"
+                style={{ background: `linear-gradient(to left, transparent, ${hexToRgba(secAccentColor, 0.72)})` }}
+              />
             </div>
           </div>
 
@@ -1645,8 +1690,16 @@ export default function App() {
   ];
 
   const [showcaseCards, setShowcaseCards] = useState<CardData[]>(() => {
-    const cached = readBrowserCache<CardData[]>('ld_cache_showcaseCards_v3');
-    return cached && cached.length > 0 ? cached : DEFAULT_SHOWCASE_CARDS;
+    const cached = readBrowserCache<CardData[]>('ld_cache_showcaseCards_v4');
+    const expectedTypes: CardType[] = ['Herói', 'Combatente', 'Efeito', 'Equipamento', 'Token'];
+    if (
+      cached &&
+      cached.length === expectedTypes.length &&
+      cached.every((c, i) => c && c.type === expectedTypes[i] && !c.isHidden && !/^2026\/NATAL\//i.test(c.code || ''))
+    ) {
+      return cached;
+    }
+    return DEFAULT_SHOWCASE_CARDS;
   });
   const [selectedProduct, setSelectedProduct] = useState<ExclusiveProduct | null>(null);
   const [selectedProductVariationIndex, setSelectedProductVariationIndex] = useState<number | undefined>(undefined);
@@ -1827,6 +1880,11 @@ export default function App() {
   const [homeSettings, setHomeSettings] = useState<any>(() => {
     return readBrowserCache<any>('ld_cache_homeSettings_v2');
   });
+
+  const homeAesthetics = useMemo(
+    () => resolveHomeAesthetics(homeSettings),
+    [homeSettings]
+  );
 
   // Configuração dedicada das Cartas Raras do Carrossel (armazenada em homeSettings/featuredRareCards)
   const [featuredRareCardsConfig, setFeaturedRareCardsConfig] = useState<FeaturedRareCardsConfig | undefined>(() => {
@@ -2331,19 +2389,32 @@ export default function App() {
   allCardsRef.current = allCards;
 
   useEffect(() => {
-    // Dynamic Showcase Rotation - Prefers Modern Frame Cards from Firebase, with safe fallbacks for all 5 card types
+    // Dynamic Showcase Rotation - Strictly matches each designated card type and excludes hidden/unlinked placeholders
     const rotateShowcase = () => {
       const sourceCards = allCardsRef.current || [];
       if (sourceCards.length === 0) return;
 
       const pickCardByType = (cardType: CardType, fallbackCard: CardData): CardData => {
-        const allOfType = sourceCards.filter(c => c.type === cardType);
+        const allOfType = sourceCards.filter((c) => {
+          if (c.type !== cardType) return false;
+          if (c.isHidden) return false;
+          if (cardType !== 'Token') {
+            if (/^2026\/NATAL\//i.test(c.code || '')) return false;
+            if (
+              c.archetype === 'Neutro' &&
+              /^Carta da cole[çc][ãa]o /i.test((c.description || '').trim())
+            ) {
+              return false;
+            }
+          }
+          return true;
+        });
         if (allOfType.length === 0) return fallbackCard;
 
         // 1. Try cards resolved to Modern frame with an image
         const modernResolved = allOfType
           .map(c => resolveModernFrameOnly(c))
-          .filter((c): c is CardData => c !== null);
+          .filter((c): c is CardData => c !== null && c.type === cardType);
         const modernWithImg = modernResolved.filter(c => !!c.imageUrl);
         if (modernWithImg.length > 0) {
           return modernWithImg[Math.floor(Math.random() * modernWithImg.length)];
@@ -2370,7 +2441,7 @@ export default function App() {
 
       const nextShowcase = [hero, combatant, effect, equipment, tokenCard];
       setShowcaseCards(nextShowcase);
-      writeBrowserCache('ld_cache_showcaseCards_v3', nextShowcase);
+      writeBrowserCache('ld_cache_showcaseCards_v4', nextShowcase);
     };
 
     if (allCards.length > 0) {
@@ -3161,6 +3232,17 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
+                          setAdminMode('home');
+                          setIsUserMenuOpen(false);
+                        }}
+                        className="px-3 py-2 text-left text-xs text-[#f5dc93] hover:text-[#fdf4df] hover:bg-[#c8a252]/20 flex items-center gap-2 transition font-bold cursor-pointer"
+                      >
+                        <Palette size={14} className="text-[#e8c367]" />
+                        <span>Estúdio Estético &amp; Aparência (Admin)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
                           setTextureModalSlotId(null);
                           setIsTextureModalOpen(true);
                           setIsUserMenuOpen(false);
@@ -3589,6 +3671,16 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => {
+                            setAdminMode('home');
+                            setIsMenuOpen(false);
+                          }}
+                          className="bg-amber-950/75 hover:bg-amber-900/75 text-amber-200 hover:text-white px-3.5 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 border border-amber-500/60"
+                        >
+                          <Palette size={14} className="text-amber-300" /> Estúdio Estético &amp; Aparência (Admin)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             setTextureModalSlotId(null);
                             setIsTextureModalOpen(true);
                             setIsMenuOpen(false);
@@ -3643,8 +3735,8 @@ export default function App() {
         )}
       </nav>
 
-      {/* 1. Hero Section — Medieval Stone & Forged Brass */}
-      <header className="relative pt-32 pb-24 lg:pt-40 lg:pb-32 overflow-hidden min-h-[70vh] lg:min-h-[78vh] flex items-center">
+      {/* 1. Hero Section — Medieval Stone & Forged Brass (Esteticamente Customizável pelo Admin) */}
+      <header className={`relative overflow-hidden flex items-center ${getHeroHeightClasses(homeAesthetics.heroHeight)}`}>
         <div className="absolute top-0 left-0 w-full h-full z-0 overflow-hidden bg-[#0b090e]">
           {siteEffectsEnabled && isOnHomePage && backgroundVideos.length > 0 && (() => {
             const activeVid = backgroundVideos[currentVideoIndex] || backgroundVideos[0];
@@ -3670,8 +3762,12 @@ export default function App() {
                     setCurrentVideoIndex((prev) => (prev + 1) % backgroundVideos.length);
                   }
                 }}
-                className="absolute top-0 left-0 w-full h-full object-cover pointer-events-none opacity-55"
-                style={{ objectPosition: resolvedPosition }}
+                className="absolute top-0 left-0 w-full h-full object-cover pointer-events-none transition-opacity duration-300"
+                style={{
+                  objectPosition: resolvedPosition,
+                  opacity: homeAesthetics.videoOpacity / 100,
+                  filter: buildVideoFilterCss(homeAesthetics)
+                }}
               />
             );
           })()}
@@ -3682,58 +3778,162 @@ export default function App() {
             showPlaceholderBadge={showPlaceholdersUI}
             onOpenConfig={handleOpenTextureSlotConfig}
           />
-          {/* Vinheta atmosférica quente mesclando o vídeo com o chão de pedra */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0b090e]/80 via-[#0b090e]/28 to-[#0b090e] pointer-events-none" />
-          <div className="absolute bottom-0 left-0 right-0 h-48 sm:h-64 md:h-72 bg-gradient-to-t from-[#0b090e] via-[#0b090e]/90 to-transparent pointer-events-none z-10" />
+          {/* Sobreposição escura customizável sobre os vídeos */}
+          <div
+            className="absolute inset-0 pointer-events-none transition-all duration-300"
+            style={{ background: buildVideoOverlayBackground(homeAesthetics) }}
+          />
+          {/* Degradê inferior de fusão com o fundo da página */}
+          <div
+            className="absolute bottom-0 left-0 right-0 h-48 sm:h-64 md:h-72 pointer-events-none z-10 transition-all duration-300"
+            style={{ background: buildVideoBottomFadeBackground(homeAesthetics) }}
+          />
         </div>
 
-        <div data-tour-id="tour-hero-main" className="container mx-auto px-4 sm:px-6 relative z-20 text-center">
+        <div
+          data-tour-id="tour-hero-main"
+          className={`container mx-auto px-4 sm:px-6 relative z-20 ${
+            homeAesthetics.heroAlign === 'left'
+              ? 'text-left'
+              : homeAesthetics.heroAlign === 'right'
+              ? 'text-right'
+              : 'text-center'
+          }`}
+        >
           {homeSettings ? (
-            <div className="max-w-4xl mx-auto relative py-6 px-4 sm:px-8">
-              {homeSettings.topSubtitle && (
-                <div className="inline-flex items-center justify-center gap-3.5 mb-5">
-                  <span className={`h-[1px] w-10 sm:w-16 bg-gradient-to-r from-transparent ${isChristmasTheme ? 'to-red-500/75' : 'to-[#c8a252]/75'}`} />
-                  <h2
-                    className="font-cinzel text-[11px] sm:text-xs font-bold tracking-[0.32em] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
-                    style={{ color: isChristmasTheme ? '#fca5a5' : (homeSettings.primaryColor || '#e8c367') }}
-                  >
-                    {homeSettings.topSubtitle}
-                  </h2>
-                  <span className={`h-[1px] w-10 sm:w-16 bg-gradient-to-l from-transparent ${isChristmasTheme ? 'to-red-500/75' : 'to-[#c8a252]/75'}`} />
-                </div>
-              )}
+            <div
+              className={`max-w-4xl relative py-6 px-4 sm:px-8 flex flex-col ${
+                homeAesthetics.heroAlign === 'left'
+                  ? 'mr-auto items-start'
+                  : homeAesthetics.heroAlign === 'right'
+                  ? 'ml-auto items-end'
+                  : 'mx-auto items-center'
+              }`}
+              style={{
+                transform: homeAesthetics.heroVerticalOffset
+                  ? `translateY(${homeAesthetics.heroVerticalOffset}px)`
+                  : undefined
+              }}
+            >
+              {homeSettings.topSubtitle && (() => {
+                const subColor = isChristmasTheme
+                  ? '#fca5a5'
+                  : (homeAesthetics.topSubtitleColor || homeSettings.primaryColor || '#e8c367');
+                const lineColor = isChristmasTheme
+                  ? '#ef4444'
+                  : (homeAesthetics.topSubtitleLineColor || '#c8a252');
+                return (
+                  <div className="inline-flex items-center justify-center gap-3.5 mb-5">
+                    {homeAesthetics.topSubtitleShowLines && (
+                      <span
+                        className="h-[1px] w-10 sm:w-16"
+                        style={{
+                          background: `linear-gradient(to right, transparent, ${hexToRgba(lineColor, 0.8)})`
+                        }}
+                      />
+                    )}
+                    <h2
+                      className={`font-cinzel font-bold uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] ${getTitleEffectClass(
+                        homeAesthetics.topSubtitleEffect,
+                        siteEffectsEnabled
+                      )}`}
+                      style={{
+                        color: subColor,
+                        fontSize: `${homeAesthetics.topSubtitleSize}px`,
+                        letterSpacing: `${homeAesthetics.topSubtitleTracking}px`,
+                        ['--ld-glow-color' as any]: subColor
+                      }}
+                    >
+                      {homeSettings.topSubtitle}
+                    </h2>
+                    {homeAesthetics.topSubtitleShowLines && (
+                      <span
+                        className="h-[1px] w-10 sm:w-16"
+                        style={{
+                          background: `linear-gradient(to left, transparent, ${hexToRgba(lineColor, 0.8)})`
+                        }}
+                      />
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Título Principal + SideText */}
-              <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-2 mb-6">
-                <h1 
-                  className={`font-cinzel text-4xl sm:text-6xl md:text-8xl font-black tracking-tight ${siteEffectsEnabled ? (homeSettings.titleEffect === 'glitch' ? 'glitch-text' : homeSettings.titleEffect === 'pulse' ? 'animate-pulse' : '') : ''}`} 
+              <div
+                className={`flex mb-6 ${
+                  homeAesthetics.sideTextPosition === 'inline'
+                    ? `flex-wrap items-baseline gap-x-4 gap-y-2 ${
+                        homeAesthetics.heroAlign === 'left'
+                          ? 'justify-start'
+                          : homeAesthetics.heroAlign === 'right'
+                          ? 'justify-end'
+                          : 'justify-center'
+                      }`
+                    : homeAesthetics.sideTextPosition === 'above'
+                    ? `flex-col-reverse gap-2 ${
+                        homeAesthetics.heroAlign === 'left'
+                          ? 'items-start'
+                          : homeAesthetics.heroAlign === 'right'
+                          ? 'items-end'
+                          : 'items-center'
+                      }`
+                    : `flex-col gap-2 ${
+                        homeAesthetics.heroAlign === 'left'
+                          ? 'items-start'
+                          : homeAesthetics.heroAlign === 'right'
+                          ? 'items-end'
+                          : 'items-center'
+                      }`
+                }`}
+              >
+                <h1
+                  className={`font-cinzel ${getTitleEffectClass(homeSettings.titleEffect, siteEffectsEnabled)}`}
                   data-text={homeSettings.title ?? ''}
-                  style={{
-                    color: isChristmasTheme ? '#ef4444' : (homeSettings.primaryColor || '#e8c367'),
-                    filter: siteEffectsEnabled
-                      ? `drop-shadow(0 4px ${homeSettings.titleShadowIntensity ?? 20}px ${isChristmasTheme ? '#dc2626' : (homeSettings.titleShadowColor || 'rgba(200,162,82,0.45)')})`
-                      : 'none'
-                  }}
+                  style={buildMainTitleInlineStyle(homeSettings, homeAesthetics, {
+                    isChristmasTheme,
+                    siteEffectsEnabled,
+                    viewportMode: 'responsive'
+                  })}
                 >
                   {homeSettings.title ?? ''}
                 </h1>
                 {homeSettings.sideText && (
-                  <span 
-                    className={`text-2xl sm:text-4xl md:text-6xl font-cinzel font-bold tracking-wider pointer-events-none ${siteEffectsEnabled ? (homeSettings.sideTextEffect === 'flicker' ? 'animate-flicker-rare' : homeSettings.sideTextEffect === 'pulse' ? 'animate-pulse' : homeSettings.sideTextEffect === 'glitch' ? 'glitch-text' : '') : ''}`} 
+                  <span
+                    className={`font-cinzel font-bold tracking-wider pointer-events-none ${getSideTextEffectClass(
+                      homeSettings.sideTextEffect,
+                      siteEffectsEnabled
+                    )}`}
                     data-text={homeSettings.sideText}
-                    style={{ 
-                      color: isChristmasTheme ? '#fbbf24' : (homeSettings.sideTextColor || '#f3ead8'),
-                      filter: siteEffectsEnabled
-                        ? `drop-shadow(0 2px ${homeSettings.sideTextShadowIntensity ?? 12}px ${isChristmasTheme ? '#ef4444' : (homeSettings.sideTextShadowColor || 'rgba(200,162,82,0.4)')})`
-                        : 'none'
-                    }}
+                    style={buildSideTextInlineStyle(homeSettings, homeAesthetics, {
+                      isChristmasTheme,
+                      siteEffectsEnabled,
+                      viewportMode: 'responsive'
+                    })}
                   >
                     {homeSettings.sideText}
                   </span>
                 )}
               </div>
 
-              <p className="font-lore text-base sm:text-lg md:text-xl text-[#e6decb] max-w-2xl mx-auto drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] leading-relaxed">
+              <p
+                className="drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] leading-relaxed"
+                style={{
+                  fontFamily: getSynopsisFontCss(homeAesthetics.synopsisFont),
+                  color: homeAesthetics.synopsisColor,
+                  fontSize: `clamp(${Math.max(13, homeAesthetics.synopsisSize - 3)}px, 1.5vw, ${homeAesthetics.synopsisSize}px)`,
+                  maxWidth: `${homeAesthetics.synopsisMaxWidth}px`,
+                  backgroundColor:
+                    homeAesthetics.synopsisBackdropOpacity > 0
+                      ? hexToRgba('#09070d', homeAesthetics.synopsisBackdropOpacity / 100)
+                      : 'transparent',
+                  padding: homeAesthetics.synopsisBackdropOpacity > 0 ? '14px 22px' : '0px',
+                  borderRadius: homeAesthetics.synopsisBackdropOpacity > 0 ? '4px' : '0px',
+                  border:
+                    homeAesthetics.synopsisBackdropOpacity > 0
+                      ? `1px solid ${hexToRgba('#c8a252', 0.25)}`
+                      : 'none'
+                }}
+              >
                 {homeSettings.synopsis ?? ''}
               </p>
             </div>
@@ -3827,6 +4027,8 @@ export default function App() {
           textureSlot={textures.lore_grimoire_texture}
           showPlaceholderBadge={showPlaceholdersUI}
           onConfigureTexture={handleOpenTextureSlotConfig}
+          aesthetics={homeAesthetics}
+          siteEffectsEnabled={siteEffectsEnabled}
         />
       </div>
 
@@ -3845,16 +4047,46 @@ export default function App() {
         cardTypesShowcase={
           <div id="cartas" data-tour-id="tour-sec-cartas" className="py-10 relative">
             <div className="text-center mb-10 relative z-10">
-              <span className="block text-[11px] font-cinzel uppercase tracking-[0.28em] text-[#c8a252]/85 mb-2">
+              <span
+                className="block text-[11px] font-cinzel uppercase tracking-[0.28em] mb-2"
+                style={{ color: hexToRgba(homeAesthetics.sectionAccentColor, 0.9) }}
+              >
                 Os Cinco Pilares do Grimório
               </span>
-              <h3 className="text-2xl sm:text-4xl font-cinzel font-black text-[#f5ecda] uppercase tracking-[0.09em]">
+              <h3
+                className={`font-cinzel font-black uppercase tracking-[0.09em] ${getSectionTitleEffectClass(
+                  homeAesthetics.sectionTitleEffect,
+                  siteEffectsEnabled
+                )}`}
+                style={{
+                  color: homeAesthetics.sectionTitleColor,
+                  fontSize: `clamp(${Math.round(24 * (homeAesthetics.sectionTitleScale / 100))}px, ${(3 * (homeAesthetics.sectionTitleScale / 100)).toFixed(2)}vw, ${Math.round(38 * (homeAesthetics.sectionTitleScale / 100))}px)`,
+                  filter:
+                    siteEffectsEnabled && homeAesthetics.sectionTitleEffect === 'glow'
+                      ? `drop-shadow(0 0 16px ${homeAesthetics.sectionAccentColor})`
+                      : undefined,
+                  ['--ld-glow-color' as any]: homeAesthetics.sectionAccentColor
+                }}
+              >
                 Tipos de Cartas
               </h3>
               <div className="flex items-center justify-center gap-3 mt-3">
-                <div className="w-16 h-[1px] bg-gradient-to-r from-transparent to-[#c8a252]/70" />
-                <div className="w-2 h-2 rotate-45 border border-[#e8c367] bg-[#6b1419]" />
-                <div className="w-16 h-[1px] bg-gradient-to-l from-transparent to-[#c8a252]/70" />
+                <div
+                  className="w-16 h-[1px]"
+                  style={{
+                    background: `linear-gradient(to right, transparent, ${hexToRgba(homeAesthetics.sectionAccentColor, 0.72)})`
+                  }}
+                />
+                <div
+                  className="w-2 h-2 rotate-45 border bg-[#6b1419]"
+                  style={{ borderColor: homeAesthetics.sectionAccentColor }}
+                />
+                <div
+                  className="w-16 h-[1px]"
+                  style={{
+                    background: `linear-gradient(to left, transparent, ${hexToRgba(homeAesthetics.sectionAccentColor, 0.72)})`
+                  }}
+                />
               </div>
             </div>
 

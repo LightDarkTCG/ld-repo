@@ -324,7 +324,10 @@ export function buildCartItemFromProduct(
     chosenVar && !product.sameVariationPrice && chosenVar.price && chosenVar.price.trim() !== ''
       ? chosenVar.price
       : product.price || chosenVar?.price || 'R$ 89,90';
-  const unitPrice = parseBRLPrice(rawPrice) || 89.9;
+  const baseUnitPrice = parseBRLPrice(rawPrice) || 89.9;
+  const safeQty = Math.max(1, quantity);
+  const initialEval = evaluateProductQuantityBonuses(product, safeQty, baseUnitPrice);
+  const unitPrice = initialEval.effectiveUnitPrice;
   const productId = product.id || product.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const variationName = chosenVar?.name;
   const cartItemId = `${productId}__${variationName || 'padrao'}`;
@@ -363,8 +366,10 @@ export function buildCartItemFromProduct(
     variationName,
     badge: chosenVar?.badge || product.badge,
     unitPrice,
+    baseUnitPrice,
+    appliedTierMinQuantity: initialEval.activePriceTier?.minQuantity,
     formattedPrice: formatBRL(unitPrice),
-    quantity: Math.max(1, quantity),
+    quantity: safeQty,
     imageUrl,
     isPreOrder,
     preOrderReleaseDate: product.preOrderReleaseDate || product.noLinkMessage,
@@ -385,6 +390,64 @@ export function buildCartItemFromProduct(
   };
 }
 
+export function tierHasPriceRule(tier?: ProductQuantityBonusTier | null): boolean {
+  if (!tier) return false;
+  const fixedPrice = tier.unitPrice ? parseBRLPrice(tier.unitPrice) : 0;
+  const discPct = Number(tier.discountPercent) || 0;
+  return fixedPrice > 0 || (discPct > 0 && discPct < 100);
+}
+
+export function computeTierEffectiveUnitPrice(
+  baseUnitPrice: number,
+  tier?: ProductQuantityBonusTier | null
+): number {
+  const safeBase = Number.isFinite(baseUnitPrice) && baseUnitPrice > 0 ? baseUnitPrice : 0;
+  if (!tier) return safeBase;
+  const fixedPrice = tier.unitPrice ? parseBRLPrice(tier.unitPrice) : 0;
+  if (fixedPrice > 0) {
+    return Number(fixedPrice.toFixed(2));
+  }
+  const discPct = Number(tier.discountPercent) || 0;
+  if (discPct > 0 && discPct < 100 && safeBase > 0) {
+    return Number(Math.max(0.01, safeBase * (1 - discPct / 100)).toFixed(2));
+  }
+  return safeBase;
+}
+
+export function formatTierRewardLabel(
+  tier: ProductQuantityBonusTier,
+  baseUnitPrice?: number
+): string {
+  const customTitle = (tier.bonusTitle || '').trim();
+  const safeBase = Number(baseUnitPrice) || 0;
+  const fixedPrice = tier.unitPrice ? parseBRLPrice(tier.unitPrice) : 0;
+  const discPct = Number(tier.discountPercent) || 0;
+
+  let pricePart = '';
+  if (fixedPrice > 0) {
+    const pctOff =
+      safeBase > fixedPrice ? Math.round(((safeBase - fixedPrice) / safeBase) * 100) : 0;
+    pricePart =
+      pctOff > 0
+        ? `${formatBRL(fixedPrice)}/un. (-${pctOff}%)`
+        : `${formatBRL(fixedPrice)}/un.`;
+  } else if (discPct > 0 && discPct < 100) {
+    if (safeBase > 0) {
+      const eff = computeTierEffectiveUnitPrice(safeBase, tier);
+      pricePart = `${formatBRL(eff)}/un. (-${discPct}%)`;
+    } else {
+      pricePart = `-${discPct}% por unidade`;
+    }
+  }
+
+  if (customTitle && pricePart) {
+    return `${pricePart} + ${customTitle}`;
+  }
+  if (customTitle) return customTitle;
+  if (pricePart) return `Preço cai para ${pricePart}`;
+  return `Meta ${tier.minQuantity}+ un.`;
+}
+
 export function getSortedQuantityBonusTiers(
   product?: ExclusiveProduct | null
 ): ProductQuantityBonusTier[] {
@@ -392,31 +455,63 @@ export function getSortedQuantityBonusTiers(
     return [];
   }
   return product.quantityBonusTiers
-    .filter((t) => t && Number(t.minQuantity) > 0 && Boolean((t.bonusTitle || '').trim()))
-    .map((t) => ({
-      ...t,
-      minQuantity: Math.max(1, Math.round(Number(t.minQuantity) || 1)),
-      bonusTitle: (t.bonusTitle || '').trim(),
-      bonusDescription: (t.bonusDescription || '').trim() || undefined,
-      badge: (t.badge || '').trim() || undefined
-    }))
+    .filter((t) => {
+      if (!t || Number(t.minQuantity) <= 0) return false;
+      const hasTitle = Boolean((t.bonusTitle || '').trim());
+      return hasTitle || tierHasPriceRule(t);
+    })
+    .map((t) => {
+      const trimmedPrice = (t.unitPrice || '').trim();
+      const parsedPrice = trimmedPrice ? parseBRLPrice(trimmedPrice) : 0;
+      const rawPct = Number(t.discountPercent);
+      const validPct =
+        Number.isFinite(rawPct) && rawPct > 0 && rawPct < 100
+          ? Number(rawPct.toFixed(2))
+          : undefined;
+      return {
+        ...t,
+        minQuantity: Math.max(1, Math.round(Number(t.minQuantity) || 1)),
+        bonusTitle: (t.bonusTitle || '').trim(),
+        bonusDescription: (t.bonusDescription || '').trim() || undefined,
+        badge: (t.badge || '').trim() || undefined,
+        unitPrice: parsedPrice > 0 ? trimmedPrice : undefined,
+        discountPercent: parsedPrice > 0 ? undefined : validPct
+      };
+    })
     .sort((a, b) => a.minQuantity - b.minQuantity);
 }
 
-export function evaluateProductQuantityBonuses(
-  product: ExclusiveProduct | null | undefined,
-  quantity: number
-): {
+export interface EvaluatedQuantityBonuses {
   tiers: ProductQuantityBonusTier[];
   unlockedTiers: ProductQuantityBonusTier[];
   nextTier: ProductQuantityBonusTier | null;
   remainingForNext: number;
   progressPercent: number;
   isCumulative: boolean;
-} {
+  baseUnitPrice: number;
+  effectiveUnitPrice: number;
+  activePriceTier: ProductQuantityBonusTier | null;
+  hasPriceDrop: boolean;
+  unitSavings: number;
+  totalSavings: number;
+  priceDropPercent: number;
+  nextPriceTier: ProductQuantityBonusTier | null;
+  remainingForNextPriceTier: number;
+}
+
+export function evaluateProductQuantityBonuses(
+  product: ExclusiveProduct | null | undefined,
+  quantity: number,
+  overrideBaseUnitPrice?: number
+): EvaluatedQuantityBonuses {
   const tiers = getSortedQuantityBonusTiers(product);
   const safeQty = Math.max(0, Math.round(Number(quantity) || 0));
   const isCumulative = product?.quantityBonusCumulative !== false;
+
+  const fallbackBase =
+    typeof overrideBaseUnitPrice === 'number' && Number.isFinite(overrideBaseUnitPrice) && overrideBaseUnitPrice > 0
+      ? Number(overrideBaseUnitPrice.toFixed(2))
+      : parseBRLPrice(product?.price || product?.priceVariations?.[0]?.price || '') || 0;
 
   if (tiers.length === 0) {
     return {
@@ -425,7 +520,16 @@ export function evaluateProductQuantityBonuses(
       nextTier: null,
       remainingForNext: 0,
       progressPercent: 0,
-      isCumulative
+      isCumulative,
+      baseUnitPrice: fallbackBase,
+      effectiveUnitPrice: fallbackBase,
+      activePriceTier: null,
+      hasPriceDrop: false,
+      unitSavings: 0,
+      totalSavings: 0,
+      priceDropPercent: 0,
+      nextPriceTier: null,
+      remainingForNextPriceTier: 0
     };
   }
 
@@ -436,8 +540,36 @@ export function evaluateProductQuantityBonuses(
     ? [reached[reached.length - 1]]
     : [];
 
+  // Para queda de preço unitário, aplica sempre a maior meta atingida que define preço/desconto
+  const reachedPriceTiers = reached.filter((t) => tierHasPriceRule(t));
+  const activePriceTier =
+    reachedPriceTiers.length > 0 ? reachedPriceTiers[reachedPriceTiers.length - 1] : null;
+  const effectiveUnitPrice = activePriceTier
+    ? computeTierEffectiveUnitPrice(fallbackBase, activePriceTier)
+    : fallbackBase;
+
+  const hasPriceDrop = fallbackBase > 0 && effectiveUnitPrice > 0 && effectiveUnitPrice < fallbackBase;
+  const unitSavings = hasPriceDrop
+    ? Number(Math.max(0, fallbackBase - effectiveUnitPrice).toFixed(2))
+    : 0;
+  const totalSavings = Number((unitSavings * safeQty).toFixed(2));
+  const priceDropPercent = hasPriceDrop
+    ? Math.round(((fallbackBase - effectiveUnitPrice) / fallbackBase) * 100)
+    : 0;
+
   const nextTier = tiers.find((t) => safeQty < t.minQuantity) || null;
   const remainingForNext = nextTier ? Math.max(0, nextTier.minQuantity - safeQty) : 0;
+
+  const nextPriceTier =
+    tiers.find((t) => {
+      if (safeQty >= t.minQuantity || !tierHasPriceRule(t)) return false;
+      const tierPrice = computeTierEffectiveUnitPrice(fallbackBase, t);
+      return fallbackBase <= 0 || tierPrice < effectiveUnitPrice;
+    }) || null;
+  const remainingForNextPriceTier = nextPriceTier
+    ? Math.max(0, nextPriceTier.minQuantity - safeQty)
+    : 0;
+
   const maxGoal = tiers[tiers.length - 1].minQuantity;
   const progressPercent = maxGoal > 0 ? Math.min(100, Math.round((safeQty / maxGoal) * 100)) : 0;
 
@@ -447,8 +579,82 @@ export function evaluateProductQuantityBonuses(
     nextTier,
     remainingForNext,
     progressPercent,
-    isCumulative
+    isCumulative,
+    baseUnitPrice: fallbackBase,
+    effectiveUnitPrice,
+    activePriceTier,
+    hasPriceDrop,
+    unitSavings,
+    totalSavings,
+    priceDropPercent,
+    nextPriceTier,
+    remainingForNextPriceTier
   };
+}
+
+export function getCatalogBasePriceForCartItem(
+  item: CartItem,
+  matchedProd?: ExclusiveProduct | null
+): number {
+  if (matchedProd) {
+    const variations = Array.isArray(matchedProd.priceVariations)
+      ? matchedProd.priceVariations.filter((v) => v && v.name && v.name.trim() !== '')
+      : [];
+    const matchedVar = item.variationName
+      ? variations.find((v) => v.name === item.variationName)
+      : undefined;
+    const rawPrice =
+      matchedVar && !matchedProd.sameVariationPrice && matchedVar.price && matchedVar.price.trim() !== ''
+        ? matchedVar.price
+        : matchedProd.price || matchedVar?.price || '';
+    const parsed = parseBRLPrice(rawPrice);
+    if (parsed > 0) return Number(parsed.toFixed(2));
+  }
+  const fallback = Number(item.baseUnitPrice || item.unitPrice || 0);
+  return Number(fallback.toFixed(2));
+}
+
+export function applyProgressivePricingToCart(
+  cart: CartItem[],
+  products: ExclusiveProduct[]
+): CartItem[] {
+  if (!Array.isArray(cart) || cart.length === 0) return [];
+  const productByItem = cart.map((item) => {
+    const matched =
+      products.find((p) => p.id && item.productId && p.id === item.productId) ||
+      products.find(
+        (p) =>
+          (p.title || '').trim().toLowerCase() === (item.title || '').trim().toLowerCase()
+      ) ||
+      null;
+    const groupKey = matched?.id || item.productId || item.title;
+    return { item, matched, groupKey };
+  });
+
+  const groupQtyMap = new Map<string, number>();
+  productByItem.forEach(({ item, groupKey }) => {
+    groupQtyMap.set(groupKey, (groupQtyMap.get(groupKey) || 0) + Math.max(0, Number(item.quantity) || 0));
+  });
+
+  return productByItem.map(({ item, matched, groupKey }) => {
+    const baseUnitPrice = getCatalogBasePriceForCartItem(item, matched);
+    const totalGroupQty = groupQtyMap.get(groupKey) || item.quantity || 1;
+    if (!matched || !matched.enableBoosterPreSaleBonus) {
+      return {
+        ...item,
+        baseUnitPrice: item.baseUnitPrice || baseUnitPrice
+      };
+    }
+    const bonusEval = evaluateProductQuantityBonuses(matched, totalGroupQty, baseUnitPrice);
+    const effectivePrice = bonusEval.effectiveUnitPrice > 0 ? bonusEval.effectiveUnitPrice : baseUnitPrice;
+    return {
+      ...item,
+      baseUnitPrice,
+      unitPrice: effectivePrice,
+      formattedPrice: formatBRL(effectivePrice),
+      appliedTierMinQuantity: bonusEval.activePriceTier?.minQuantity
+    };
+  });
 }
 
 export function isProductVisibleInStore(prod?: ExclusiveProduct | null): boolean {
@@ -470,28 +676,38 @@ export function addToCart(
   if (existingIdx >= 0) {
     const nextQty = current[existingIdx].quantity + quantity;
     const maxS = current[existingIdx].maxStock;
+    const clampedQty = maxS && maxS > 0 ? Math.min(maxS, nextQty) : nextQty;
     current[existingIdx] = {
       ...current[existingIdx],
-      unitPrice: newItem.unitPrice,
-      formattedPrice: newItem.formattedPrice,
+      baseUnitPrice: newItem.baseUnitPrice,
       isPreOrder: newItem.isPreOrder,
       preOrderReleaseDate: newItem.preOrderReleaseDate,
-      quantity: maxS && maxS > 0 ? Math.min(maxS, nextQty) : nextQty
+      quantity: clampedQty
     };
   } else {
     current.push(newItem);
   }
 
-  saveCartItems(current);
-  return current;
+  // Recalcula o preço unitário progressivo para todos os itens deste produto no carrinho
+  const updated = applyProgressivePricingToCart(current, [product]);
+  saveCartItems(updated);
+  return updated;
 }
 
-export function updateCartItemQuantity(cartItemId: string, quantity: number): CartItem[] {
+export function updateCartItemQuantity(
+  cartItemId: string,
+  quantity: number,
+  catalogProducts?: ExclusiveProduct[]
+): CartItem[] {
   const current = getCartItems();
   if (quantity <= 0) {
     const filtered = current.filter((i) => i.cartItemId !== cartItemId);
-    saveCartItems(filtered);
-    return filtered;
+    const repriced =
+      Array.isArray(catalogProducts) && catalogProducts.length > 0
+        ? applyProgressivePricingToCart(filtered, catalogProducts)
+        : filtered;
+    saveCartItems(repriced);
+    return repriced;
   }
   const updated = current.map((item) => {
     if (item.cartItemId !== cartItemId) return item;
@@ -499,8 +715,12 @@ export function updateCartItemQuantity(cartItemId: string, quantity: number): Ca
     const clamped = maxS && maxS > 0 ? Math.min(maxS, quantity) : quantity;
     return { ...item, quantity: clamped };
   });
-  saveCartItems(updated);
-  return updated;
+  const repriced =
+    Array.isArray(catalogProducts) && catalogProducts.length > 0
+      ? applyProgressivePricingToCart(updated, catalogProducts)
+      : updated;
+  saveCartItems(repriced);
+  return repriced;
 }
 
 export function clearCart(): void {

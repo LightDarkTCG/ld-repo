@@ -60,8 +60,10 @@ import {
 } from '../raffleService';
 import {
   addToCart,
+  applyProgressivePricingToCart,
   calculateShippingOptions,
   clearCart,
+  computeTierEffectiveUnitPrice,
   convertMarketplaceListingToOfficialProduct,
   createStoreOrder,
   DEFAULT_STORE_SETTINGS,
@@ -71,6 +73,7 @@ import {
   formatCep,
   formatCpf,
   formatPhone,
+  formatTierRewardLabel,
   generateCheckoutPreferenceForOrder,
   generateOrderId,
   generatePixForOrder,
@@ -84,6 +87,7 @@ import {
   parseBRLPrice,
   subscribeMarketplaceListings,
   syncOrderPaymentStatus,
+  tierHasPriceRule,
   updateCartItemQuantity
 } from '../storeService';
 import { CommunityMarketplaceView } from './CommunityMarketplaceView';
@@ -457,13 +461,28 @@ export const StoreModal: React.FC<StoreModalProps> = ({
     return list;
   }, [activeProducts, selectedCategory, searchQuery, sortBy, onlyFreeShipping, onlyInStock, onlyRaffleEligible, raffleConfig, products]);
 
+  const pricedCart = useMemo(() => {
+    return applyProgressivePricingToCart(cart, products);
+  }, [cart, products]);
+
+  const progressiveSavingsTotal = useMemo(() => {
+    return Number(
+      pricedCart
+        .reduce((acc, item) => {
+          const base = Number(item.baseUnitPrice || item.unitPrice || 0);
+          return base > item.unitPrice ? acc + (base - item.unitPrice) * item.quantity : acc;
+        }, 0)
+        .toFixed(2)
+    );
+  }, [pricedCart]);
+
   const subtotal = useMemo(() => {
-    return cart.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
-  }, [cart]);
+    return pricedCart.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
+  }, [pricedCart]);
 
   const totalItemsCount = useMemo(() => {
-    return cart.reduce((acc, item) => acc + item.quantity, 0);
-  }, [cart]);
+    return pricedCart.reduce((acc, item) => acc + item.quantity, 0);
+  }, [pricedCart]);
 
   const isCartItemCurrentlyPreOrder = (item: CartItem): boolean => {
     const liveProd = activeProducts.find(
@@ -476,16 +495,16 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   };
 
   const hasPreOrderItems = useMemo(() => {
-    return cart.some((item) => isCartItemCurrentlyPreOrder(item));
-  }, [cart, activeProducts]);
+    return pricedCart.some((item) => isCartItemCurrentlyPreOrder(item));
+  }, [pricedCart, activeProducts]);
 
   const shippingOptions: ShippingOption[] = useMemo(() => {
     const clean = cep.replace(/\D/g, '');
     if (clean.length !== 8) return [];
     // Even if cart is empty, allow previewing shipping rates using a standard 250g item
     const itemsForCalc: CartItem[] =
-      cart.length > 0
-        ? cart
+      pricedCart.length > 0
+        ? pricedCart
         : [
             {
               cartItemId: 'preview',
@@ -497,9 +516,9 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               weightGrams: 250
             }
           ];
-    const subForCalc = cart.length > 0 ? subtotal : 89.9;
+    const subForCalc = pricedCart.length > 0 ? subtotal : 89.9;
     return calculateShippingOptions(clean, stateUf, itemsForCalc, subForCalc, storeSettings);
-  }, [cep, stateUf, cart, subtotal, storeSettings]);
+  }, [cep, stateUf, pricedCart, subtotal, storeSettings]);
 
   useEffect(() => {
     if (shippingOptions.length > 0) {
@@ -629,21 +648,25 @@ export const StoreModal: React.FC<StoreModalProps> = ({
       const orderId = generateOrderId();
       const nowIso = new Date().toISOString();
       const productTotalQtyMap = new Map<string, number>();
-      cart.forEach((ci) => {
+      pricedCart.forEach((ci) => {
         const matched = findCatalogProductForCartItem(ci, products);
         const key = matched?.id || ci.productId || ci.title;
         productTotalQtyMap.set(key, (productTotalQtyMap.get(key) || 0) + (ci.quantity || 1));
       });
 
       const unlockedBonusesSet = new Set<string>();
-      const normalizedCartItems: CartItem[] = cart.map((item) => {
+      const normalizedCartItems: CartItem[] = pricedCart.map((item) => {
         const matchedProd = findCatalogProductForCartItem(item, products);
         const unitsPerTicket = getCartItemRaffleUnitsPerTicket(item, products);
         const groupKey = matchedProd?.id || item.productId || item.title;
         const totalGroupQty = productTotalQtyMap.get(groupKey) || item.quantity;
-        const bonusEval = evaluateProductQuantityBonuses(matchedProd, totalGroupQty);
+        const bonusEval = evaluateProductQuantityBonuses(
+          matchedProd,
+          totalGroupQty,
+          item.baseUnitPrice || item.unitPrice
+        );
         const unlockedTitles = bonusEval.unlockedTiers.map(
-          (t) => `${t.bonusTitle} (meta ${t.minQuantity}+ un.)`
+          (t) => `${formatTierRewardLabel(t, item.baseUnitPrice || item.unitPrice)} (meta ${t.minQuantity}+ un.)`
         );
         unlockedTitles.forEach((txt) => unlockedBonusesSet.add(`${item.title}: ${txt}`));
         return {
@@ -1445,7 +1468,11 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                         selectedQuantities[idx] || 1
                       )
                     );
-                    const bonusEval = evaluateProductQuantityBonuses(prod, selectedQty);
+                    const bonusEval = evaluateProductQuantityBonuses(prod, selectedQty, numericPrice);
+                    const effectiveCardUnitPrice =
+                      hasBoosterBonus && bonusEval.effectiveUnitPrice > 0
+                        ? bonusEval.effectiveUnitPrice
+                        : numericPrice;
                     const previewTicketsForQty = isRaffleEligible
                       ? Math.floor(selectedQty / raffleUnitsPerTicket)
                       : 0;
@@ -1786,7 +1813,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                               ? 'bg-[#173526] text-[#8ce6b5] border-[#4fa379]/60'
                                               : 'bg-[#0b090e] text-[#b5a78e] border-[#c8a252]/25 hover:border-[#e8c367]/60 hover:text-[#f5ecda]'
                                           }`}
-                                          title={`Selecionar ${t.minQuantity} boosters: ${t.bonusTitle}`}
+                                          title={`Selecionar ${t.minQuantity} un.: ${formatTierRewardLabel(t, numericPrice)}`}
                                         >
                                           {t.minQuantity}x
                                         </button>
@@ -1812,7 +1839,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                         </strong>{' '}
                                         para liberar:{' '}
                                         <span className="text-[#f5ecda] font-semibold">
-                                          {bonusEval.nextTier.bonusTitle}
+                                          {formatTierRewardLabel(bonusEval.nextTier, numericPrice)}
                                         </span>
                                       </>
                                     ) : (
@@ -1829,6 +1856,15 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                     const unlocked = bonusEval.unlockedTiers.some(
                                       (u) => u.id === t.id
                                     );
+                                    const isActivePrice = bonusEval.activePriceTier?.id === t.id;
+                                    const hasTierPrice = tierHasPriceRule(t);
+                                    const tierUnitVal = hasTierPrice
+                                      ? computeTierEffectiveUnitPrice(numericPrice, t)
+                                      : numericPrice;
+                                    const tierPct =
+                                      hasTierPrice && numericPrice > 0 && tierUnitVal < numericPrice
+                                        ? Math.round(((numericPrice - tierUnitVal) / numericPrice) * 100)
+                                        : Number(t.discountPercent) || 0;
                                     return (
                                       <div
                                         key={t.id}
@@ -1842,27 +1878,35 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                           }))
                                         }
                                         className={`flex items-start gap-1.5 text-[11px] px-2 py-1 rounded-[2px] cursor-pointer transition ${
-                                          unlocked
+                                          unlocked || isActivePrice
                                             ? 'bg-[#122a1e]/90 text-[#b7f2d0] border border-[#4fa379]/40'
                                             : 'bg-[#0b090e]/70 text-[#a89b85] border border-transparent hover:border-[#c8a252]/25'
                                         }`}
                                       >
                                         <span className="mt-0.5 shrink-0">
-                                          {unlocked ? (
+                                          {unlocked || isActivePrice ? (
                                             <Check size={11} className="text-[#78d9a6]" />
                                           ) : (
                                             <span className="inline-block w-2.5 h-2.5 rounded-full border border-[#6d6253]" />
                                           )}
                                         </span>
-                                        <div className="min-w-0 flex-1 leading-tight">
-                                          <span className="font-mono font-black text-[#e8c367] mr-1">
+                                        <div className="min-w-0 flex-1 leading-tight flex flex-wrap items-center gap-1">
+                                          <span className="font-mono font-black text-[#e8c367]">
                                             {t.minQuantity}+
                                           </span>
-                                          <span className={unlocked ? 'font-bold text-[#f5ecda]' : ''}>
-                                            {t.bonusTitle}
-                                          </span>
+                                          {hasTierPrice && (
+                                            <span className="font-mono text-[10px] font-black px-1.5 py-0.2 rounded-[2px] bg-[#102b1f] text-[#78d9a6] border border-[#4fa379]/45">
+                                              {tierUnitVal > 0 ? `${formatBRL(tierUnitVal)}/un.` : `-${tierPct}%`}
+                                              {tierUnitVal > 0 && tierPct > 0 ? ` (-${tierPct}%)` : ''}
+                                            </span>
+                                          )}
+                                          {t.bonusTitle && (
+                                            <span className={unlocked ? 'font-bold text-[#f5ecda]' : ''}>
+                                              {t.bonusTitle}
+                                            </span>
+                                          )}
                                           {t.badge && (
-                                            <span className="ml-1.5 text-[9px] uppercase font-bold px-1.5 py-0.2 bg-[#2a1f12] text-[#e8c367] border border-[#c8a252]/35 rounded-[2px]">
+                                            <span className="text-[9px] uppercase font-bold px-1.5 py-0.2 bg-[#2a1f12] text-[#e8c367] border border-[#c8a252]/35 rounded-[2px]">
                                               {t.badge}
                                             </span>
                                           )}
@@ -1896,20 +1940,41 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                               )}
                             </div>
                           )}
-                          <div className="flex items-baseline justify-between">
+                          <div className="flex items-baseline justify-between gap-2">
                             <div>
-                              {hasDiscount && (
+                              {hasBoosterBonus && bonusEval.hasPriceDrop ? (
+                                <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                                  <span className="text-xs text-[#8a7d68] line-through font-mono tabular-nums">
+                                    {formatBRL(numericPrice * selectedQty)}
+                                  </span>
+                                  <span className="text-[10px] font-black font-mono px-1.5 py-0.5 rounded-[2px] bg-[#102b1f] text-[#78d9a6] border border-[#4fa379]/50">
+                                    -{bonusEval.priceDropPercent}% · Economize {formatBRL(bonusEval.totalSavings)}
+                                  </span>
+                                </div>
+                              ) : hasDiscount ? (
                                 <span className="text-xs text-[#8a7d68] line-through font-mono block tabular-nums">
                                   {formatBRL(numericOriginalPrice)}
                                 </span>
-                              )}
+                              ) : null}
                               <span className="text-[11px] text-[#9b8e78] block">
-                                {hasBoosterBonus && selectedQty > 1
-                                  ? `${selectedQty}x de ${formatBRL(numericPrice)} (PIX ou Cartão)`
-                                  : 'À vista no PIX ou Cartão'}
+                                {hasBoosterBonus && (selectedQty > 1 || bonusEval.hasPriceDrop) ? (
+                                  <>
+                                    {selectedQty}x de{' '}
+                                    <strong className={bonusEval.hasPriceDrop ? 'text-[#78d9a6] font-mono' : 'text-[#e6decb] font-mono'}>
+                                      {formatBRL(effectiveCardUnitPrice)}/un.
+                                    </strong>{' '}
+                                    {bonusEval.hasPriceDrop && (
+                                      <span className="line-through text-[#6d6253] font-mono">
+                                        ({formatBRL(numericPrice)})
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  'À vista no PIX ou Cartão'
+                                )}
                               </span>
                               <span className="text-xl font-black text-[#e8c367] font-mono tabular-nums">
-                                {formatBRL(numericPrice * (hasBoosterBonus ? selectedQty : 1))}
+                                {formatBRL(effectiveCardUnitPrice * (hasBoosterBonus ? selectedQty : 1))}
                               </span>
                             </div>
                             <span className="text-[11px] text-[#9b8e78] font-mono tabular-nums">
@@ -2149,18 +2214,24 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                         </div>
 
                         <div className="divide-y divide-slate-800/80">
-                          {cart.map((item) => {
+                          {pricedCart.map((item) => {
                             const matchedProd = findCatalogProductForCartItem(item, products);
-                            const sameProdTotalQty = cart.reduce((acc, ci) => {
+                            const sameProdTotalQty = pricedCart.reduce((acc, ci) => {
                               const m = findCatalogProductForCartItem(ci, products);
                               const same =
                                 (matchedProd && m && matchedProd.id && m.id === matchedProd.id) ||
                                 ci.productId === item.productId;
                               return same ? acc + (ci.quantity || 0) : acc;
                             }, 0);
+                            const itemBasePrice = Number(item.baseUnitPrice || item.unitPrice || 0);
+                            const itemHasPriceDrop = itemBasePrice > item.unitPrice;
+                            const itemPriceDropPct = itemHasPriceDrop
+                              ? Math.round(((itemBasePrice - item.unitPrice) / itemBasePrice) * 100)
+                              : 0;
                             const itemBonusEval = evaluateProductQuantityBonuses(
                               matchedProd,
-                              sameProdTotalQty
+                              sameProdTotalQty,
+                              itemBasePrice
                             );
                             const itemUnitsPerTicket = getCartItemRaffleUnitsPerTicket(
                               item,
@@ -2207,9 +2278,25 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                         </span>
                                       )}
                                       <span>·</span>
-                                      <span className="font-mono tabular-nums">
-                                        {formatBRL(item.unitPrice)} un.
-                                      </span>
+                                      {itemHasPriceDrop ? (
+                                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                                          <span className="line-through text-slate-500">
+                                            {formatBRL(itemBasePrice)}
+                                          </span>
+                                          <strong className="text-emerald-300">
+                                            {formatBRL(item.unitPrice)} un.
+                                          </strong>
+                                          {itemPriceDropPct > 0 && (
+                                            <span className="text-[9px] font-black px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                              -{itemPriceDropPct}%
+                                            </span>
+                                          )}
+                                        </span>
+                                      ) : (
+                                        <span className="font-mono tabular-nums">
+                                          {formatBRL(item.unitPrice)} un.
+                                        </span>
+                                      )}
                                     </div>
                                     {itemRaffleEligible && itemUnitsPerTicket > 1 && (
                                       <div className="text-[10px] text-amber-300/95 font-semibold mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -2223,7 +2310,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                             onClick={() =>
                                               updateCartItemQuantity(
                                                 item.cartItemId,
-                                                item.quantity + missingForNextTicket
+                                                item.quantity + missingForNextTicket,
+                                                products
                                               )
                                             }
                                             className="underline text-amber-200 hover:text-white cursor-pointer"
@@ -2240,7 +2328,11 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        updateCartItemQuantity(item.cartItemId, item.quantity - 1)
+                                        updateCartItemQuantity(
+                                          item.cartItemId,
+                                          item.quantity - 1,
+                                          products
+                                        )
                                       }
                                       className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
                                     >
@@ -2252,7 +2344,11 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        updateCartItemQuantity(item.cartItemId, item.quantity + 1)
+                                        updateCartItemQuantity(
+                                          item.cartItemId,
+                                          item.quantity + 1,
+                                          products
+                                        )
                                       }
                                       className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
                                     >
@@ -2261,12 +2357,19 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                   </div>
 
                                   <div className="text-right shrink-0 w-20">
+                                    {itemHasPriceDrop && (
+                                      <div className="text-[10px] font-mono text-slate-500 line-through tabular-nums">
+                                        {formatBRL(itemBasePrice * item.quantity)}
+                                      </div>
+                                    )}
                                     <div className="text-xs sm:text-sm font-black font-mono text-emerald-400 tabular-nums">
                                       {formatBRL(item.unitPrice * item.quantity)}
                                     </div>
                                     <button
                                       type="button"
-                                      onClick={() => updateCartItemQuantity(item.cartItemId, 0)}
+                                      onClick={() =>
+                                        updateCartItemQuantity(item.cartItemId, 0, products)
+                                      }
                                       className="text-[10px] text-slate-500 hover:text-red-400 transition cursor-pointer"
                                     >
                                       Remover
@@ -2280,7 +2383,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                     <div className="flex items-center justify-between gap-2">
                                       <span className="font-bold text-amber-300 flex items-center gap-1.5">
                                         <Gift size={12} className="text-amber-400 shrink-0" />
-                                        <span>Bônus de Pré-Venda ({sameProdTotalQty} boosters)</span>
+                                        <span>Bônus Progressivo ({sameProdTotalQty} un.)</span>
                                       </span>
                                       <span className="font-mono text-[10px] text-emerald-300 font-bold">
                                         {itemBonusEval.unlockedTiers.length}/{itemBonusEval.tiers.length}
@@ -2296,7 +2399,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                           >
                                             <Check size={11} className="shrink-0" />
                                             <span>
-                                              {ut.bonusTitle} ({ut.minQuantity}+ un.)
+                                              {formatTierRewardLabel(ut, itemBasePrice)} ({ut.minQuantity}+ un.)
                                             </span>
                                           </div>
                                         ))}
@@ -2312,7 +2415,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                           </strong>{' '}
                                           para:{' '}
                                           <strong className="text-white">
-                                            {itemBonusEval.nextTier.bonusTitle}
+                                            {formatTierRewardLabel(itemBonusEval.nextTier, itemBasePrice)}
                                           </strong>
                                         </span>
                                         <button
@@ -2320,7 +2423,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                           onClick={() =>
                                             updateCartItemQuantity(
                                               item.cartItemId,
-                                              item.quantity + itemBonusEval.remainingForNext
+                                              item.quantity + itemBonusEval.remainingForNext,
+                                              products
                                             )
                                           }
                                           className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-black text-[10px] shrink-0 cursor-pointer transition"
@@ -2899,6 +3003,14 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                       {formatBRL(subtotal)}
                     </span>
                   </div>
+                  {progressiveSavingsTotal > 0 && (
+                    <div className="flex justify-between text-emerald-400 font-semibold">
+                      <span>Economia progressiva aplicada:</span>
+                      <span className="font-mono tabular-nums">
+                        - {formatBRL(progressiveSavingsTotal)}
+                      </span>
+                    </div>
+                  )}
                   {discountAmount > 0 && (
                     <div className="flex justify-between text-emerald-400">
                       <span>Cupom ({appliedCoupon}):</span>

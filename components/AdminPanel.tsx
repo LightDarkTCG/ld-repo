@@ -11,6 +11,7 @@ import { BatchImageMatcher } from './BatchImageMatcher';
 import { AdminStoreManager } from './AdminStoreManager';
 import { StoreProductManagerView } from './StoreProductManagerView';
 import { HomeVideoManagerView, HomeBackgroundVideoItem } from './HomeVideoManagerView';
+import { HomeAppearanceStudio } from './HomeAppearanceStudio';
 import { CollaboratorsManager } from './CollaboratorsManager';
 import { AdminRaffleManager } from './AdminRaffleManager';
 import { isUserAdmin, isUserCollaborator, canUserEditLore, canUserEditCardLore, logout } from '../authService';
@@ -515,7 +516,12 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
   const saveSettings = async () => {
     setLoading(true);
     try {
-      if (adminType === 'home' || adminType === 'store' || activeAdminTab === 'products') {
+      if (
+        adminType === 'home' ||
+        adminType === 'store' ||
+        adminType === 'raffle' ||
+        activeAdminTab === 'products'
+      ) {
         const cleanHome = sanitizeForFirestore(homeSettings);
         await setDoc(doc(db, 'homeSettings', 'global'), cleanHome);
         writeBrowserCache('ld_cache_homeSettings_v2', cleanHome);
@@ -955,123 +961,22 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
 
                 {/* SETTINGS (APARÊNCIA) TAB */}
                 {activeAdminTab === 'settings' && (
-                  <div className="bg-slate-800 p-6 rounded-lg border border-slate-700 mb-8 shadow-inner">
-                    <h3 className="text-xl font-bold text-white mb-6 border-b border-slate-700 pb-2">
-                      {(adminType === 'home' || adminType === 'store') ? 'Aparência da Página Inicial' : 'Configurações de Lore'}
-                    </h3>
-                    
-                    {(adminType === 'home' || adminType === 'store') ? (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div className="space-y-4 border border-slate-700 p-4 rounded bg-slate-900/50">
-                            <h4 className="font-bold text-purple-400">Título Principal (LIGHT DARK)</h4>
-                            <div>
-                              <label className="text-sm font-bold text-slate-400 block mb-1">Título</label>
-                              <input type="text" value={homeSettings.title || ''} onChange={e => setHomeSettings({...homeSettings, title: e.target.value})} className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white" />
-                            </div>
-                            <div className="flex gap-4">
-                              <div className="flex-1">
-                                <label className="text-sm font-bold text-slate-400 block mb-1">Cor</label>
-                                <div className="flex gap-2 items-center">
-                                  <input type="color" value={homeSettings.primaryColor || '#a855f7'} onChange={e => setHomeSettings({...homeSettings, primaryColor: e.target.value})} className="w-10 h-10 rounded cursor-pointer bg-slate-950" />
-                                </div>
-                              </div>
-                              <div className="flex-1">
-                                <label className="text-sm font-bold text-slate-400 block mb-1">Cor do Brilho/Sombra</label>
-                                <div className="flex gap-2 items-center">
-                                  <input type="color" value={homeSettings.titleShadowColor || '#a855f7'} onChange={e => setHomeSettings({...homeSettings, titleShadowColor: e.target.value})} className="w-10 h-10 rounded cursor-pointer bg-slate-950" />
-                                </div>
-                              </div>
-                            </div>
-                            <div>
-                              <label className="text-sm font-bold text-slate-400 block mb-1">Intensidade do Brilho: {homeSettings.titleShadowIntensity || 15}px</label>
-                              <input type="range" min="0" max="100" value={homeSettings.titleShadowIntensity || 15} onChange={e => setHomeSettings({...homeSettings, titleShadowIntensity: Number(e.target.value)})} className="w-full accent-purple-500" />
-                            </div>
-                            <div>
-                              <label className="text-sm font-bold text-slate-400 block mb-1">Efeito</label>
-                              <select value={homeSettings.titleEffect || 'none'} onChange={e => setHomeSettings({...homeSettings, titleEffect: e.target.value})} className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white">
-                                <option value="none">Nenhum</option>
-                                <option value="glitch">Glitch</option>
-                                <option value="pulse">Pulse</option>
-                              </select>
-                            </div>
-                          </div>
-
-                          <div className="space-y-4 border border-slate-700 p-4 rounded bg-slate-900/50">
-                            <h4 className="font-bold text-purple-400">Texto Lateral (Ex: 16/06)</h4>
-                            <div>
-                              <label className="text-sm font-bold text-slate-400 block mb-1">Texto</label>
-                              <input type="text" value={homeSettings.sideText || ''} onChange={e => setHomeSettings({...homeSettings, sideText: e.target.value})} className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white" />
-                            </div>
-                            <div className="flex gap-4">
-                              <div className="flex-1">
-                                <label className="text-sm font-bold text-slate-400 block mb-1">Cor</label>
-                                <div className="flex gap-2 items-center">
-                                  <input type="color" value={homeSettings.sideTextColor || '#a855f7'} onChange={e => setHomeSettings({...homeSettings, sideTextColor: e.target.value})} className="w-10 h-10 rounded cursor-pointer bg-slate-950" />
-                                </div>
-                              </div>
-                              <div className="flex-1">
-                                <label className="text-sm font-bold text-slate-400 block mb-1">Cor do Brilho/Sombra</label>
-                                <div className="flex gap-2 items-center">
-                                  <input type="color" value={homeSettings.sideTextShadowColor || '#a855f7'} onChange={e => setHomeSettings({...homeSettings, sideTextShadowColor: e.target.value})} className="w-10 h-10 rounded cursor-pointer bg-slate-950" />
-                                </div>
-                              </div>
-                            </div>
-                            <div>
-                              <label className="text-sm font-bold text-slate-400 block mb-1">Intensidade do Brilho: {homeSettings.sideTextShadowIntensity || 10}px</label>
-                              <input type="range" min="0" max="100" value={homeSettings.sideTextShadowIntensity || 10} onChange={e => setHomeSettings({...homeSettings, sideTextShadowIntensity: Number(e.target.value)})} className="w-full accent-purple-500" />
-                            </div>
-                            <div>
-                              <label className="text-sm font-bold text-slate-400 block mb-1">Efeito</label>
-                              <select value={homeSettings.sideTextEffect || 'none'} onChange={e => setHomeSettings({...homeSettings, sideTextEffect: e.target.value})} className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white">
-                                <option value="none">Nenhum</option>
-                                <option value="flicker">Flicker</option>
-                                <option value="pulse">Pulse</option>
-                                <option value="glitch">Glitch</option>
-                              </select>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="text-sm font-bold text-slate-400 block mb-1">Subtítulo Superior / TopText</label>
-                          <input type="text" value={homeSettings.topSubtitle || ''} onChange={e => setHomeSettings({...homeSettings, topSubtitle: e.target.value})} className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white" />
-                        </div>
-                        <div>
-                          <label className="text-sm font-bold text-slate-400 block mb-1">Sinopse (Abaixo do Título)</label>
-                          <textarea value={homeSettings.synopsis || ''} onChange={e => setHomeSettings({...homeSettings, synopsis: e.target.value})} className="w-full bg-slate-950 border border-slate-700 rounded p-3 text-white h-24 resize-none" />
-                        </div>
-
-                        <div className="mt-6 border-t border-slate-700 pt-5">
-                          <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div className="space-y-1">
-                              <h4 className="font-bold text-white flex items-center gap-2">
-                                <Film size={17} className="text-purple-400" />
-                                <span>Vídeos de Fundo da Página Inicial (Hero Section)</span>
-                              </h4>
-                              <p className="text-xs text-slate-400">
-                                {(homeSettings.videos || []).filter((v: any) => !v?.hidden && v?.url?.trim()).length} visível(is) · {(homeSettings.videos || []).filter((v: any) => v?.hidden).length} oculto(s) · Gerencie com miniaturas, prévia e filtros na aba dedicada.
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setActiveAdminTab('home_videos')}
-                              className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black transition flex items-center justify-center gap-2 shrink-0 shadow-md shadow-purple-950/50 cursor-pointer"
-                            >
-                              <Film size={15} />
-                              <span>Abrir Central de Vídeos</span>
-                              <ChevronRight size={15} />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="flex justify-end pt-4 border-t border-slate-700 mt-6">
-                          <button onClick={saveSettings} disabled={loading} className="bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 px-6 rounded transition">
-                            Salvar Aparência
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
+                  (adminType === 'home' || adminType === 'store' || adminType === 'raffle') ? (
+                    <div className="mb-8">
+                      <HomeAppearanceStudio
+                        homeSettings={homeSettings}
+                        onChangeHomeSettings={setHomeSettings}
+                        onSave={saveSettings}
+                        saving={loading}
+                        onOpenVideosTab={() => setActiveAdminTab('home_videos')}
+                        fallbackVideoUrls={readBrowserCache<string[]>('ld_cache_homeVideos_v2') || []}
+                      />
+                    </div>
+                  ) : (
+                    <div className="bg-slate-800 p-6 rounded-lg border border-slate-700 mb-8 shadow-inner">
+                      <h3 className="text-xl font-bold text-white mb-6 border-b border-slate-700 pb-2">
+                        Configurações de Lore
+                      </h3>
                       <div className="space-y-4">
                         <div className="flex gap-4">
                           <div className="flex-1">
@@ -1100,8 +1005,8 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
                           </button>
                         </div>
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  )
                 )}
 
                 {/* HOME BACKGROUND VIDEOS TAB (STORE-STYLE DEDICATED MANAGER WITH THUMBNAILS) */}
