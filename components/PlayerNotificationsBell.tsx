@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck, Heart, Radio, Sword, Trophy } from 'lucide-react';
+import { Bell, CheckCheck, Heart, Radio, ShieldAlert, Sword, Trophy } from 'lucide-react';
 import { PlayerNotificationItem } from '../hooks/usePlayerNotifications';
 
 interface PlayerNotificationsBellProps {
@@ -10,6 +10,7 @@ interface PlayerNotificationsBellProps {
   onMarkAllAsRead: () => void;
   onOpenTournament: (tournamentId: string) => void;
   onOpenMarketplaceListing: (listingId: string) => void;
+  onOpenRareVerifications?: () => void;
   compact?: boolean;
 }
 
@@ -21,6 +22,7 @@ export const PlayerNotificationsBell: React.FC<PlayerNotificationsBellProps> = (
   onMarkAllAsRead,
   onOpenTournament,
   onOpenMarketplaceListing,
+  onOpenRareVerifications,
   compact = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -48,6 +50,10 @@ export const PlayerNotificationsBell: React.FC<PlayerNotificationsBellProps> = (
     onMarkAsRead(item.id);
     setIsOpen(false);
 
+    if (item.type === 'rare_print_verification' && onOpenRareVerifications) {
+      onOpenRareVerifications();
+      return;
+    }
     if (item.tournamentId) {
       onOpenTournament(item.tournamentId);
       return;
@@ -58,6 +64,13 @@ export const PlayerNotificationsBell: React.FC<PlayerNotificationsBellProps> = (
   };
 
   const renderIcon = (item: PlayerNotificationItem) => {
+    if (item.type === 'rare_print_verification') {
+      return (
+        <div className="w-8 h-8 rounded-[3px] bg-amber-950/75 border border-amber-400/65 flex items-center justify-center text-amber-300 shrink-0 shadow-[0_0_10px_rgba(245,158,11,0.3)]">
+          <ShieldAlert size={15} />
+        </div>
+      );
+    }
     if (item.type === 'league_challenge') {
       return (
         <div className="w-8 h-8 rounded-[3px] bg-red-950/60 border border-red-500/45 flex items-center justify-center text-red-300 shrink-0">
@@ -86,6 +99,9 @@ export const PlayerNotificationsBell: React.FC<PlayerNotificationsBellProps> = (
   };
 
   const getBadgeClasses = (item: PlayerNotificationItem) => {
+    if (item.type === 'rare_print_verification') {
+      return 'bg-amber-950/80 text-amber-200 border-amber-400/60';
+    }
     if (item.type === 'league_challenge') {
       return 'bg-red-950/70 text-red-200 border-red-500/40';
     }

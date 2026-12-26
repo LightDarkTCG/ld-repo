@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
+import { buildCachedUploadMetadata } from '../storageCacheService';
 import { CardData, CardVariationItem, LEGADO_RARITIES, MODERNO_RARITIES } from '../types';
 import { compareCardCodes } from '../deckUtils';
 import { useCards, cleanCardCode } from '../CardContext';
@@ -488,7 +489,7 @@ export const BatchImageMatcher: React.FC<BatchImageMatcherProps> = ({
           const storagePath = `${folder}/${Date.now()}_${cleanCodeForPath}_${stepIndex}.${cleanExt}`;
           const fileRef = ref(storage, storagePath);
           
-          await uploadBytes(fileRef, staged.file);
+          await uploadBytes(fileRef, staged.file, buildCachedUploadMetadata(staged.file));
           const newDownloadUrl = await getDownloadURL(fileRef);
 
           if (operationMode === 'add_variation') {

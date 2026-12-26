@@ -4,6 +4,8 @@ import dns from 'dns/promises';
 import net from 'net';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
+import { execFile } from 'child_process';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer, loadEnv } from 'vite';
 import { AccessToken } from 'livekit-server-sdk';
@@ -525,6 +527,99 @@ async function startServer() {
       res.status(500).send('Proxy error');
     }
   });
+
+  // Safe WebM -> MP4 (H.264 + AAC) converter for the Blair Site Showcase Video Studio
+  let activeVideoTranscodes = 0;
+  const MAX_CONCURRENT_VIDEO_TRANSCODES = 2;
+  const MAX_VIDEO_CONVERT_BYTES = 80 * 1024 * 1024; // 80 MB
+
+  app.post(
+    '/api/video/convert-mp4',
+    express.raw({
+      type: ['video/webm', 'application/octet-stream'],
+      limit: MAX_VIDEO_CONVERT_BYTES
+    }),
+    async (req, res) => {
+      const inputBuf = req.body;
+      if (!Buffer.isBuffer(inputBuf) || inputBuf.length < 32 || inputBuf.length > MAX_VIDEO_CONVERT_BYTES) {
+        res.status(400).json({ error: 'Arquivo de vídeo inválido ou acima do limite permitido.' });
+        return;
+      }
+
+      // Verify WebM / Matroska EBML header signature (0x1A 0x45 0xDF 0xA3)
+      const isEbml =
+        inputBuf[0] === 0x1a &&
+        inputBuf[1] === 0x45 &&
+        inputBuf[2] === 0xdf &&
+        inputBuf[3] === 0xa3;
+      if (!isEbml) {
+        res.status(415).json({ error: 'Formato de entrada não suportado. Envie um vídeo WebM válido.' });
+        return;
+      }
+
+      if (activeVideoTranscodes >= MAX_CONCURRENT_VIDEO_TRANSCODES) {
+        res.status(429).json({ error: 'Servidor ocupado convertendo outro vídeo. Tente novamente em instantes.' });
+        return;
+      }
+
+      activeVideoTranscodes += 1;
+      const jobId = crypto.randomUUID();
+      const tmpDir = os.tmpdir();
+      const inputPath = path.join(tmpDir, `ld-showcase-${jobId}.webm`);
+      const outputPath = path.join(tmpDir, `ld-showcase-${jobId}.mp4`);
+
+      try {
+        await fs.promises.writeFile(inputPath, inputBuf);
+
+        await new Promise<void>((resolve, reject) => {
+          execFile(
+            'ffmpeg',
+            [
+              '-y',
+              '-i',
+              inputPath,
+              '-c:v',
+              'libx264',
+              '-preset',
+              'veryfast',
+              '-crf',
+              '21',
+              '-pix_fmt',
+              'yuv420p',
+              '-movflags',
+              '+faststart',
+              '-c:a',
+              'aac',
+              '-b:a',
+              '160k',
+              outputPath
+            ],
+            { timeout: 90_000, maxBuffer: 4 * 1024 * 1024 },
+            (err) => {
+              if (err) reject(err);
+              else resolve();
+            }
+          );
+        });
+
+        const mp4Buf = await fs.promises.readFile(outputPath);
+        res.setHeader('Content-Type', 'video/mp4');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Disposition', 'attachment; filename="light-dark-tcg-apresentacao.mp4"');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(mp4Buf);
+      } catch (err) {
+        console.error('Erro na conversão WebM -> MP4:', err);
+        res.status(500).json({ error: 'Falha ao converter vídeo para MP4.' });
+      } finally {
+        activeVideoTranscodes = Math.max(0, activeVideoTranscodes - 1);
+        await Promise.allSettled([
+          fs.promises.unlink(inputPath),
+          fs.promises.unlink(outputPath)
+        ]);
+      }
+    }
+  );
 
   // CEP Lookup Proxy with ViaCEP + BrasilAPI fallback
   app.get('/api/cep/:cep', async (req, res) => {
@@ -1095,8 +1190,26 @@ async function startServer() {
   // Vite middleware in development or static dist in production
   const distPath = path.join(__dirname, 'dist');
   if (process.env.NODE_ENV === 'production' && fs.existsSync(distPath)) {
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        maxAge: '365d',
+        immutable: true,
+        setHeaders: (res, filePath) => {
+          const base = path.basename(filePath).toLowerCase();
+          if (
+            filePath.endsWith('.html') ||
+            base.startsWith('favicon') ||
+            base === 'apple-touch-icon.png' ||
+            base === 'site.webmanifest' ||
+            base.startsWith('og-')
+          ) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        }
+      })
+    );
     app.get('*all', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {

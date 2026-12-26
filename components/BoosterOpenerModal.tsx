@@ -19,6 +19,7 @@ import {
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage, readBrowserCache, writeBrowserCache } from '../firebase';
+import { buildCachedUploadMetadata } from '../storageCacheService';
 import { CardData } from '../types';
 import { useCards, sanitizeForFirestore } from '../CardContext';
 import { useAuth } from '../authService';
@@ -265,7 +266,7 @@ export const BoosterOpenerModal: React.FC<BoosterOpenerModalProps> = ({
       setUploadingPackId(packId);
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const storageRef = ref(storage, `booster_covers/${Date.now()}_${safeName}`);
-      await uploadBytes(storageRef, file);
+      await uploadBytes(storageRef, file, buildCachedUploadMetadata(file));
       const url = await getDownloadURL(storageRef);
       setPacks((prev) =>
         prev.map((p) => (p.id === packId ? { ...p, coverImageUrl: url } : p))

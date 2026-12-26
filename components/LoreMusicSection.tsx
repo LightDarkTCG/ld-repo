@@ -593,6 +593,7 @@ export const LoreMusicSection: React.FC<LoreMusicSectionProps> = ({
         selectedSongRef.current?.videoId || FULL_LIGHT_DARK_TRACKS[0].youtubeId;
 
       ytPlayerRef.current = new window.YT.Player('yt-lore-music-player', {
+        host: 'https://www.youtube-nocookie.com',
         height: '180',
         width: '320',
         videoId: initialVideoId,

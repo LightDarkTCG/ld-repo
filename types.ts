@@ -152,6 +152,29 @@ export interface ProductMediaItem {
   url: string;
 }
 
+export type CarouselNewsMediaType = 'image' | 'video' | 'youtube';
+
+export interface CarouselNewsItem {
+  id: string;
+  title: string;
+  summary: string;
+  badge?: string;
+  dateLabel?: string;
+  mediaType: CarouselNewsMediaType;
+  mediaUrl: string;
+  thumbnailUrl?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  isActive?: boolean;
+  createdAt?: string;
+}
+
+export interface CarouselNewsConfig {
+  initialized?: boolean;
+  items: CarouselNewsItem[];
+  updatedAt?: string;
+}
+
 export interface ProductPriceVariation {
   id?: string;
   name: string;

@@ -49,7 +49,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   // Extract all media items
   const mediaList: ProductMediaItem[] = useMemo(() => {
-    if (!product) return [{ type: 'image', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe' }];
+    if (!product) return [{ type: 'image', url: '/og-lightdark-tcg.png' }];
     if (product.mediaList && Array.isArray(product.mediaList) && product.mediaList.length > 0) {
       const valid = product.mediaList.filter(m => m && m.url && m.url.trim() !== '');
       if (valid.length > 0) return valid;
@@ -57,7 +57,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     if (product.mediaUrl && product.mediaUrl.trim() !== '') {
       return [{ type: product.mediaType || 'image', url: product.mediaUrl }];
     }
-    return [{ type: 'image', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe' }];
+    return [{ type: 'image', url: '/og-lightdark-tcg.png' }];
   }, [product]);
 
   // Parse card codes from Deck Builder code or code list

@@ -9,6 +9,7 @@ import {
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage, readBrowserCache, writeBrowserCache } from '../firebase';
+import { buildCachedUploadMetadata } from '../storageCacheService';
 import { sanitizeForFirestore, useCards } from '../CardContext';
 import { GameField } from './GameField';
 import { InteractionsFaqSection } from './InteractionsFaqSection';
@@ -873,7 +874,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
       setIsUploadingArchetypeIcon(true);
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const fileRef = ref(storage, `archetype_icons/${Date.now()}_${safeName}`);
-      await uploadBytes(fileRef, file);
+      await uploadBytes(fileRef, file, buildCachedUploadMetadata(file));
       const url = await getDownloadURL(fileRef);
       setEditingArchetype(prev => prev ? { ...prev, imageUrl: url } : null);
       setArchetypeFeedback('Ícone do arquétipo enviado com sucesso!');
@@ -1071,7 +1072,7 @@ export const GameGuideSections: React.FC<GameGuideSectionsProps> = ({
       setUploadingRarityId(rarityId);
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const fileRef = ref(storage, `rarity_icons/${rarityId}_${Date.now()}_${safeName}`);
-      await uploadBytes(fileRef, file);
+      await uploadBytes(fileRef, file, buildCachedUploadMetadata(file));
       const url = await getDownloadURL(fileRef);
       
       const updated = rarityItems.map(r => r.id === rarityId ? { ...r, iconUrl: url } : r);
@@ -3549,7 +3550,7 @@ const ManualEditModal: React.FC<{
                               setModalUploadingIcon(true);
                               const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
                               const fileRef = ref(storage, `archetype_icons/${Date.now()}_${safeName}`);
-                              await uploadBytes(fileRef, file);
+                              await uploadBytes(fileRef, file, buildCachedUploadMetadata(file));
                               const url = await getDownloadURL(fileRef);
                               setModalEditingArch(prev => prev ? { ...prev, imageUrl: url } : null);
                             } catch (err) {
@@ -3874,7 +3875,7 @@ const parseYouTubeEmbedInfo = (
   params.set('feature', 'oembed');
   params.set('rel', '0');
 
-  const embedUrl = `https://www.youtube.com/embed/${videoId}?${params.toString()}`;
+  const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
   const watchUrl =
     startSeconds > 0
       ? `https://www.youtube.com/watch?v=${videoId}&t=${startSeconds}s`

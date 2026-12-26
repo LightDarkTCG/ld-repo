@@ -185,6 +185,106 @@ export const isSpecialCard = (c: CardData): boolean => {
   return false;
 };
 
+const BASE_FRAME_VARIATION_NAMES = new Set([
+  'novo frame',
+  'moderno',
+  'frame moderno',
+  'legado',
+  'frame legado',
+  'base',
+  'padrão',
+  'padrao',
+  'normal',
+  'original'
+]);
+
+/**
+ * Identifica se uma carta do pool do álbum é uma versão PADRÃO (base)
+ * e NÃO uma variação/skin/arte alternativa/full art/tiragem rara.
+ */
+export const isStandardAlbumCard = (card: CardData): boolean => {
+  if (!card) return false;
+
+  const albumKey = normalizeAlbumKey(card);
+  if (!albumKey || albumKey.includes('_VAR_')) return false;
+
+  const cleanCode = cleanCardCode(card.code || '');
+  const baseCode = getBaseCardCode(cleanCode, card.parentCode);
+  const codeSegments = cleanCode.split(/[\/_]/);
+  const lastSegment = codeSegments[codeSegments.length - 1] || '';
+  const hasLetterInCardNum = /[a-zA-Z]/.test(lastSegment);
+  if (cleanCode && baseCode && cleanCode !== baseCode && hasLetterInCardNum) {
+    return false;
+  }
+
+  const vt = (card.variationType || '').trim().toLowerCase();
+  const isBaseFrameName = vt !== '' && BASE_FRAME_VARIATION_NAMES.has(vt);
+
+  if (vt && !isBaseFrameName) {
+    return false;
+  }
+
+  if (card.isVariation && !isBaseFrameName) {
+    return false;
+  }
+
+  if (
+    card.id &&
+    (card.id.startsWith('var_') || card.id.startsWith('custom_var_')) &&
+    !isBaseFrameName
+  ) {
+    return false;
+  }
+
+  if (isCardRarePrint(card)) {
+    return false;
+  }
+
+  return true;
+};
+
+/**
+ * Seleciona estritamente 1 versão PADRÃO por carta (baseCode) dentro de uma lista,
+ * excluindo todas as variações/skins/artes alternativas e evitando duplicar frames
+ * (ex: Legado + Moderno da mesma carta ao adicionar uma coleção no Álbum Completo).
+ */
+const selectStandardCardsOnly = (
+  candidates: CardData[],
+  edition: AlbumEdition
+): CardData[] => {
+  const standardCandidates = candidates.filter(isStandardAlbumCard);
+  const byBaseCode = new Map<string, CardData>();
+
+  const getStandardScore = (c: CardData): number => {
+    const legacy = isLegacyCard(c);
+    let score = 0;
+    if (edition === 'legado') {
+      score += legacy ? 100 : 0;
+    } else {
+      // No Álbum Moderno e no Álbum Completo, a versão padrão atual é o Frame Moderno quando existir
+      score += !legacy ? 100 : 50;
+    }
+    if (!c.isVariation) score += 20;
+    if (!c.variationType) score += 10;
+    return score;
+  };
+
+  for (const card of standardCandidates) {
+    const baseKey =
+      getBaseCardCode(cleanCardCode(card.code || ''), card.parentCode) ||
+      normalizeAlbumKey(card) ||
+      card.name;
+    if (!baseKey) continue;
+
+    const existing = byBaseCode.get(baseKey);
+    if (!existing || getStandardScore(card) > getStandardScore(existing)) {
+      byBaseCode.set(baseKey, card);
+    }
+  }
+
+  return Array.from(byBaseCode.values()).sort((a, b) => compareCardCodes(a.code, b.code));
+};
+
 export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelectCard, onOpenAuth, onOpenRanking, onOpenWishlist }) => {
   const { user } = useAuth();
   const { cards: allCards, setCardRarePrintSettings } = useCards();
@@ -371,23 +471,22 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
     }
   };
 
-  // Lista estruturada de coleções disponíveis com contagem de posse baseada nas cartas do álbum ativo
+  // Lista estruturada de coleções disponíveis com contagem de posse baseada SOMENTE nas cartas padrão
   const collectionsSummary = useMemo(() => {
     const colNames = new Set<string>();
     albumPoolCards.forEach(card => {
       if (card.collection) colNames.add(card.collection);
-      if (card.variants) {
-        card.variants.forEach((v: any) => {
-          if (v.collection) colNames.add(v.collection);
-        });
-      }
     });
 
     return Array.from(colNames).map(name => {
-      const cards = albumPoolCards.filter(card => 
-        card.collection === name || 
-        Boolean(card.variants && card.variants.some((v: any) => v.collection === name))
+      const nameLower = name.trim().toLowerCase();
+      // Considera apenas cartas pertencentes diretamente à coleção (sem puxar skins de outras coleções)
+      const directCards = albumPoolCards.filter(
+        card => (card.collection || '').trim().toLowerCase() === nameLower
       );
+      const standardOnly = selectStandardCardsOnly(directCards, albumEdition);
+      // Para coleções normais, usa SOMENTE as versões padrão; só faz fallback se a coleção for 100% composta por skins (ex: LOUCURAS CAÓTICAS)
+      const cards = standardOnly.length > 0 ? standardOnly : directCards;
 
       let ownedCount = 0;
       let totalCopies = 0;
@@ -426,29 +525,19 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
       }
       return a.name.localeCompare(b.name);
     });
-  }, [albumPoolCards, getQuantity]);
+  }, [albumPoolCards, albumEdition, getQuantity]);
 
-  // Resumo dos Produtos Oficiais (Pacote Macroversal, Coleção Reforço Macroversal, etc.)
+  // Resumo dos Produtos Oficiais (Pacote Macroversal, Coleção Reforço Macroversal, etc.) — SOMENTE cartas padrão
   const productsSummary = useMemo(() => {
     const universe = getCatalogueUniverse(allCards);
     const fullCards = universe.cardsList;
 
     return ALBUM_PRODUCTS.map(prod => {
       const targetCols = new Set(prod.includedCollections.map(c => c.trim().toLowerCase()));
-      // Busca primeiro no pool ativo (ou no universo completo caso o filtro de edição oculte cartas do produto)
-      let matched = albumPoolCards.filter(card => {
-        const cCol = (card.collection || '').trim().toLowerCase();
-        if (targetCols.has(cCol)) return true;
-        return Boolean(card.variants && card.variants.some((v: any) => targetCols.has((v.collection || '').trim().toLowerCase())));
-      });
-
-      if (matched.length === 0) {
-        matched = fullCards.filter(card => {
-          const cCol = (card.collection || '').trim().toLowerCase();
-          if (targetCols.has(cCol)) return true;
-          return Boolean(card.variants && card.variants.some((v: any) => targetCols.has((v.collection || '').trim().toLowerCase())));
-        });
-      }
+      // Busca somente cartas cuja coleção própria pertença ao produto (sem puxar skins/variações)
+      let matched = albumPoolCards.filter(card =>
+        targetCols.has((card.collection || '').trim().toLowerCase())
+      );
 
       // Garante que todas as coleções integrantes do produto estejam representadas mesmo que o usuário esteja em outra aba
       const matchedCols = new Set(matched.map(c => (c.collection || '').trim().toLowerCase()));
@@ -461,15 +550,10 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
         }
       });
 
-      // Deduplica por chave do álbum
-      const uniqueMap = new Map<string, CardData>();
-      matched.forEach(c => {
-        const k = normalizeAlbumKey(c);
-        if (k && !uniqueMap.has(k)) {
-          uniqueMap.set(k, c);
-        }
-      });
-      const cards = Array.from(uniqueMap.values());
+      const cards = selectStandardCardsOnly(
+        matched,
+        albumEdition === 'legado' ? 'legado' : 'moderno'
+      );
 
       let ownedCount = 0;
       let totalCopies = 0;
@@ -500,7 +584,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
         coverImage: heroCard?.imageUrl
       };
     });
-  }, [allCards, albumPoolCards, getQuantity, hasFoil]);
+  }, [allCards, albumPoolCards, albumEdition, getQuantity, hasFoil]);
 
   // Coleção atualmente selecionada no filtro (se for uma coleção real)
   const currentCollectionData = useMemo(() => {
@@ -528,7 +612,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
       const count = await addCollectionCards(eligibleCards, mode, 1, foilsToApply);
       const foilMsg = prod.foilLabel ? ` (todas marcadas com ${prod.foilLabel})` : '';
       const actionText = mode === 'add' ? 'adicionadas (+1 cópia de cada)' : 'completadas com sucesso';
-      let message = `Produto "${prod.name}": ${count} cartas foram ${actionText}${foilMsg}!`;
+      let message = `Produto "${prod.name}": ${count} cartas padrão foram ${actionText}${foilMsg}!`;
       if (prod.cards.length > eligibleCards.length) {
         message += ' (Cartas de tiragem rara requerem aprovação individual do administrador).';
       }
@@ -547,14 +631,14 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
     const prod = productsSummary.find(p => p.id === productId);
     if (!prod || prod.cards.length === 0) return;
 
-    if (!window.confirm(`Deseja realmente zerar no seu álbum todas as cartas do produto "${prod.name}"?`)) {
+    if (!window.confirm(`Deseja realmente zerar no seu álbum as cartas padrão do produto "${prod.name}"?`)) {
       return;
     }
 
     setBulkLoadingName(prod.id);
     try {
       await removeCollectionCards(prod.cards);
-      setToastMessage(`Cartas do produto "${prod.name}" foram zeradas no seu álbum.`);
+      setToastMessage(`Cartas padrão do produto "${prod.name}" foram zeradas no seu álbum.`);
       setTimeout(() => setToastMessage(null), 3500);
     } catch (err) {
       console.error('Erro ao remover produto:', err);
@@ -582,7 +666,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
 
       const count = await addCollectionCards(eligibleCards, mode, 1);
       const actionText = mode === 'add' ? 'adicionadas (+1 cópia de cada)' : 'completadas com sucesso';
-      let message = `${count} cartas de "${collectionName}" foram ${actionText}!`;
+      let message = `${count} cartas padrão de "${collectionName}" foram ${actionText}!`;
       if (col.cards.length > eligibleCards.length) {
         message += ' (Cartas de tiragem rara requerem aprovação individual do administrador).';
       }
@@ -1486,7 +1570,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                       Coleção: {currentCollectionData.name}
                     </h4>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-purple-300 font-semibold border border-purple-700/40">
-                      {currentCollectionData.ownedCount}/{currentCollectionData.totalCards} ({currentCollectionData.percent}%)
+                      {currentCollectionData.ownedCount}/{currentCollectionData.totalCards} padrão ({currentCollectionData.percent}%)
                     </span>
                     {currentCollectionData.ownedCount >= currentCollectionData.totalCards && (
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 font-semibold border border-emerald-500/40 flex items-center gap-1">
@@ -1495,7 +1579,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                     )}
                   </div>
                   <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 line-clamp-1 sm:line-clamp-none">
-                    {currentCollectionData.subtitle}
+                    {currentCollectionData.subtitle} • Adição em lote inclui somente versões padrão (sem variações/skins)
                   </p>
                 </div>
               </div>
@@ -1505,21 +1589,21 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                   onClick={() => handleAddCollection(currentCollectionData.name, 'add')}
                   disabled={bulkLoadingName === currentCollectionData.name}
                   className="flex-1 sm:flex-initial px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-lg shadow-emerald-950/40 active:scale-95 disabled:opacity-50"
-                  title="Adicionar 1 cópia de cada carta desta coleção ao seu álbum"
+                  title="Adicionar 1 cópia de cada carta padrão desta coleção ao seu álbum (sem variações/skins)"
                 >
                   {bulkLoadingName === currentCollectionData.name ? (
                     <RefreshCw size={13} className="animate-spin text-white" />
                   ) : (
                     <Plus size={13} />
                   )}
-                  <span>+1 Todas</span>
+                  <span>+1 Padrão</span>
                 </button>
 
                 <button
                   onClick={() => handleAddCollection(currentCollectionData.name, 'ensure_at_least')}
                   disabled={bulkLoadingName === currentCollectionData.name}
                   className="flex-1 sm:flex-initial px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-lg shadow-indigo-950/40 active:scale-95 disabled:opacity-50"
-                  title="Preencher as cartas faltantes desta coleção"
+                  title="Preencher as cartas padrão faltantes desta coleção (sem variações/skins)"
                 >
                   <CheckCircle2 size={13} />
                   <span>Completar</span>
@@ -2228,7 +2312,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                             </div>
 
                             <p className="text-xs text-slate-300 mt-1">
-                              {prod.subtitle} • <strong className="text-white">{prod.totalCards} cartas incluídas</strong>
+                              {prod.subtitle} • <strong className="text-white">{prod.totalCards} cartas padrão incluídas</strong>
                             </p>
 
                             {/* Lista resumida das coleções inclusas */}
@@ -2356,15 +2440,15 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({ isOpen, onClose, onSelec
                                 )}
                               </div>
                               <p className="text-xs text-slate-400 mt-0.5">
-                                {col.subtitle} • {col.totalCards} cartas registradas
+                                {col.subtitle} • {col.totalCards} cartas padrão
                               </p>
 
                               {/* Progresso no Álbum */}
                               <div className="mt-2 space-y-1 max-w-md">
                                 <div className="flex items-center justify-between text-[11px]">
-                                  <span className="text-slate-400">Posse no Álbum:</span>
+                                  <span className="text-slate-400">Posse no Álbum (Padrão):</span>
                                   <span className="font-bold text-slate-200">
-                                    {col.ownedCount} de {col.totalCards} únicas ({col.percent}%) • {col.totalCopies} cópias
+                                    {col.ownedCount} de {col.totalCards} padrão ({col.percent}%) • {col.totalCopies} cópias
                                   </span>
                                 </div>
                                 <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">

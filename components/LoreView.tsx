@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { collection, getDocs, doc, getDoc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage, readBrowserCache, writeBrowserCache } from '../firebase';
+import { buildCachedUploadMetadata } from '../storageCacheService';
 import {
   X, Clock, Grid, Feather, ChevronRight, ChevronUp, ChevronDown, Compass, Edit3, Plus, Trash2,
   ArrowUp, ArrowDown, Upload, Film, Image as ImageIcon, Type, Quote, Layers, Check, Loader2, GitFork,
@@ -308,7 +309,7 @@ export const LoreView = ({
   // Upload media helper for Firebase Storage
   const handleUploadMediaFile = async (file: File): Promise<string> => {
     const fileRef = ref(storage, `wb_images/${Date.now()}_${file.name}`);
-    await uploadBytes(fileRef, file);
+    await uploadBytes(fileRef, file, buildCachedUploadMetadata(file));
     return await getDownloadURL(fileRef);
   };
 
@@ -540,11 +541,11 @@ export const LoreView = ({
     if (!url) return { isIframe: false, src: '' };
     if (url.includes('youtube.com/watch?v=')) {
       const videoId = url.split('v=')[1]?.split('&')[0];
-      return { isIframe: true, src: `https://www.youtube.com/embed/${videoId}` };
+      return { isIframe: true, src: `https://www.youtube-nocookie.com/embed/${videoId}` };
     }
     if (url.includes('youtu.be/')) {
       const videoId = url.split('youtu.be/')[1]?.split('?')[0];
-      return { isIframe: true, src: `https://www.youtube.com/embed/${videoId}` };
+      return { isIframe: true, src: `https://www.youtube-nocookie.com/embed/${videoId}` };
     }
     if (url.includes('drive.google.com/file/d/')) {
       const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/);

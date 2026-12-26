@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, auth, storage, readBrowserCache, writeBrowserCache } from './firebase';
+import { buildCachedUploadMetadata } from './storageCacheService';
 import {
   CartItem,
   ExclusiveProduct,
@@ -1882,7 +1883,7 @@ export async function uploadMarketplaceImage(
       : file.name.split('.').pop() || 'jpg';
     const path = `home_images/${targetFolder}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${baseName}.${ext}`;
     const fileRef = storageRef(storage, path);
-    await uploadBytes(fileRef, optimizedBlob);
+    await uploadBytes(fileRef, optimizedBlob, buildCachedUploadMetadata(optimizedBlob));
     const downloadUrl = await getDownloadURL(fileRef);
     return downloadUrl;
   } catch (storageErr) {
@@ -1898,7 +1899,7 @@ async function uploadDataUrlToStorageIfPossible(dataUrl: string, label: string):
     const blob = await res.blob();
     const path = `home_images/migrated_${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${label}.webp`;
     const fileRef = storageRef(storage, path);
-    await uploadBytes(fileRef, blob);
+    await uploadBytes(fileRef, blob, buildCachedUploadMetadata(blob));
     return await getDownloadURL(fileRef);
   } catch {
     return dataUrl;

@@ -4,6 +4,7 @@ import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebas
 import { collection, getDocs, addDoc, deleteDoc, updateDoc, doc, setDoc, getDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { auth, db, storage, readBrowserCache, writeBrowserCache } from '../firebase';
+import { buildCachedUploadMetadata } from '../storageCacheService';
 import { useCards, sanitizeForFirestore, cleanCardCode } from '../CardContext';
 import { ArchetypeData, LEGADO_RARITIES, MODERNO_RARITIES } from '../types';
 import { encodeDeckCode, parseDeckFromCode } from '../deckUtils';
@@ -359,7 +360,7 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
     let finalImageUrl = formImageUrl;
     if (fileToUpload) {
       const fileRef = ref(storage, `wb_images/${Date.now()}_${fileToUpload.name}`);
-      await uploadBytes(fileRef, fileToUpload);
+      await uploadBytes(fileRef, fileToUpload, buildCachedUploadMetadata(fileToUpload));
       finalImageUrl = await getDownloadURL(fileRef);
     } else if (finalImageUrl.startsWith('gs://')) {
       const gsRef = ref(storage, finalImageUrl);
@@ -376,7 +377,7 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
       const isVideo = file.type.startsWith('video');
       const folder = isVideo ? 'home_videos' : 'home_images';
       const fileRef = ref(storage, `${folder}/${Date.now()}_${file.name}`);
-      await uploadBytes(fileRef, file);
+      await uploadBytes(fileRef, file, buildCachedUploadMetadata(file));
       const url = await getDownloadURL(fileRef);
 
       const np = [...(homeSettings.exclusiveProducts || [])];
@@ -420,7 +421,7 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
     setLoading(true);
     try {
       const fileRef = ref(storage, `home_images/var_${Date.now()}_${file.name}`);
-      await uploadBytes(fileRef, file);
+      await uploadBytes(fileRef, file, buildCachedUploadMetadata(file));
       const url = await getDownloadURL(fileRef);
 
       const np = [...(homeSettings.exclusiveProducts || [])];
@@ -447,7 +448,7 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
       for (let idx = 0; idx < files.length; idx++) {
         const file = files[idx];
         const fileRef = ref(storage, `home_images/pcard_${Date.now()}_${idx}_${file.name}`);
-        await uploadBytes(fileRef, file);
+        await uploadBytes(fileRef, file, buildCachedUploadMetadata(file));
         const url = await getDownloadURL(fileRef);
         const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
         newCardItems.push({
@@ -701,7 +702,7 @@ export const AdminPanel = ({ onClose, adminType = 'master' }: { onClose: () => v
         
         if (fileToUpload) {
           const fileRef = ref(storage, `wb_images/${Date.now()}_${fileToUpload.name}`);
-          await uploadBytes(fileRef, fileToUpload);
+          await uploadBytes(fileRef, fileToUpload, buildCachedUploadMetadata(fileToUpload));
           finalImageUrl = await getDownloadURL(fileRef);
         } else if (finalImageUrl.startsWith('gs://')) {
           const gsRef = ref(storage, finalImageUrl);

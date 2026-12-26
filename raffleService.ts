@@ -9,8 +9,6 @@ import {
   RafflePublicConfig,
   StoreOrder
 } from './types';
-import defaultPrizeShowcaseImg from './src/assets/images/raffle_grand_prize_showcase_1796663069154.jpg';
-
 const RAFFLE_PUBLIC_CACHE_KEY = 'ld_cache_rafflePublic_v1';
 
 enum OperationType {
@@ -37,7 +35,7 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
   throw new Error(JSON.stringify(errInfo));
 }
 
-export const DEFAULT_RAFFLE_PRIZE_IMAGE = defaultPrizeShowcaseImg;
+export const DEFAULT_RAFFLE_PRIZE_IMAGE = '/og-lightdark-tcg.png';
 
 export const DEFAULT_RAFFLE_PUBLIC_CONFIG: RafflePublicConfig = {
   isEnabled: true,
@@ -603,6 +601,10 @@ export function getDaysUntilRaffle(isoDate?: string): number | null {
 }
 
 // --- FIRESTORE READ / WRITE / SUBSCRIBE ---
+
+export function hasCachedRafflePublicConfig(): boolean {
+  return Boolean(readBrowserCache<RafflePublicConfig>(RAFFLE_PUBLIC_CACHE_KEY));
+}
 
 export function readCachedRafflePublicConfig(): RafflePublicConfig {
   const cached = readBrowserCache<RafflePublicConfig>(RAFFLE_PUBLIC_CACHE_KEY);

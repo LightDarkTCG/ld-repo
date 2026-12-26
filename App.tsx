@@ -5,7 +5,7 @@ import {
   ShoppingCart, ExternalLink, Search, Filter, Box, ArrowDownAZ,
   Menu, X, ChevronRight, ChevronDown, ChevronUp, Scale, Ghost, Instagram, MessageCircle, Mail, Music, Info,
   Sword, Shield, Clock, AlertTriangle, Users, FileText, CheckCircle, Crown, Youtube, Settings, Sparkles,
-  LogIn, LogOut, BookmarkCheck, Cloud, User as UserIcon, Edit2, Check, Flame, Trophy, Award, Package, Truck, Ticket, GraduationCap, Compass, Palette
+  LogIn, LogOut, BookmarkCheck, Cloud, User as UserIcon, Edit2, Check, Flame, Trophy, Award, Package, Truck, Ticket, GraduationCap, Compass, Palette, Film
 } from 'lucide-react';
 import { Card } from './components/Card';
 import { GameField } from './components/GameField';
@@ -30,13 +30,15 @@ import { db, storage, readBrowserCache, writeBrowserCache } from './firebase';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { ref, listAll, getDownloadURL } from 'firebase/storage';
 import { useCards, cleanCardCode, getBaseCardCode, getCardDisplayPriority, resolveModernFrameOnly, isLegacyCard } from './CardContext';
-import { CardData, CardType, ArchetypeData, ExclusiveProduct, FeaturedRareCardsConfig, RafflePublicConfig, LEGADO_RARITIES, MODERNO_RARITIES } from './types';
+import { CardData, CardType, ArchetypeData, ExclusiveProduct, FeaturedRareCardsConfig, RafflePublicConfig, CarouselNewsItem, LEGADO_RARITIES, MODERNO_RARITIES } from './types';
 import { NovidadesSection } from './components/NovidadesSection';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { GameGuideSections } from './components/GameGuideSections';
 import { StoreModal } from './components/StoreModal';
 import { addToCart, getCartItems, optimizeBase64ImagesInProducts, toProductSlug } from './storeService';
-import { readCachedRafflePublicConfig, subscribeRafflePublicConfig } from './raffleService';
+import { hasCachedRafflePublicConfig, readCachedRafflePublicConfig, subscribeRafflePublicConfig } from './raffleService';
+import { hasCachedCarouselNews, readCachedCarouselNews, subscribeCarouselNews, saveCarouselNews } from './carouselNewsService';
+import { applyOneYearCacheToStorageFolders, PRIORITY_VIDEO_STORAGE_FOLDERS } from './storageCacheService';
 import { DuelBotModal } from './duel-bot/DuelBotModal';
 import { GuidedTutorialMatchModal } from './components/GuidedTutorialMatchModal';
 import { NavbarSpotifyMicroPlayer } from './components/SpotifySoundtrackSection';
@@ -74,8 +76,10 @@ import {
   ConhecaOSiteNavbarButton,
   BlairFirstVisitPromptModal,
   BlairSiteTourModal,
-  BLAIR_TOUR_SLIDES
+  BLAIR_TOUR_SLIDES,
+  BlairTourSlide
 } from './components/BlairSiteTourModal';
+import { SiteShowcaseVideoModal } from './components/SiteShowcaseVideoModal';
 
 // --- SUB-COMPONENTS ---
 
@@ -1608,7 +1612,14 @@ export default function App() {
     isUnread: isPlayerNotificationUnread,
     markAsRead: markPlayerNotificationRead,
     markAllAsRead: markAllPlayerNotificationsRead,
+    pendingRareVerificationsCount,
   } = usePlayerNotifications(user);
+
+  const handleOpenNotificationRareVerifications = () => {
+    setIsMenuOpen(false);
+    setIsUserMenuOpen(false);
+    openUserProfile(null, 'verifications');
+  };
 
   const handleOpenNotificationTournament = (tournamentId: string) => {
     setIsMenuOpen(false);
@@ -1633,48 +1644,20 @@ export default function App() {
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
   const DEFAULT_SHOWCASE_CARDS: CardData[] = [
     {
-      code: 'LD-HERO-01',
-      name: 'Herói',
-      type: 'Herói' as CardType,
-      archetype: 'Liderança',
-      collection: 'Deck de Heróis',
-      ct: 0,
-      frame: 'Moderno',
-      description: 'Heróis lideram a batalha, possuem pontos de vida próprios e habilidades que definem a estratégia do seu deck.',
-      imageUrl: ''
+      ...defaultModernShowcase[0],
+      type: 'Herói' as CardType
     },
     {
-      code: 'LD-COMB-01',
-      name: 'Combatente',
-      type: 'Combatente' as CardType,
-      archetype: 'Vanguarda',
-      collection: 'Deck Principal',
-      ct: 2,
-      frame: 'Moderno',
-      description: 'Combatentes são invocados ao campo para atacar, defender e executar sinergias diretas com seus Heróis.',
-      imageUrl: ''
+      ...defaultModernShowcase[1],
+      type: 'Combatente' as CardType
     },
     {
-      code: 'LD-EFF-01',
-      name: 'Efeito',
-      type: 'Efeito' as CardType,
-      archetype: 'Arcano',
-      collection: 'Deck Principal',
-      ct: 1,
-      frame: 'Moderno',
-      description: 'Cartas de Efeito alteram o rumo do turno com magias, respostas rápidas e manipulações táticas do campo.',
-      imageUrl: ''
+      ...defaultModernShowcase[2],
+      type: 'Efeito' as CardType
     },
     {
-      code: 'LD-EQUIP-01',
-      name: 'Equipamento',
-      type: 'Equipamento' as CardType,
-      archetype: 'Arsenal',
-      collection: 'Deck Principal',
-      ct: 1,
-      frame: 'Moderno',
-      description: 'Equipamentos fortalecem Heróis ou Combatentes com bônus permanentes e habilidades especiais acopladas.',
-      imageUrl: ''
+      ...defaultModernShowcase[3],
+      type: 'Equipamento' as CardType
     },
     {
       code: 'LD-TOKEN-01',
@@ -1880,6 +1863,9 @@ export default function App() {
   const [homeSettings, setHomeSettings] = useState<any>(() => {
     return readBrowserCache<any>('ld_cache_homeSettings_v2');
   });
+  const [isHomeDataReady, setIsHomeDataReady] = useState<boolean>(() => {
+    return Boolean(readBrowserCache<any>('ld_cache_homeSettings_v2'));
+  });
 
   const homeAesthetics = useMemo(
     () => resolveHomeAesthetics(homeSettings),
@@ -1896,6 +1882,11 @@ export default function App() {
 
   // Configuração pública do Sorteio Oficial (armazenada em homeSettings/rafflePublic)
   const [raffleConfig, setRaffleConfig] = useState<RafflePublicConfig>(() => readCachedRafflePublicConfig());
+  const [isRaffleDataReady, setIsRaffleDataReady] = useState<boolean>(() => hasCachedRafflePublicConfig());
+
+  // Notícias do Carrossel (armazenadas em homeSettings/carouselNews)
+  const [carouselNews, setCarouselNews] = useState<CarouselNewsItem[]>(() => readCachedCarouselNews());
+  const [isNewsDataReady, setIsNewsDataReady] = useState<boolean>(() => hasCachedCarouselNews());
 
   // Indicadores sutis de novidades ("leve brilho") em Mercado, Sorteio, Torneio, Lore e Catálogo
   const { hasNew: sectionHasNew, markSectionSeen } = useSectionNewIndicators({
@@ -2073,8 +2064,10 @@ export default function App() {
           }
         }
       }
+      setIsHomeDataReady(true);
     }, (err) => {
       console.error('Erro ao escutar homeSettings:', err);
+      setIsHomeDataReady(true);
     });
 
     const unsubRareCards = onSnapshot(doc(db, 'homeSettings', 'featuredRareCards'), (snap) => {
@@ -2089,15 +2082,32 @@ export default function App() {
       console.error('Erro ao escutar featuredRareCards:', err);
     });
 
-    const unsubRaffle = subscribeRafflePublicConfig((cfg) => {
-      setRaffleConfig(cfg);
-    });
+    const unsubRaffle = subscribeRafflePublicConfig(
+      (cfg) => {
+        setRaffleConfig(cfg);
+        setIsRaffleDataReady(true);
+      },
+      () => {
+        setIsRaffleDataReady(true);
+      }
+    );
+
+    const unsubCarouselNews = subscribeCarouselNews(
+      (items) => {
+        setCarouselNews(items);
+        setIsNewsDataReady(true);
+      },
+      () => {
+        setIsNewsDataReady(true);
+      }
+    );
 
     return () => {
       window.removeEventListener('popstate', applyUrlRoute);
       unsubHomeSettings();
       unsubRareCards();
       unsubRaffle();
+      unsubCarouselNews();
     };
   }, []);
 
@@ -2245,7 +2255,17 @@ export default function App() {
   const [fetchedVideos, setFetchedVideos] = useState<string[]>(() => {
     return readBrowserCache<string[]>('ld_cache_homeVideos_v2') || [];
   });
+  const [isPageVisible, setIsPageVisible] = useState<boolean>(() =>
+    typeof document === 'undefined' ? true : !document.hidden
+  );
+
+  // Só lista home_videos no Storage se não houver vídeos configurados em homeSettings.videos
+  // (elimina 57 chamadas desnecessárias ao Storage em cada visita à página inicial).
   useEffect(() => {
+    if (!isHomeDataReady) return;
+    const hasConfigured = Array.isArray(homeSettings?.videos) && homeSettings.videos.length > 0;
+    if (hasConfigured) return;
+
     const fetchVideos = async () => {
       try {
         const listRef = ref(storage, 'home_videos');
@@ -2262,7 +2282,57 @@ export default function App() {
       }
     };
     fetchVideos();
+  }, [isHomeDataReady, homeSettings?.videos]);
+
+  // Pausa vídeos de fundo quando a aba fica em segundo plano (evita baixar dezenas de vídeos à toa)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibility = () => {
+      const visible = !document.hidden;
+      setIsPageVisible(visible);
+      const vidEl = videoRefs.current[0];
+      if (!vidEl) return;
+      if (visible) {
+        vidEl.play().catch(() => {});
+      } else {
+        vidEl.pause();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
+
+  // Quando o Admin abre o site autenticado, aplica automaticamente Cache-Control de 1 ano
+  // nos vídeos já existentes no Storage (roda 1 única vez por navegador e pula arquivos já em cache).
+  useEffect(() => {
+    if (!isAdmin || typeof window === 'undefined') return;
+    const CACHE_DONE_KEY = 'ld_storage_cache_1y_videos_v1';
+    try {
+      if (window.localStorage.getItem(CACHE_DONE_KEY) === 'done') return;
+    } catch {
+      return;
+    }
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const res = await applyOneYearCacheToStorageFolders(PRIORITY_VIDEO_STORAGE_FOLDERS);
+        if (!cancelled && res.total > 0 && res.failed === 0) {
+          try {
+            window.localStorage.setItem(CACHE_DONE_KEY, 'done');
+          } catch {
+            // ignore
+          }
+        }
+      } catch {
+        // Admin pode executar manualmente pela Central de Vídeos caso necessário
+      }
+    };
+    const timer = window.setTimeout(run, 2500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isAdmin]);
 
   const backgroundVideos = useMemo(() => {
     const hasConfiguredVideos = Array.isArray(homeSettings?.videos) && homeSettings.videos.length > 0;
@@ -2275,7 +2345,7 @@ export default function App() {
   }, [homeSettings?.videos, fetchedVideos]);
 
   useEffect(() => {
-    if (!backgroundVideos || backgroundVideos.length === 0) return;
+    if (!isPageVisible || !backgroundVideos || backgroundVideos.length <= 1) return;
     const currentVideo = backgroundVideos[currentVideoIndex] || backgroundVideos[0];
     if (currentVideo?.duration > 0) {
       const timer = setTimeout(() => {
@@ -2283,7 +2353,7 @@ export default function App() {
       }, currentVideo.duration * 1000);
       return () => clearTimeout(timer);
     }
-  }, [currentVideoIndex, backgroundVideos]);
+  }, [currentVideoIndex, backgroundVideos, isPageVisible]);
   
   const { siteEffectsEnabled } = useSiteEffects();
   const {
@@ -2301,16 +2371,42 @@ export default function App() {
     saveBlairStepContent,
     saveWelcomePromptContent
   } = useBlairSiteTour();
+  const [isShowcaseVideoOpen, setIsShowcaseVideoOpen] = useState(false);
+  const [isVideoDirectorActive, setIsVideoDirectorActive] = useState(false);
+  const [videoDirectorSlide, setVideoDirectorSlide] = useState<BlairTourSlide | null>(null);
 
-  const activeTourSlide = isTourModalOpen ? BLAIR_TOUR_SLIDES[tourSlideIndex] : undefined;
+  const handleVideoDirectorStateChange = React.useCallback((active: boolean, slide: BlairTourSlide | null) => {
+    setIsVideoDirectorActive(active);
+    setVideoDirectorSlide(slide);
+    if (!active) {
+      setIsUserMenuOpen(false);
+      setIsCatalogOpen(false);
+      setIsLoreOpen(false);
+      setIsGameOpen(false);
+      setIsTournamentOpen(false);
+      setIsDeckBuilderOpen(false);
+      setIsPopularCardsOpen(false);
+      setIsBuyModalOpen(false);
+    }
+  }, []);
+
+  const isAnyTourDriverActive = isTourModalOpen || isVideoDirectorActive;
+  const activeTourSlide = isTourModalOpen
+    ? BLAIR_TOUR_SLIDES[tourSlideIndex]
+    : isVideoDirectorActive && videoDirectorSlide
+      ? videoDirectorSlide
+      : undefined;
   const activeTourEnvView = activeTourSlide?.envView;
 
-  // Abre e navega sincronamente pelas janelas do site conforme o passo atual da apresentação da Blair
+  // Abre e navega sincronamente pelas janelas REAIS do site conforme o passo atual da Blair ou do Modo Vídeo
   const [prevTourSyncKey, setPrevTourSyncKey] = useState<string>('');
-  const currentTourSyncKey = isTourModalOpen && activeTourEnvView ? `${tourSlideIndex}:${activeTourEnvView}` : '';
+  const currentTourSyncKey =
+    isAnyTourDriverActive && activeTourSlide && activeTourEnvView
+      ? `${isVideoDirectorActive ? 'vid' : 'tour'}:${activeTourSlide.id}:${activeTourEnvView}`
+      : '';
   if (currentTourSyncKey !== prevTourSyncKey) {
     setPrevTourSyncKey(currentTourSyncKey);
-    if (isTourModalOpen && activeTourEnvView) {
+    if (isAnyTourDriverActive && activeTourEnvView) {
       setIsManualOpen(false);
       setIsAlbumOpen(false);
       setIsSavedDecksOpen(false);
@@ -2776,7 +2872,7 @@ export default function App() {
       />
 
       {/* Mini player discreto e compacto visível nas outras abas (sem tocar automaticamente — apenas se o usuário clicar) */}
-      {!isOnHomePage && !isTutorialMatchOpen && !isTourModalOpen && !isWelcomePromptOpen && (
+      {!isOnHomePage && !isTutorialMatchOpen && !isTourModalOpen && !isVideoDirectorActive && !isWelcomePromptOpen && (
         <div className="fixed bottom-3 right-3 z-[160]">
           <NavbarSpotifyMicroPlayer floatingMini isHomePage={false} />
         </div>
@@ -2797,7 +2893,7 @@ export default function App() {
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           >
             <img 
-              src="https://i.imgur.com/cDLxOtO.png" 
+              src="/logo-lightdark-tcg.png" 
               alt="Light Dark TCG" 
               className="h-11 sm:h-13 w-auto object-contain drop-shadow-[0_2px_14px_rgba(200,162,82,0.3)] group-hover:scale-105 transition-transform"
             />
@@ -2992,7 +3088,7 @@ export default function App() {
 
                 <SiteEffectsToggleButton iconOnly />
 
-                <NavbarSpotifyMicroPlayer isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen} />
+                <NavbarSpotifyMicroPlayer isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen && !isVideoDirectorActive} />
               </div>
             </div>
 
@@ -3007,6 +3103,7 @@ export default function App() {
                   onMarkAllAsRead={markAllPlayerNotificationsRead}
                   onOpenTournament={handleOpenNotificationTournament}
                   onOpenMarketplaceListing={handleOpenNotificationListing}
+                  onOpenRareVerifications={handleOpenNotificationRareVerifications}
                 />
               )}
               <div ref={userMenuRef} data-tour-id="tour-btn-conta" className="relative shrink-0">
@@ -3215,6 +3312,18 @@ export default function App() {
 
                   <button
                     type="button"
+                    onClick={() => {
+                      setIsUserMenuOpen(false);
+                      setIsShowcaseVideoOpen(true);
+                    }}
+                    className="px-3 py-2 text-left text-xs text-[#f5dc93] hover:text-[#fdf4df] hover:bg-[#c8a252]/18 flex items-center gap-2 transition font-bold cursor-pointer"
+                  >
+                    <Film size={14} className="text-[#e8c367]" />
+                    <span>Vídeo de Apresentação do Site</span>
+                  </button>
+
+                  <button
+                    type="button"
                     data-tour-id="tour-btn-manual"
                     onClick={() => {
                       setIsUserMenuOpen(false);
@@ -3229,6 +3338,24 @@ export default function App() {
                   {isAdmin && (
                     <>
                       <div className="border-t border-[#c8a252]/20 my-1" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openUserProfile(null, 'verifications');
+                          setIsUserMenuOpen(false);
+                        }}
+                        className="px-3 py-2 text-left text-xs text-amber-200 hover:text-[#fdf4df] hover:bg-amber-500/20 flex items-center justify-between gap-2 transition font-bold cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Shield size={14} className="text-amber-400" />
+                          <span>Aprovar Tiragens Raras (Admin)</span>
+                        </span>
+                        {pendingRareVerificationsCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-[2px] bg-amber-400 text-[#140e05] text-[10px] font-mono font-black">
+                            {pendingRareVerificationsCount}
+                          </span>
+                        )}
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -3277,6 +3404,17 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
+                          setIsUserMenuOpen(false);
+                          setIsShowcaseVideoOpen(true);
+                        }}
+                        className="px-3 py-2 text-left text-xs text-[#f5dc93] hover:text-[#fdf4df] hover:bg-[#c8a252]/20 flex items-center gap-2 transition font-bold cursor-pointer"
+                      >
+                        <Film size={14} className="text-[#e8c367]" />
+                        <span>Gerar Vídeo de Apresentação (MP4)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
                           downloadPresentationGuidePdf();
                           setIsUserMenuOpen(false);
                         }}
@@ -3312,7 +3450,7 @@ export default function App() {
             <SiteEffectsToggleButton iconOnly className="w-[34px] h-[34px]" />
             <NavbarSpotifyMicroPlayer
               compact
-              isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen}
+              isHomePage={isOnHomePage && !isWelcomePromptOpen && !isTourModalOpen && !isVideoDirectorActive}
             />
             {user && (
               <PlayerNotificationsBell
@@ -3324,6 +3462,7 @@ export default function App() {
                 onMarkAllAsRead={markAllPlayerNotificationsRead}
                 onOpenTournament={handleOpenNotificationTournament}
                 onOpenMarketplaceListing={handleOpenNotificationListing}
+                onOpenRareVerifications={handleOpenNotificationRareVerifications}
               />
             )}
             <button
@@ -3472,6 +3611,13 @@ export default function App() {
                     className="w-full py-2.5 px-2 text-[#f5ecda] hover:text-[#e8c367] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2.5 text-left"
                   >
                     <Compass size={15} className="text-[#c8a252]" /> Conheça o Site
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setIsMenuOpen(false); setIsShowcaseVideoOpen(true); }}
+                    className="w-full py-2.5 px-2 text-[#f5dc93] hover:text-[#fff1c2] text-xs font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-2.5 text-left"
+                  >
+                    <Film size={15} className="text-[#e8c367]" /> Vídeo de Apresentação
                   </button>
                   <button
                     type="button"
@@ -3749,6 +3895,7 @@ export default function App() {
                 ref={(el) => { videoRefs.current[0] = el; }}
                 src={activeVid.url}
                 autoPlay
+                loop={backgroundVideos.length === 1}
                 muted
                 playsInline
                 preload="metadata"
@@ -3758,6 +3905,7 @@ export default function App() {
                 draggable={false}
                 onContextMenu={(e) => e.preventDefault()}
                 onEnded={() => {
+                  if (!isPageVisible) return;
                   if (!activeVid.duration && backgroundVideos.length > 1) {
                     setCurrentVideoIndex((prev) => (prev + 1) % backgroundVideos.length);
                   }
@@ -3938,10 +4086,18 @@ export default function App() {
               </p>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center gap-5 py-6 animate-pulse">
-              <div className="h-4 w-56 bg-[#1e1924]" />
-              <div className="h-16 sm:h-20 w-72 sm:w-96 bg-[#1a1520]" />
-              <div className="h-4 w-80 sm:w-[28rem] bg-[#16121c]" />
+            <div className="flex flex-col items-center justify-center gap-4 py-8">
+              <img
+                src="/logo-lightdark-tcg.png"
+                alt="Light Dark TCG"
+                className="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_6px_26px_rgba(200,162,82,0.32)]"
+              />
+              <div className="w-44 h-1 bg-[#1e1826] rounded-full overflow-hidden border border-[#c8a252]/30">
+                <div className="h-full w-1/2 bg-gradient-to-r from-[#c8a252] via-[#f0d27a] to-[#c8a252] animate-pulse" />
+              </div>
+              <span className="text-[11px] font-cinzel uppercase tracking-[0.26em] text-[#cbbd9f]">
+                Carregando Light Dark TCG...
+              </span>
             </div>
           )}
         </div>
@@ -3969,8 +4125,14 @@ export default function App() {
           onConfigureTexture={handleOpenTextureSlotConfig}
           rareCardsConfig={featuredRareCardsConfig || homeSettings?.featuredRareCardsConfig}
           raffleConfig={raffleConfig}
+          newsItems={carouselNews}
+          isLoadingData={!isHomeDataReady || !isRaffleDataReady || !isNewsDataReady}
           externalOpenRaffleSignal={openRaffleSignal}
           isAdmin={isAdmin}
+          onSaveNewsItems={async (items) => {
+            const saved = await saveCarouselNews(items);
+            setCarouselNews(saved);
+          }}
           onOpenCatalog={() => {
             navigateToModal(() => {
               setIsCatalogOpen(true);
@@ -4205,6 +4367,10 @@ export default function App() {
           handleDeclineWelcomePrompt();
           setIsTutorialMatchOpen(true);
         }}
+        onOpenVideoShowcase={() => {
+          handleDeclineWelcomePrompt();
+          setIsShowcaseVideoOpen(true);
+        }}
         blairPngUrl={
           tourSettings.welcomePromptPngUrl ||
           tourSettings.stepBlairPngUrls?.['step_01_welcome'] ||
@@ -4227,6 +4393,19 @@ export default function App() {
         onSaveStepPng={saveBlairStepPng}
         onSaveDefaultPng={saveDefaultBlairPng}
         onSaveStepContent={saveBlairStepContent}
+        onOpenVideoShowcase={() => {
+          handleCloseTour();
+          setIsShowcaseVideoOpen(true);
+        }}
+      />
+
+      {/* Estúdio de Vídeo Real da Apresentação do Site (Dirige o Site Real Ao Vivo com Transições e Gravação MP4) */}
+      <SiteShowcaseVideoModal
+        isOpen={isShowcaseVideoOpen}
+        onClose={() => setIsShowcaseVideoOpen(false)}
+        tourSettings={tourSettings}
+        logoUrl={homeSettings?.logoUrl || ''}
+        onDirectorStateChange={handleVideoDirectorStateChange}
       />
     </div>
   );

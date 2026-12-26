@@ -15,6 +15,7 @@ import {
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage, readBrowserCache, writeBrowserCache } from '../firebase';
+import { buildCachedUploadMetadata } from '../storageCacheService';
 
 export type TextureAnimationEffect =
   | 'arcane_matrix_hybrid'
@@ -1807,7 +1808,7 @@ export const ThemeTexturesManagerModal: React.FC<{
     setUploadingSlotId(slotId);
     try {
       const storageRef = ref(storage, `theme_textures/${slotId}_${Date.now()}_${file.name}`);
-      await uploadBytes(storageRef, file);
+      await uploadBytes(storageRef, file, buildCachedUploadMetadata(file));
       const url = await getDownloadURL(storageRef);
       await onSaveSlot(slotId, { imageUrl: url });
       setFeedback(`Textura [${textures[slotId]?.code || slotId}] atualizada com sucesso!`);

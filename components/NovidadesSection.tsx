@@ -21,7 +21,12 @@ import {
   Package,
   Ticket,
   Trophy,
-  Gift
+  Gift,
+  Newspaper,
+  Play,
+  Youtube,
+  Film,
+  ExternalLink
 } from 'lucide-react';
 import {
   ExclusiveProduct,
@@ -29,10 +34,13 @@ import {
   ProductMediaItem,
   FeaturedRareCardsConfig,
   FeaturedRareCardItem,
-  RafflePublicConfig
+  RafflePublicConfig,
+  CarouselNewsItem
 } from '../types';
 import { parseDeckFromCode } from '../deckUtils';
 import { uploadMarketplaceImage } from '../storeService';
+import { isSafeHttpUrl, parseCarouselYouTubeUrl } from '../carouselNewsService';
+import { CarouselNewsManagerTab, CarouselNewsViewerModal } from './CarouselNewsComponents';
 import {
   DEFAULT_RAFFLE_PRIZE_IMAGE,
   DEFAULT_RAFFLE_PUBLIC_CONFIG,
@@ -54,17 +62,21 @@ interface NovidadesSectionProps {
   onConfigureTexture?: (slotId: string) => void;
   rareCardsConfig?: FeaturedRareCardsConfig;
   raffleConfig?: RafflePublicConfig;
+  newsItems?: CarouselNewsItem[];
   isAdmin?: boolean;
   onSaveRareCardsConfig?: (config: FeaturedRareCardsConfig) => Promise<void>;
   onSaveProducts?: (nextProducts: ExclusiveProduct[]) => Promise<void>;
+  onSaveNewsItems?: (items: CarouselNewsItem[]) => Promise<void>;
   onOpenCatalog?: () => void;
   onOpenStore?: () => void;
   onOpenRaffleAdmin?: () => void;
   externalOpenManagerSignal?: number;
   externalOpenRaffleSignal?: number;
+  isLoadingData?: boolean;
 }
 
 type CarouselSlide =
+  | { kind: 'news'; item: CarouselNewsItem }
   | { kind: 'raffle'; config: RafflePublicConfig }
   | { kind: 'product'; product: ExclusiveProduct; productIndex: number }
   | { kind: 'rare_showcase'; cards: FeaturedRareCardItem[]; focusStartIndex: number; occurrenceIndex: number };
@@ -110,14 +122,23 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
   onConfigureTexture,
   rareCardsConfig,
   raffleConfig,
+  newsItems = [],
   isAdmin = false,
   onSaveRareCardsConfig,
   onSaveProducts,
+  onSaveNewsItems,
   onOpenStore,
   onOpenRaffleAdmin,
   externalOpenManagerSignal,
-  externalOpenRaffleSignal
+  externalOpenRaffleSignal,
+  isLoadingData = false
 }) => {
+  const activeNewsItems = useMemo<CarouselNewsItem[]>(() => {
+    return (newsItems || []).filter(
+      (n) => n && n.isActive !== false && Boolean(n.mediaUrl && n.mediaUrl.trim())
+    );
+  }, [newsItems]);
+
   const effectiveRaffleConfig = useMemo<RafflePublicConfig>(() => {
     return {
       ...DEFAULT_RAFFLE_PUBLIC_CONFIG,
@@ -196,6 +217,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
   // Build carousel slides (bounded and clean — never creates hundreds of slides)
   const carouselSlides = useMemo<CarouselSlide[]>(() => {
     const slides: CarouselSlide[] = [];
+    activeNewsItems.forEach((item) => {
+      slides.push({ kind: 'news', item });
+    });
     if (showRaffleSlide) {
       slides.push({ kind: 'raffle', config: effectiveRaffleConfig });
     }
@@ -260,6 +284,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
 
     return slides;
   }, [
+    activeNewsItems,
     showRaffleSlide,
     effectiveRaffleConfig,
     activeCarouselProducts,
@@ -271,6 +296,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isRareListModalOpen, setIsRareListModalOpen] = useState(false);
   const [isRaffleModalOpen, setIsRaffleModalOpen] = useState(false);
+  const [activeNewsModalItem, setActiveNewsModalItem] = useState<CarouselNewsItem | null>(null);
   const [inspectingRareCard, setInspectingRareCard] = useState<FeaturedRareCardItem | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [noticeProduct, setNoticeProduct] = useState<ExclusiveProduct | null>(null);
@@ -278,7 +304,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
 
   // Admin Manager Modal State
   const [isManagerOpen, setIsManagerOpen] = useState(false);
-  const [managerTab, setManagerTab] = useState<'carousel_items' | 'rare_list' | 'catalog' | 'upload'>('carousel_items');
+  const [managerTab, setManagerTab] = useState<'news' | 'carousel_items' | 'rare_list' | 'catalog' | 'upload'>('news');
   const [draftConfig, setDraftConfig] = useState<FeaturedRareCardsConfig>({
     isEnabled: true,
     title: 'Cartas Raras da Coleção Atual',
@@ -288,6 +314,8 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
   });
   const [draftProducts, setDraftProducts] = useState<ExclusiveProduct[]>([]);
   const [productsDirty, setProductsDirty] = useState(false);
+  const [draftNews, setDraftNews] = useState<CarouselNewsItem[]>([]);
+  const [newsDirty, setNewsDirty] = useState(false);
   const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
@@ -303,7 +331,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
   const [customCardImageUrl, setCustomCardImageUrl] = useState('');
   const [isUploadingCustomImg, setIsUploadingCustomImg] = useState(false);
 
-  const openManagerModal = (initialTab: 'carousel_items' | 'rare_list' | 'catalog' | 'upload' = 'carousel_items') => {
+  const openManagerModal = (
+    initialTab: 'news' | 'carousel_items' | 'rare_list' | 'catalog' | 'upload' = 'carousel_items'
+  ) => {
     const hasSavedConfig = Boolean(rareCardsConfig && Array.isArray(rareCardsConfig.cards));
     setDraftConfig({
       isEnabled: rareCardsConfig?.isEnabled !== false,
@@ -319,6 +349,8 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     });
     setDraftProducts(products.map(p => ({ ...p })));
     setProductsDirty(false);
+    setDraftNews((newsItems || []).map(n => ({ ...n })));
+    setNewsDirty(false);
     setSaveError(null);
     setCatalogVisibleLimit(60);
     setManagerTab(initialTab);
@@ -354,6 +386,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
       isManagerOpen ||
       isRareListModalOpen ||
       isRaffleModalOpen ||
+      Boolean(activeNewsModalItem) ||
       Boolean(inspectingRareCard)
     ) {
       return;
@@ -373,6 +406,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     isManagerOpen,
     isRareListModalOpen,
     isRaffleModalOpen,
+    activeNewsModalItem,
     inspectingRareCard
   ]);
 
@@ -455,7 +489,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     });
   }, [allCards, catalogCollectionFilter, catalogOnlyRare, catalogSearch]);
 
-  if (carouselSlides.length === 0 && !isAdmin) {
+  if (!isLoadingData && carouselSlides.length === 0 && !isAdmin) {
     return null;
   }
 
@@ -467,7 +501,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     if (prod.mediaUrl && prod.mediaUrl.trim() !== '') {
       return [{ type: prod.mediaType || 'image', url: prod.mediaUrl }];
     }
-    return [{ type: 'image', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe' }];
+    return [{ type: 'image', url: '/og-lightdark-tcg.png' }];
   };
 
   const getDeckCount = (prod: ExclusiveProduct) => {
@@ -625,14 +659,24 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
       if (productsDirty && onSaveProducts) {
         await onSaveProducts(draftProducts);
       }
+      if (newsDirty && onSaveNewsItems) {
+        await onSaveNewsItems(draftNews);
+      }
 
-      if (configToSave.isEnabled !== false && configToSave.cards.length > 0) {
+      const activeSavedNewsCount = draftNews.filter(
+        (n) => n && n.isActive !== false && Boolean(n.mediaUrl && n.mediaUrl.trim())
+      ).length;
+
+      if (
+        (newsDirty && activeSavedNewsCount > 0) ||
+        (configToSave.isEnabled !== false && configToSave.cards.length > 0)
+      ) {
         setCurrentIndex(0);
       }
 
       setIsManagerOpen(false);
       setSaveFeedback(
-        `✓ Carrossel atualizado! (${configToSave.cards.length} carta(s) rara(s) ativa(s))`
+        `✓ Carrossel atualizado! (${activeSavedNewsCount} notícia(s), ${configToSave.cards.length} carta(s) rara(s))`
       );
       setTimeout(() => setSaveFeedback(null), 4500);
     } catch (err: any) {
@@ -983,6 +1027,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
 
   // Renders the official Raffle / Sorteio Slide — strict fixed height (h-[460px] md:h-[390px])
   const renderRaffleSlide = (cfg: RafflePublicConfig, slideIdx: number, totalSlides: number) => {
+    const hasCustomPrizeImg = Boolean(cfg.prizeImageUrl?.trim());
     const prizeImage = cfg.prizeImageUrl?.trim() || DEFAULT_RAFFLE_PRIZE_IMAGE;
     const formattedDate = formatRaffleDateBR(cfg.drawDate);
     const daysLeft = getDaysUntilRaffle(cfg.drawDate);
@@ -1003,11 +1048,11 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
         <CyberArcaneCornerFrame />
 
         {/* Left: Full-bleed Prize Showcase Image with crisp Date Stamp */}
-        <div className="relative w-full md:w-[48%] h-[188px] md:h-full shrink-0 overflow-hidden bg-[#09070c] border-b md:border-b-0 md:border-r border-[#c8a252]/25">
+        <div className="relative w-full md:w-[48%] h-[188px] md:h-full shrink-0 overflow-hidden bg-[#0b090e] border-b md:border-b-0 md:border-r border-[#c8a252]/25">
           <img
             src={prizeImage}
             alt={cfg.prizeName || cfg.title}
-            className="w-full h-full object-cover object-center transition-transform duration-700 group-hover/raffle:scale-105"
+            className={`w-full h-full ${hasCustomPrizeImg ? 'object-cover object-center' : 'object-contain p-3 bg-[#0b090e]'} transition-transform duration-700 group-hover/raffle:scale-105`}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0b090e] via-[#0b090e]/25 to-transparent md:bg-gradient-to-r md:from-transparent md:via-[#0b090e]/15 md:to-[#0b090e]/85 pointer-events-none" />
 
@@ -1129,6 +1174,162 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
     );
   };
 
+  // ============================================================================
+  // SLIDE 4: NEWS / COMMUNITY UPDATE SLIDE (Image, Uploaded Video or YouTube)
+  // ============================================================================
+  const renderNewsSlide = (item: CarouselNewsItem, slideIdx: number, totalSlides: number) => {
+    const ytInfo = item.mediaType === 'youtube' ? parseCarouselYouTubeUrl(item.mediaUrl) : null;
+    const isVideoLike = item.mediaType === 'youtube' || item.mediaType === 'video';
+    const previewThumb =
+      item.thumbnailUrl?.trim() ||
+      (ytInfo ? ytInfo.maxResThumbnailUrl : '') ||
+      (item.mediaType === 'image' ? item.mediaUrl : '') ||
+      '/og-lightdark-tcg.png';
+    const fallbackThumb = ytInfo ? ytInfo.thumbnailUrl : '/og-lightdark-tcg.png';
+    const externalUrl =
+      (item.ctaUrl && isSafeHttpUrl(item.ctaUrl) ? item.ctaUrl.trim() : '') ||
+      (ytInfo ? ytInfo.watchUrl : '');
+    const externalLabel =
+      item.ctaLabel?.trim() || (ytInfo ? 'Ver no YouTube' : 'Abrir Link');
+
+    return (
+      <div
+        onClick={() => setActiveNewsModalItem(item)}
+        className="cyber-arcane-box hover:border-[#e8c367]/80 h-[460px] md:h-[390px] w-full overflow-hidden shadow-[0_22px_60px_rgba(0,0,0,0.88)] transition-colors duration-300 cursor-pointer group flex flex-col md:flex-row relative"
+      >
+        <CyberArcaneCornerFrame accent="gold" />
+
+        {/* Left Media Preview */}
+        <div className="relative h-[200px] md:h-full md:w-1/2 bg-[#09070d] overflow-hidden flex items-center justify-center shrink-0 border-b md:border-b-0 md:border-r border-[#c8a252]/30">
+          {item.mediaType === 'video' ? (
+            <video
+              key={item.mediaUrl}
+              src={item.mediaUrl}
+              poster={item.thumbnailUrl || undefined}
+              autoPlay
+              loop
+              muted
+              playsInline
+              controlsList="nodownload noplaybackrate"
+              disablePictureInPicture
+              disableRemotePlayback
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+            />
+          ) : (
+            <img
+              key={previewThumb}
+              src={previewThumb}
+              alt={item.title}
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (img.dataset.fallbackApplied) return;
+                img.dataset.fallbackApplied = '1';
+                img.src = fallbackThumb;
+              }}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+            />
+          )}
+
+          <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-[#0c0910] via-[#0c0910]/25 to-transparent opacity-90 pointer-events-none" />
+
+          {/* Centered Play Medallion for YouTube or Uploaded Videos */}
+          {isVideoLike && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#6b1419]/90 border-2 border-[#f0d27a] shadow-[0_0_32px_rgba(232,195,103,0.45)] flex items-center justify-center text-[#f5ecda] group-hover:scale-110 group-hover:bg-[#8a1b22] transition-transform duration-300">
+                <Play size={30} className="fill-current ml-1" />
+              </div>
+            </div>
+          )}
+
+          {/* Top Left Badges */}
+          <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 pointer-events-none">
+            <span className="bg-[#6b1419]/92 text-[#f5d98a] text-[10px] sm:text-[11px] font-cinzel font-bold uppercase tracking-[0.16em] px-3 py-1 border border-[#e8c367]/60 rounded-[2px] shadow-lg flex items-center gap-1.5">
+              <Newspaper size={12} />
+              <span>{item.badge || 'Notícia'}</span>
+            </span>
+            {item.mediaType === 'youtube' && (
+              <span className="bg-[#0b090e]/90 text-[#f87171] text-[10px] font-mono font-bold px-2 py-1 border border-red-500/45 rounded-[2px] flex items-center gap-1">
+                <Youtube size={12} />
+                <span>YouTube</span>
+              </span>
+            )}
+            {item.mediaType === 'video' && (
+              <span className="bg-[#0b090e]/90 text-[#e8c367] text-[10px] font-mono font-bold px-2 py-1 border border-[#c8a252]/40 rounded-[2px] flex items-center gap-1">
+                <Film size={12} />
+                <span>Vídeo</span>
+              </span>
+            )}
+          </div>
+
+          <div className="absolute bottom-3 right-3 bg-[#0c0910]/90 backdrop-blur-sm px-2.5 py-1 border border-[#c8a252]/40 rounded-[2px] text-[11px] text-[#e8c367] font-cinzel font-bold uppercase tracking-wider flex items-center gap-1.5 opacity-95 group-hover:opacity-100 transition">
+            {isVideoLike ? <Play size={12} className="fill-current" /> : <Eye size={13} />}
+            <span>{isVideoLike ? 'Assistir Agora' : 'Ver Notícia'}</span>
+          </div>
+        </div>
+
+        {/* Right Editorial Panel */}
+        <div className="h-[260px] md:h-full md:w-1/2 p-4 sm:p-6 md:p-7 flex flex-col justify-between overflow-hidden relative z-10 bg-gradient-to-br from-[#120d17] via-[#0e0b13] to-[#170f14]">
+          <div className="overflow-hidden">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="flex items-center gap-1.5 text-[#e8c367] text-[11px] font-cinzel font-bold uppercase tracking-[0.2em] truncate">
+                <Newspaper size={12} className="text-[#f0d27a] shrink-0" />
+                <span>
+                  {item.dateLabel
+                    ? `Boletim Oficial · ${item.dateLabel}`
+                    : totalSlides > 1
+                    ? `Notícia em Destaque · ${slideIdx + 1}/${totalSlides}`
+                    : 'Notícia Oficial'}
+                </span>
+              </div>
+              {totalSlides > 1 && (
+                <span className="text-[10px] font-mono text-[#a79a84] shrink-0 tabular-nums">
+                  {slideIdx + 1}/{totalSlides}
+                </span>
+              )}
+            </div>
+
+            <h3 className="text-lg sm:text-2xl md:text-[26px] font-cinzel font-black text-[#f5ecda] leading-tight tracking-wide line-clamp-2 group-hover:text-[#f0d27a] transition-colors">
+              {item.title}
+            </h3>
+
+            {item.summary && (
+              <p className="mt-2.5 text-xs sm:text-sm text-[#d6cbb7] leading-relaxed line-clamp-3 md:line-clamp-4">
+                {item.summary}
+              </p>
+            )}
+          </div>
+
+          <div className="pt-3 border-t border-[#c8a252]/20 flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveNewsModalItem(item);
+              }}
+              className="arena-btn ld-forged-cta inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 text-xs sm:text-sm cursor-pointer"
+            >
+              {isVideoLike ? <Play size={14} className="fill-current" /> : <Eye size={14} />}
+              <span>{isVideoLike ? 'Assistir Vídeo' : 'Ler Notícia'}</span>
+            </button>
+
+            {externalUrl && (
+              <a
+                href={externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="arena-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-[3px] bg-[#17131d] hover:bg-[#241c2c] border border-[#c8a252]/35 hover:border-[#e8c367]/70 text-[#e6decb] font-cinzel font-bold uppercase tracking-wider text-xs transition cursor-pointer"
+              >
+                {ytInfo ? <Youtube size={14} className="text-red-400" /> : <ExternalLink size={14} className="text-[#c8a252]" />}
+                <span>{externalLabel}</span>
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <section
       id="novidades"
@@ -1154,10 +1355,18 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
               <div className="flex items-center gap-2 text-xs font-mono text-[#e8c367]">
                 <Crown size={14} className="text-[#d4af37]" />
                 <span>
-                  <strong className="font-cinzel uppercase tracking-wider">Carrossel:</strong> {carouselSlides.length} slides ({activeCarouselProducts.length} produtos + {effectiveRareCards.length} raras)
+                  <strong className="font-cinzel uppercase tracking-wider">Carrossel:</strong> {carouselSlides.length} slides ({activeNewsItems.length} notícias + {activeCarouselProducts.length} produtos + {effectiveRareCards.length} raras)
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openManagerModal('news')}
+                  className="arena-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#521318] hover:bg-[#6e1a20] border border-[#e8c367]/55 text-[#f7e5b7] font-cinzel font-bold text-[11px] uppercase tracking-wider transition cursor-pointer"
+                >
+                  <Newspaper size={13} className="text-[#f0d27a]" />
+                  <span>Notícias ({activeNewsItems.length})</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => openManagerModal('carousel_items')}
@@ -1202,7 +1411,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
           )}
 
           {/* Side Navigation Buttons if 2+ slides */}
-          {carouselSlides.length > 1 && (
+          {!isLoadingData && carouselSlides.length > 1 && (
             <>
               <button
                 onClick={handlePrev}
@@ -1223,8 +1432,25 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
           )}
 
           {/* Active Slide Content (Strict Fixed Height!) */}
-          {currentSlide ? (
-            currentSlide.kind === 'raffle'
+          {isLoadingData ? (
+            <div className="cyber-arcane-box h-[460px] md:h-[390px] w-full flex flex-col items-center justify-center p-6 text-center relative overflow-hidden border-[#c8a252]/35 bg-[#0b090e]">
+              <CyberArcaneCornerFrame />
+              <img
+                src="/logo-lightdark-tcg.png"
+                alt="Light Dark TCG"
+                className="h-24 sm:h-28 w-auto object-contain opacity-85 drop-shadow-[0_4px_20px_rgba(200,162,82,0.28)]"
+              />
+              <div className="mt-5 w-40 h-1 bg-[#1e1826] rounded-full overflow-hidden border border-[#c8a252]/25">
+                <div className="h-full w-1/2 bg-gradient-to-r from-[#c8a252] via-[#f0d27a] to-[#c8a252] animate-pulse" />
+              </div>
+              <p className="mt-3 text-[11px] font-cinzel uppercase tracking-[0.22em] text-[#b4a792]">
+                Carregando novidades oficiais...
+              </p>
+            </div>
+          ) : currentSlide ? (
+            currentSlide.kind === 'news'
+              ? renderNewsSlide(currentSlide.item, currentIndex, carouselSlides.length)
+              : currentSlide.kind === 'raffle'
               ? renderRaffleSlide(currentSlide.config, currentIndex, carouselSlides.length)
               : currentSlide.kind === 'rare_showcase'
               ? renderRareShowcaseSlide(currentSlide.cards, currentIndex, carouselSlides.length)
@@ -1237,7 +1463,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
               {isAdmin && (
                 <button
                   type="button"
-                  onClick={() => openManagerModal('carousel_items')}
+                  onClick={() => openManagerModal('news')}
                   className="arena-btn ld-forged-cta px-4 py-2 text-xs cursor-pointer"
                 >
                   Configurar Carrossel
@@ -1248,8 +1474,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
 
           {/* Single-line fixed-height Indicators (Never wraps or shifts height!) */}
           <div className="h-8 flex items-center justify-center gap-2 mt-3 overflow-hidden">
-            {carouselSlides.length > 1 && carouselSlides.length <= 16 ? (
+            {!isLoadingData && carouselSlides.length > 1 && carouselSlides.length <= 16 ? (
               carouselSlides.map((slide, idx) => {
+                const isNews = slide.kind === 'news';
                 const isRaffle = slide.kind === 'raffle';
                 const isRare = slide.kind === 'rare_showcase';
                 const isActive = currentIndex === idx;
@@ -1259,11 +1486,15 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                     onClick={() => setCurrentIndex(idx)}
                     className={`h-2 rounded-[1px] transition-all duration-300 cursor-pointer shrink-0 ${
                       isActive
-                        ? isRaffle
+                        ? isNews
+                          ? 'w-10 bg-gradient-to-r from-[#b91c1c] via-[#f0d27a] to-[#b91c1c] shadow-[0_0_10px_rgba(240,210,122,0.75)]'
+                          : isRaffle
                           ? 'w-10 bg-gradient-to-r from-[#c8a252] via-[#f0d27a] to-[#c8a252] shadow-[0_0_10px_rgba(200,162,82,0.75)]'
                           : isRare
                           ? 'w-9 bg-[#e8c367] shadow-[0_0_8px_rgba(200,162,82,0.65)]'
                           : 'w-7 bg-[#c8a252]'
+                        : isNews
+                        ? 'w-3.5 bg-[#b91c1c]/65 hover:bg-[#f0d27a]'
                         : isRaffle
                         ? 'w-3 bg-[#c8a252]/55 hover:bg-[#e8c367]'
                         : isRare
@@ -1271,7 +1502,9 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                         : 'w-2.5 bg-[#3c3342] hover:bg-[#c8a252]/65'
                     }`}
                     title={
-                      isRaffle
+                      isNews
+                        ? `${slide.item.badge || 'Notícia'}: ${slide.item.title}`
+                        : isRaffle
                         ? `${slide.config.title || 'Sorteio Oficial'} (${formatRaffleDateBR(slide.config.drawDate)})`
                         : isRare
                         ? `${rareShowcaseTitle} (${idx + 1})`
@@ -1428,10 +1661,10 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                 </div>
                 <div>
                   <h3 className="text-lg sm:text-xl font-cinzel font-black text-white">
-                    Editar Carrossel de Destaques & Cartas Raras
+                    Editar Carrossel: Notícias, Produtos & Cartas Raras
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Escolha exatamente quais produtos entram no carrossel e adicione as imagens das Cartas Raras da Coleção Atual
+                    Publique notícias (imagem, vídeo ou YouTube), escolha produtos do carrossel e gerencie as Cartas Raras
                   </p>
                 </div>
               </div>
@@ -1448,6 +1681,21 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
             <div className="px-4 pt-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setManagerTab('news')}
+                className={`px-4 py-2.5 rounded-t-xl font-bold text-xs uppercase tracking-wider transition cursor-pointer flex items-center gap-2 border-b-2 ${
+                  managerTab === 'news'
+                    ? 'bg-rose-900/40 text-amber-200 border-amber-400'
+                    : 'bg-slate-900 text-slate-400 border-transparent hover:text-white'
+                }`}
+              >
+                <Newspaper size={14} />
+                <span>
+                  Notícias ({draftNews.filter(n => n && n.isActive !== false).length}/{draftNews.length})
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setManagerTab('carousel_items')}
                 className={`px-4 py-2.5 rounded-t-xl font-bold text-xs uppercase tracking-wider transition cursor-pointer flex items-center gap-2 border-b-2 ${
                   managerTab === 'carousel_items'
@@ -1457,7 +1705,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
               >
                 <Package size={14} />
                 <span>
-                  1. Produtos no Carrossel (
+                  Produtos (
                   {draftProducts.filter(p => p && p.isActive !== false && !p.isHiddenFromStore && p.showInHomeCarousel !== false).length}
                   /{draftProducts.length})
                 </span>
@@ -1473,7 +1721,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                 }`}
               >
                 <Sparkles size={14} />
-                <span>2. Cartas Raras Adicionadas ({draftConfig.cards.length})</span>
+                <span>Cartas Raras ({draftConfig.cards.length})</span>
               </button>
 
               <button
@@ -1486,7 +1734,7 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                 }`}
               >
                 <Search size={14} />
-                <span>+ Escolher Cartas do Catálogo</span>
+                <span>+ Catálogo</span>
               </button>
 
               <button
@@ -1499,12 +1747,23 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
                 }`}
               >
                 <Upload size={14} />
-                <span>+ Subir Imagens de Cartas Raras</span>
+                <span>+ Subir Raras</span>
               </button>
             </div>
 
             {/* Tab Content Body */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-950">
+              {/* TAB 0: NEWS (Image, Uploaded Video, or YouTube Link) */}
+              {managerTab === 'news' && (
+                <CarouselNewsManagerTab
+                  draftNews={draftNews}
+                  onChangeDraftNews={(next) => {
+                    setDraftNews(next);
+                    setNewsDirty(true);
+                  }}
+                />
+              )}
+
               {/* TAB 1: CONTROL WHICH PRODUCTS GO IN THE CAROUSEL */}
               {managerTab === 'carousel_items' && (
                 <div className="space-y-4">
@@ -2179,11 +2438,11 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
             <div className="overflow-y-auto p-5 sm:p-6 space-y-6">
               {/* Prize Showcase + Rules */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
-                <div className="md:col-span-6 aspect-video md:aspect-auto md:min-h-[220px] bg-slate-950 border border-amber-500/30 overflow-hidden relative">
+                <div className="md:col-span-6 aspect-video md:aspect-auto md:min-h-[220px] bg-[#0b090e] border border-amber-500/30 overflow-hidden relative">
                   <img
                     src={effectiveRaffleConfig.prizeImageUrl?.trim() || DEFAULT_RAFFLE_PRIZE_IMAGE}
                     alt={effectiveRaffleConfig.prizeName || effectiveRaffleConfig.title}
-                    className="w-full h-full object-cover"
+                    className={`w-full h-full ${effectiveRaffleConfig.prizeImageUrl?.trim() ? 'object-cover' : 'object-contain p-3 bg-[#0b090e]'}`}
                   />
                   <div className="absolute bottom-3 left-3 bg-black/85 border border-amber-400/50 px-3 py-1.5">
                     <div className="text-[10px] font-mono uppercase tracking-widest text-amber-300">
@@ -2324,6 +2583,11 @@ export const NovidadesSection: React.FC<NovidadesSectionProps> = ({
           </div>
         </div>
       )}
+      {/* News Viewer / Video Player Modal */}
+      <CarouselNewsViewerModal
+        item={activeNewsModalItem}
+        onClose={() => setActiveNewsModalItem(null)}
+      />
     </section>
   );
 };

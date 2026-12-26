@@ -8,6 +8,7 @@ import {
   deleteDoc, 
   query,
   where,
+  limit,
   onSnapshot, 
   serverTimestamp 
 } from 'firebase/firestore';
@@ -246,23 +247,28 @@ export const createVerificationRequest = async (
     userId: user.uid,
     userEmail: user.email || '',
     userName: user.displayName || user.email?.split('@')[0] || 'Colecionador',
-    userPhoto: user.photoURL || undefined,
+    ...(user.photoURL ? { userPhoto: user.photoURL } : {}),
     cardCode: cleanCode,
     baseCardCode: baseCode,
-    cardName: card.name,
-    cardImageUrl: card.imageUrl || undefined,
+    cardName: card.name || 'Carta',
+    ...(card.imageUrl ? { cardImageUrl: card.imageUrl } : {}),
     cardCollection: card.collection || '',
     cardFrame: card.frame || 'Moderno',
-    maxPrintCopies: card.maxPrintCopies || 1,
-    proofNote: proofNote.trim(),
+    maxPrintCopies: typeof card.maxPrintCopies === 'number' && card.maxPrintCopies > 0 ? card.maxPrintCopies : 1,
+    proofNote: (proofNote || '').trim(),
     status: 'pending',
     requestedAt: new Date().toISOString()
   };
 
-  await setDoc(reqRef, {
-    ...requestData,
-    createdAt: serverTimestamp()
-  });
+  // Remove qualquer campo undefined antes de enviar ao Firestore
+  const sanitizedPayload = Object.fromEntries(
+    Object.entries({
+      ...requestData,
+      createdAt: serverTimestamp()
+    }).filter(([, value]) => value !== undefined)
+  );
+
+  await setDoc(reqRef, sanitizedPayload);
 
   return reqId;
 };
@@ -273,14 +279,16 @@ export const createVerificationRequest = async (
 export const subscribePendingVerificationRequests = (
   callback: (requests: AlbumVerificationRequest[]) => void
 ) => {
-  const reqCol = collection(db, 'albumVerificationRequests');
-  return onSnapshot(reqCol, (snap) => {
+  const reqQuery = query(
+    collection(db, 'albumVerificationRequests'),
+    where('status', '==', 'pending'),
+    limit(100)
+  );
+  return onSnapshot(reqQuery, (snap) => {
     const list: AlbumVerificationRequest[] = [];
     snap.forEach((d) => {
       const data = d.data() as AlbumVerificationRequest;
-      if (data.status === 'pending') {
-        list.push({ ...data, id: d.id });
-      }
+      list.push({ ...data, id: d.id });
     });
     // Ordena da mais recente para a mais antiga
     list.sort((a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime());

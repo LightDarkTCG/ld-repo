@@ -14,11 +14,13 @@ import {
   Edit3,
   RotateCcw,
   Music,
-  GraduationCap
+  GraduationCap,
+  Film
 } from 'lucide-react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage, readBrowserCache, writeBrowserCache } from '../firebase';
+import { buildCachedUploadMetadata } from '../storageCacheService';
 import { CyberArcaneCornerFrame } from './ArcaneCyberTheme';
 
 export type TourEnvironmentView =
@@ -852,6 +854,7 @@ export const BlairFirstVisitPromptModal: React.FC<{
   onAccept: () => void;
   onDecline: () => void;
   onPlayTutorial?: () => void;
+  onOpenVideoShowcase?: () => void;
   blairPngUrl?: string;
   isAdmin?: boolean;
   tourSettings?: BlairTourSettingsDoc;
@@ -866,6 +869,7 @@ export const BlairFirstVisitPromptModal: React.FC<{
   onAccept,
   onDecline,
   onPlayTutorial,
+  onOpenVideoShowcase,
   blairPngUrl,
   isAdmin = false,
   tourSettings,
@@ -955,7 +959,7 @@ export const BlairFirstVisitPromptModal: React.FC<{
         storage,
         `blair_tour_audio/welcome_prompt_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
       );
-      await uploadBytes(storageRef, file);
+      await uploadBytes(storageRef, file, buildCachedUploadMetadata(file));
       const url = await getDownloadURL(storageRef);
       setAudioUrlInput(url);
       if (onSaveWelcomePrompt) {
@@ -982,7 +986,7 @@ export const BlairFirstVisitPromptModal: React.FC<{
         storage,
         `blair_tour/welcome_prompt_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
       );
-      await uploadBytes(storageRef, file);
+      await uploadBytes(storageRef, file, buildCachedUploadMetadata(file));
       const url = await getDownloadURL(storageRef);
       setPngUrlInput(url);
       if (onSaveWelcomePrompt) {
@@ -1122,6 +1126,18 @@ export const BlairFirstVisitPromptModal: React.FC<{
                   <Check size={13} className="stroke-[2.5] text-[#e8c367]" />
                   <span>Sim</span>
                 </button>
+
+                {onOpenVideoShowcase && (
+                  <button
+                    type="button"
+                    onClick={onOpenVideoShowcase}
+                    className="arena-btn px-3.5 sm:px-4 py-2 bg-[#141022] hover:bg-[#221a38] text-cyan-200 hover:text-white border border-cyan-400/45 hover:border-cyan-300 rounded-[3px] font-cinzel font-bold text-[11px] sm:text-xs uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
+                    title="Assistir à apresentação completa do site em vídeo com transições"
+                  >
+                    <Film size={13} className="text-cyan-300 shrink-0" />
+                    <span>Ver em Vídeo</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -1291,6 +1307,7 @@ export const BlairSiteTourModal: React.FC<{
   tourSettings: BlairTourSettingsDoc;
   onSaveStepPng: (stepId: string, url: string, setAsDefault?: boolean) => Promise<void>;
   onSaveDefaultPng: (url: string) => Promise<void>;
+  onOpenVideoShowcase?: () => void;
   onSaveStepContent?: (
     stepId: string,
     payload: {
@@ -1309,6 +1326,7 @@ export const BlairSiteTourModal: React.FC<{
   isAdmin = false,
   tourSettings,
   onSaveStepPng,
+  onOpenVideoShowcase,
   onSaveStepContent
 }) => {
   const [spotlightRect, setSpotlightRect] = useState<SpotlightRect | null>(null);
@@ -1732,7 +1750,7 @@ export const BlairSiteTourModal: React.FC<{
         storage,
         `blair_tour/${slide.id}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
       );
-      await uploadBytes(storageRef, file);
+      await uploadBytes(storageRef, file, buildCachedUploadMetadata(file));
       const downloadUrl = await getDownloadURL(storageRef);
       setCustomUrlInput(downloadUrl);
       if (onSaveStepContent) {
@@ -1762,7 +1780,7 @@ export const BlairSiteTourModal: React.FC<{
         storage,
         `blair_tour_audio/${slide.id}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
       );
-      await uploadBytes(storageRef, file);
+      await uploadBytes(storageRef, file, buildCachedUploadMetadata(file));
       const downloadUrl = await getDownloadURL(storageRef);
       setCustomAudioUrlInput(downloadUrl);
       if (onSaveStepContent) {
@@ -1973,6 +1991,18 @@ export const BlairSiteTourModal: React.FC<{
               </div>
 
               <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                {onOpenVideoShowcase && (
+                  <button
+                    type="button"
+                    onClick={onOpenVideoShowcase}
+                    className="px-1.5 sm:px-2.5 py-0.5 bg-[#1b1428] hover:bg-[#2a1f3d] text-[#f5dc93] border border-[#d4af37]/60 hover:border-[#f5dc93] text-[9px] sm:text-[10px] font-cinzel font-bold uppercase tracking-wider transition flex items-center gap-1 cursor-pointer"
+                    title="Assistir e baixar esta apresentação completa em vídeo com transições"
+                  >
+                    <Film size={10} className="text-[#e8c367]" />
+                    <span className="hidden sm:inline">Ver em Vídeo</span>
+                  </button>
+                )}
+
                 {isAdmin && (
                   <button
                     type="button"

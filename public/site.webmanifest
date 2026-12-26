@@ -1,0 +1,28 @@
+{
+  "name": "Light Dark TCG",
+  "short_name": "Light Dark TCG",
+  "description": "Um TCG nacional frenético de ação e reação.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b090e",
+  "theme_color": "#0b090e",
+  "icons": [
+    {
+      "src": "/favicon-48x48.png?v=2",
+      "sizes": "48x48",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon-192x192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

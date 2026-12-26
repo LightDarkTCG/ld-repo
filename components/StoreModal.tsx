@@ -282,6 +282,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [selectedVariations, setSelectedVariations] = useState<Record<number, number>>({});
   const [selectedQuantities, setSelectedQuantities] = useState<Record<number, number>>({});
+  const [bonusModalProductIdx, setBonusModalProductIdx] = useState<number | null>(null);
   const [addedFeedbackIdx, setAddedFeedbackIdx] = useState<number | null>(null);
   const [copiedLinkIdx, setCopiedLinkIdx] = useState<number | null>(null);
 
@@ -1470,7 +1471,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
               {/* Products Grid */}
               {filteredProducts.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
                   {filteredProducts.map(({ prod, originalIdx: idx }) => {
                     const variations = Array.isArray(prod.priceVariations)
                       ? prod.priceVariations.filter((v) => v && v.name && v.name.trim() !== '')
@@ -1541,7 +1542,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                     return (
                       <div
                         key={idx}
-                        className="cyber-arcane-box-sm overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:border-[#e8c367]/65"
+                        className="cyber-arcane-box-sm h-full overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:border-[#e8c367]/65"
                       >
                         <div>
                           {/* Product Media */}
@@ -1812,23 +1813,32 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                 )}
                               </div>
                             )}
-                            {/* Bônus Progressivo por Quantidade (Pré-Venda de Booster) */}
+                            {/* Bônus Progressivo por Quantidade — Versão Compacta no Card */}
                             {hasBoosterBonus && bonusEval.tiers.length > 0 && (
-                              <div className="mt-2 p-3 rounded-[3px] bg-[#120e18] border border-[#c8a252]/40 space-y-2.5">
+                              <div className="mt-2 p-2.5 rounded-[3px] bg-[#120e18] border border-[#c8a252]/38 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-cinzel font-black uppercase tracking-wider text-[#e8c367] flex items-center gap-1.5">
+                                  <span className="text-[10px] font-cinzel font-black uppercase tracking-wider text-[#e8c367] flex items-center gap-1.5 min-w-0">
                                     <Gift size={12} className="text-[#e8c367] shrink-0" />
-                                    <span>Bônus por Quantidade</span>
+                                    <span className="truncate">Bônus por Qtd</span>
+                                    <span className="font-mono text-[10px] font-bold text-[#78d9a6] shrink-0">
+                                      ({bonusEval.unlockedTiers.length}/{bonusEval.tiers.length})
+                                    </span>
                                   </span>
-                                  <span className="text-[10px] font-mono font-bold text-[#78d9a6]">
-                                    {bonusEval.unlockedTiers.length}/{bonusEval.tiers.length} meta
-                                    {bonusEval.tiers.length > 1 ? 's' : ''}
-                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setBonusModalProductIdx(idx);
+                                    }}
+                                    className="text-[10px] font-bold text-[#e8c367] hover:text-[#f7e2a4] underline underline-offset-2 shrink-0 cursor-pointer transition"
+                                  >
+                                    Ver metas ({bonusEval.tiers.length})
+                                  </button>
                                 </div>
 
-                                {/* Stepper de Quantidade + Atalhos das Metas */}
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex items-center gap-1 bg-[#09070c] border border-[#c8a252]/35 rounded-[2px] p-0.5">
+                                {/* Stepper + Atalhos em linha única sem esticar o card */}
+                                <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-0.5 bg-[#09070c] border border-[#c8a252]/35 rounded-[2px] p-0.5 shrink-0">
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1837,12 +1847,12 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                           [idx]: Math.max(1, selectedQty - 1)
                                         }))
                                       }
-                                      className="w-6 h-6 flex items-center justify-center text-[#cfc3ab] hover:text-white hover:bg-[#1e1726] rounded-[2px] cursor-pointer"
+                                      className="w-5 h-5 flex items-center justify-center text-[#cfc3ab] hover:text-white hover:bg-[#1e1726] rounded-[2px] cursor-pointer"
                                       title="Diminuir quantidade"
                                     >
-                                      <Minus size={11} />
+                                      <Minus size={10} />
                                     </button>
-                                    <span className="min-w-[30px] text-center text-xs font-mono font-black text-[#f5ecda] tabular-nums">
+                                    <span className="min-w-[26px] text-center text-[11px] font-mono font-black text-[#f5ecda] tabular-nums">
                                       {selectedQty}x
                                     </span>
                                     <button
@@ -1856,14 +1866,14 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                               : selectedQty + 1
                                         }))
                                       }
-                                      className="w-6 h-6 flex items-center justify-center text-[#cfc3ab] hover:text-white hover:bg-[#1e1726] rounded-[2px] cursor-pointer"
+                                      className="w-5 h-5 flex items-center justify-center text-[#cfc3ab] hover:text-white hover:bg-[#1e1726] rounded-[2px] cursor-pointer"
                                       title="Aumentar quantidade"
                                     >
-                                      <Plus size={11} />
+                                      <Plus size={10} />
                                     </button>
                                   </div>
 
-                                  <div className="flex flex-wrap items-center gap-1">
+                                  <div className="flex items-center gap-1 overflow-x-auto flex-nowrap min-w-0 flex-1 py-0.5">
                                     {bonusEval.tiers.map((t) => {
                                       const reached = selectedQty >= t.minQuantity;
                                       const isExact = selectedQty === t.minQuantity;
@@ -1880,7 +1890,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                                   : t.minQuantity
                                             }))
                                           }
-                                          className={`px-2 py-1 rounded-[2px] text-[10px] font-mono font-black border transition cursor-pointer ${
+                                          className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono font-black border transition shrink-0 cursor-pointer ${
                                             isExact
                                               ? 'bg-[#e8c367] text-[#140e07] border-[#f4dc9b]'
                                               : reached
@@ -1896,99 +1906,46 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                                   </div>
                                 </div>
 
-                                {/* Barra de Progresso */}
-                                <div className="space-y-1">
+                                {/* Barra de Progresso + Resumo Clicável em 1 Linha */}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setBonusModalProductIdx(idx);
+                                  }}
+                                  className="w-full text-left space-y-1 group/bonus cursor-pointer"
+                                  title="Clique para ver todas as metas e brindes por quantidade"
+                                >
                                   <div className="h-1.5 w-full bg-[#09070c] rounded-full overflow-hidden border border-[#c8a252]/20">
                                     <div
                                       className="h-full bg-gradient-to-r from-[#c8a252] via-[#e8c367] to-[#78d9a6] transition-all duration-300"
                                       style={{ width: `${bonusEval.progressPercent}%` }}
                                     />
                                   </div>
-                                  <div className="text-[10px] text-[#c7baa2] leading-snug">
-                                    {bonusEval.nextTier ? (
-                                      <>
-                                        Faltam{' '}
-                                        <strong className="text-[#e8c367] font-mono">
-                                          +{bonusEval.remainingForNext}
-                                        </strong>{' '}
-                                        para liberar:{' '}
-                                        <span className="text-[#f5ecda] font-semibold">
-                                          {formatTierRewardLabel(bonusEval.nextTier, numericPrice)}
-                                        </span>
-                                      </>
-                                    ) : (
-                                      <span className="text-[#78d9a6] font-bold">
-                                        Todas as metas de bônus desbloqueadas!
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Lista Compacta de Metas */}
-                                <div className="space-y-1 pt-1 border-t border-[#c8a252]/15">
-                                  {bonusEval.tiers.map((t) => {
-                                    const unlocked = bonusEval.unlockedTiers.some(
-                                      (u) => u.id === t.id
-                                    );
-                                    const isActivePrice = bonusEval.activePriceTier?.id === t.id;
-                                    const hasTierPrice = tierHasPriceRule(t);
-                                    const tierUnitVal = hasTierPrice
-                                      ? computeTierEffectiveUnitPrice(numericPrice, t)
-                                      : numericPrice;
-                                    const tierPct =
-                                      hasTierPrice && numericPrice > 0 && tierUnitVal < numericPrice
-                                        ? Math.round(((numericPrice - tierUnitVal) / numericPrice) * 100)
-                                        : Number(t.discountPercent) || 0;
-                                    return (
-                                      <div
-                                        key={t.id}
-                                        onClick={() =>
-                                          setSelectedQuantities((prev) => ({
-                                            ...prev,
-                                            [idx]:
-                                              currentStock && currentStock > 0
-                                                ? Math.min(currentStock, t.minQuantity)
-                                                : t.minQuantity
-                                          }))
-                                        }
-                                        className={`flex items-start gap-1.5 text-[11px] px-2 py-1 rounded-[2px] cursor-pointer transition ${
-                                          unlocked || isActivePrice
-                                            ? 'bg-[#122a1e]/90 text-[#b7f2d0] border border-[#4fa379]/40'
-                                            : 'bg-[#0b090e]/70 text-[#a89b85] border border-transparent hover:border-[#c8a252]/25'
-                                        }`}
-                                      >
-                                        <span className="mt-0.5 shrink-0">
-                                          {unlocked || isActivePrice ? (
-                                            <Check size={11} className="text-[#78d9a6]" />
-                                          ) : (
-                                            <span className="inline-block w-2.5 h-2.5 rounded-full border border-[#6d6253]" />
-                                          )}
-                                        </span>
-                                        <div className="min-w-0 flex-1 leading-tight flex flex-wrap items-center gap-1">
-                                          <span className="font-mono font-black text-[#e8c367]">
-                                            {t.minQuantity}+
+                                  <div className="flex items-center justify-between gap-1.5 text-[10px] text-[#c7baa2] leading-tight">
+                                    <span className="truncate">
+                                      {bonusEval.nextTier ? (
+                                        <>
+                                          <strong className="text-[#e8c367] font-mono">
+                                            +{bonusEval.remainingForNext}
+                                          </strong>{' '}
+                                          p/ liberar:{' '}
+                                          <span className="text-[#f5ecda] font-semibold">
+                                            {formatTierRewardLabel(bonusEval.nextTier, numericPrice)}
                                           </span>
-                                          {hasTierPrice && (
-                                            <span className="font-mono text-[10px] font-black px-1.5 py-0.2 rounded-[2px] bg-[#102b1f] text-[#78d9a6] border border-[#4fa379]/45">
-                                              {tierUnitVal > 0 ? `${formatBRL(tierUnitVal)}/un.` : `-${tierPct}%`}
-                                              {tierUnitVal > 0 && tierPct > 0 ? ` (-${tierPct}%)` : ''}
-                                            </span>
-                                          )}
-                                          {t.bonusTitle && (
-                                            <span className={unlocked ? 'font-bold text-[#f5ecda]' : ''}>
-                                              {t.bonusTitle}
-                                            </span>
-                                          )}
-                                          {t.badge && (
-                                            <span className="text-[9px] uppercase font-bold px-1.5 py-0.2 bg-[#2a1f12] text-[#e8c367] border border-[#c8a252]/35 rounded-[2px]">
-                                              {t.badge}
-                                            </span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
+                                        </>
+                                      ) : (
+                                        <span className="text-[#78d9a6] font-bold">
+                                          Todas as {bonusEval.tiers.length} metas liberadas!
+                                        </span>
+                                      )}
+                                    </span>
+                                    <ChevronRight
+                                      size={12}
+                                      className="text-[#c8a252] group-hover/bonus:translate-x-0.5 transition shrink-0"
+                                    />
+                                  </div>
+                                </button>
                               </div>
                             )}
                           </div>
@@ -3302,6 +3259,310 @@ export const StoreModal: React.FC<StoreModalProps> = ({
           </div>
         </div>
       )}
+
+      {/* Modal Interativo de Metas de Bônus por Quantidade (não estica o grid da loja) */}
+      {bonusModalProductIdx !== null && (() => {
+        const prod = products[bonusModalProductIdx];
+        if (!prod || !prod.enableBoosterPreSaleBonus) return null;
+
+        const variations = Array.isArray(prod.priceVariations)
+          ? prod.priceVariations.filter((v) => v && v.name && v.name.trim() !== '')
+          : [];
+        const hasVars = variations.length > 0;
+        const defaultVarIdx = hasVars ? Math.max(0, variations.findIndex((v) => v.isDefault)) : 0;
+        const activeVarIdx =
+          selectedVariations[bonusModalProductIdx] !== undefined
+            ? selectedVariations[bonusModalProductIdx]
+            : defaultVarIdx;
+        const chosenVar = hasVars ? variations[activeVarIdx] || variations[0] : null;
+        const rawPrice =
+          chosenVar && !prod.sameVariationPrice && chosenVar.price
+            ? chosenVar.price
+            : prod.price || chosenVar?.price || 'R$ 89,90';
+        const numericPrice = parseBRLPrice(rawPrice) || 89.9;
+        const currentStock = chosenVar?.stock !== undefined ? chosenVar.stock : prod.stock;
+        const isOutOfStock = currentStock !== undefined && currentStock === 0;
+        const isPreOrder = matchesStoreCategory(prod, 'pre_venda');
+        const selectedQty = Math.max(
+          1,
+          Math.min(
+            currentStock && currentStock > 0 ? currentStock : 999,
+            selectedQuantities[bonusModalProductIdx] || 1
+          )
+        );
+        const bonusEval = evaluateProductQuantityBonuses(prod, selectedQty, numericPrice);
+        const effectiveUnit =
+          bonusEval.effectiveUnitPrice > 0 ? bonusEval.effectiveUnitPrice : numericPrice;
+        const raffleUnitsPerTicket = getProductRaffleUnitsPerTicket(prod);
+        const isRaffleEligible =
+          raffleConfig?.isEnabled !== false &&
+          isProductEligibleForRaffle(prod, raffleConfig, products);
+        const previewTickets = isRaffleEligible
+          ? Math.floor(selectedQty / raffleUnitsPerTicket)
+          : 0;
+
+        const setModalQty = (nextQty: number) => {
+          const clamped = Math.max(
+            1,
+            currentStock && currentStock > 0 ? Math.min(currentStock, nextQty) : nextQty
+          );
+          setSelectedQuantities((prev) => ({
+            ...prev,
+            [bonusModalProductIdx]: clamped
+          }));
+        };
+
+        return (
+          <div
+            className="fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setBonusModalProductIdx(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-[4px] bg-[#0e0b13] border border-[#c8a252]/55 shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden"
+            >
+              {/* Header */}
+              <div className="px-5 py-4 border-b border-[#c8a252]/25 bg-[#140f1c] flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[10px] font-cinzel font-black uppercase tracking-widest text-[#e8c367]">
+                    <Gift size={13} className="shrink-0" />
+                    <span>Bônus Cumulativo por Quantidade</span>
+                  </div>
+                  <h3 className="mt-1 text-base font-cinzel font-black text-[#f5ecda] truncate">
+                    {prod.title}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBonusModalProductIdx(null)}
+                  className="p-1.5 rounded-[3px] text-[#b5a78e] hover:text-white hover:bg-[#231b2e] transition cursor-pointer shrink-0"
+                  aria-label="Fechar metas de bônus"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-5 overflow-y-auto space-y-4">
+                {/* Stepper + Quick Shortcuts + Live Summary */}
+                <div className="p-3.5 rounded-[3px] bg-[#14101c] border border-[#c8a252]/30 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1 bg-[#09070c] border border-[#c8a252]/40 rounded-[2px] p-1">
+                      <button
+                        type="button"
+                        onClick={() => setModalQty(selectedQty - 1)}
+                        className="w-7 h-7 flex items-center justify-center text-[#cfc3ab] hover:text-white hover:bg-[#1e1726] rounded-[2px] cursor-pointer"
+                        title="Diminuir quantidade"
+                      >
+                        <Minus size={13} />
+                      </button>
+                      <span className="min-w-[40px] text-center text-sm font-mono font-black text-[#f5ecda] tabular-nums">
+                        {selectedQty}x
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setModalQty(selectedQty + 1)}
+                        className="w-7 h-7 flex items-center justify-center text-[#cfc3ab] hover:text-white hover:bg-[#1e1726] rounded-[2px] cursor-pointer"
+                        title="Aumentar quantidade"
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </div>
+
+                    <div className="text-right">
+                      <div className="text-xs text-[#9b8e78] font-mono tabular-nums">
+                        {selectedQty}x de{' '}
+                        <strong className={bonusEval.hasPriceDrop ? 'text-[#78d9a6]' : 'text-[#f5ecda]'}>
+                          {formatBRL(effectiveUnit)}/un.
+                        </strong>
+                      </div>
+                      <div className="text-lg font-black font-mono text-[#e8c367] tabular-nums">
+                        {formatBRL(effectiveUnit * selectedQty)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {bonusEval.tiers.map((t) => {
+                      const reached = selectedQty >= t.minQuantity;
+                      const isExact = selectedQty === t.minQuantity;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setModalQty(t.minQuantity)}
+                          className={`px-2.5 py-1 rounded-[2px] text-[11px] font-mono font-black border transition cursor-pointer ${
+                            isExact
+                              ? 'bg-[#e8c367] text-[#140e07] border-[#f4dc9b]'
+                              : reached
+                              ? 'bg-[#173526] text-[#8ce6b5] border-[#4fa379]/60'
+                              : 'bg-[#0b090e] text-[#b5a78e] border-[#c8a252]/25 hover:border-[#e8c367]/60 hover:text-[#f5ecda]'
+                          }`}
+                        >
+                          {t.minQuantity}x
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Progress */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-[#c7baa2]">
+                        {bonusEval.nextTier ? (
+                          <>
+                            Faltam{' '}
+                            <strong className="text-[#e8c367] font-mono">
+                              +{bonusEval.remainingForNext}
+                            </strong>{' '}
+                            para a próxima meta
+                          </>
+                        ) : (
+                          <span className="text-[#78d9a6] font-bold">
+                            Todas as metas liberadas!
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-mono font-bold text-[#78d9a6]">
+                        {bonusEval.unlockedTiers.length}/{bonusEval.tiers.length} metas
+                      </span>
+                    </div>
+                    <div className="h-2 w-full bg-[#09070c] rounded-full overflow-hidden border border-[#c8a252]/25">
+                      <div
+                        className="h-full bg-gradient-to-r from-[#c8a252] via-[#e8c367] to-[#78d9a6] transition-all duration-300"
+                        style={{ width: `${bonusEval.progressPercent}%` }}
+                      />
+                    </div>
+                    {(bonusEval.hasPriceDrop || previewTickets > 0) && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {bonusEval.hasPriceDrop && (
+                          <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded-[2px] bg-[#102b1f] text-[#78d9a6] border border-[#4fa379]/50">
+                            -{bonusEval.priceDropPercent}% · Economize {formatBRL(bonusEval.totalSavings)}
+                          </span>
+                        )}
+                        {previewTickets > 0 && (
+                          <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded-[2px] bg-[#1a1410] text-[#f0d592] border border-[#c8a252]/40 flex items-center gap-1">
+                            <Ticket size={11} />
+                            +{previewTickets} {previewTickets === 1 ? 'ticket' : 'tickets'} no sorteio
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Full Interactive Tiers List */}
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-cinzel font-bold uppercase tracking-widest text-[#9b8e78]">
+                    Clique em uma meta para selecionar a quantidade
+                  </div>
+                  {bonusEval.tiers.map((t) => {
+                    const unlocked = bonusEval.unlockedTiers.some((u) => u.id === t.id);
+                    const isActivePrice = bonusEval.activePriceTier?.id === t.id;
+                    const hasTierPrice = tierHasPriceRule(t);
+                    const tierUnitVal = hasTierPrice
+                      ? computeTierEffectiveUnitPrice(numericPrice, t)
+                      : numericPrice;
+                    const tierPct =
+                      hasTierPrice && numericPrice > 0 && tierUnitVal < numericPrice
+                        ? Math.round(((numericPrice - tierUnitVal) / numericPrice) * 100)
+                        : Number(t.discountPercent) || 0;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setModalQty(t.minQuantity)}
+                        className={`w-full text-left flex items-start gap-2.5 text-xs px-3 py-2.5 rounded-[3px] cursor-pointer transition border ${
+                          unlocked || isActivePrice
+                            ? 'bg-[#122a1e]/90 text-[#b7f2d0] border-[#4fa379]/50'
+                            : 'bg-[#120e18] text-[#bfb39d] border-[#c8a252]/20 hover:border-[#e8c367]/55'
+                        }`}
+                      >
+                        <span className="mt-0.5 shrink-0">
+                          {unlocked || isActivePrice ? (
+                            <Check size={14} className="text-[#78d9a6]" />
+                          ) : (
+                            <span className="inline-block w-3.5 h-3.5 rounded-full border border-[#6d6253]" />
+                          )}
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono font-black text-[#e8c367]">
+                              {t.minQuantity}+ un.
+                            </span>
+                            {hasTierPrice && (
+                              <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded-[2px] bg-[#102b1f] text-[#78d9a6] border border-[#4fa379]/45">
+                                {tierUnitVal > 0 ? `${formatBRL(tierUnitVal)}/un.` : `-${tierPct}%`}
+                                {tierUnitVal > 0 && tierPct > 0 ? ` (-${tierPct}%)` : ''}
+                              </span>
+                            )}
+                            {t.badge && (
+                              <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 bg-[#2a1f12] text-[#e8c367] border border-[#c8a252]/35 rounded-[2px]">
+                                {t.badge}
+                              </span>
+                            )}
+                          </div>
+                          {t.bonusTitle && (
+                            <div className={unlocked ? 'font-bold text-[#f5ecda]' : 'text-[#d7ccb8]'}>
+                              {t.bonusTitle}
+                            </div>
+                          )}
+                          {t.bonusDescription && (
+                            <div className="text-[11px] text-[#9b8e78] leading-snug">
+                              {t.bonusDescription}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="px-5 py-3.5 border-t border-[#c8a252]/25 bg-[#09070c] flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBonusModalProductIdx(null)}
+                  className="px-3.5 py-2.5 rounded-[3px] bg-[#16121d] hover:bg-[#221b2b] text-[#d7ccb8] border border-[#c8a252]/30 text-xs font-bold transition cursor-pointer"
+                >
+                  Manter {selectedQty}x
+                </button>
+                {!isOutOfStock && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addToCart(prod, activeVarIdx, selectedQty);
+                        setAddedFeedbackIdx(bonusModalProductIdx);
+                        setTimeout(() => setAddedFeedbackIdx(null), 1500);
+                        setBonusModalProductIdx(null);
+                      }}
+                      className="flex-1 py-2.5 px-3 rounded-[3px] bg-[#1a1524] hover:bg-[#261f33] text-[#f5ecda] border border-[#c8a252]/40 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus size={14} />
+                      <span>Add {selectedQty}x</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addToCart(prod, activeVarIdx, selectedQty);
+                        setBonusModalProductIdx(null);
+                        setCartStep('cart');
+                        setIsCartDrawerOpen(true);
+                      }}
+                      className="arena-btn ld-forged-cta flex-1 py-2.5 px-3 rounded-[3px] font-cinzel font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <ShoppingCart size={14} />
+                      <span>{isPreOrder ? `Reservar ${selectedQty}x` : `Comprar ${selectedQty}x`}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

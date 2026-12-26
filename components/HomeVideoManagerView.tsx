@@ -22,10 +22,17 @@ import {
   CheckCircle2,
   AlertCircle,
   Upload,
-  Loader2
+  Loader2,
+  Zap
 } from 'lucide-react';
 import { ref as storageRef, uploadBytesResumable, getDownloadURL, listAll } from 'firebase/storage';
 import { storage } from '../firebase';
+import {
+  ALL_MEDIA_STORAGE_FOLDERS,
+  applyOneYearCacheToStorageFolders,
+  buildCachedUploadMetadata,
+  StorageCacheMigrationProgress
+} from '../storageCacheService';
 
 export interface HomeBackgroundVideoItem {
   url: string;
@@ -205,6 +212,7 @@ export const HomeVideoManagerView: React.FC<HomeVideoManagerViewProps> = ({
   const [filterMode, setFilterMode] = useState<VideoFilterMode>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [syncingStorage, setSyncingStorage] = useState(false);
+  const [cacheProgress, setCacheProgress] = useState<StorageCacheMigrationProgress | null>(null);
   const [uploadState, setUploadState] = useState<{
     fileName: string;
     current: number;
@@ -364,9 +372,11 @@ export const HomeVideoManagerView: React.FC<HomeVideoManagerViewProps> = ({
 
       const storagePath = `home_videos/${Date.now()}_${baseName}.${ext}`;
       const fileRef = storageRef(storage, storagePath);
-      const task = uploadBytesResumable(fileRef, file, {
-        contentType: file.type || 'video/mp4'
-      });
+      const task = uploadBytesResumable(
+        fileRef,
+        file,
+        buildCachedUploadMetadata(file.type || 'video/mp4')
+      );
 
       setUploadState({
         fileName: originalName,
@@ -532,6 +542,39 @@ export const HomeVideoManagerView: React.FC<HomeVideoManagerViewProps> = ({
       showBanner('error', `Erro ao sincronizar Storage: ${e?.message || 'falha desconhecida'}`);
     } finally {
       setSyncingStorage(false);
+    }
+  };
+
+  const handleApplyOneYearCacheToAll = async () => {
+    if (cacheProgress && cacheProgress.phase !== 'done') return;
+    setCacheProgress({
+      phase: 'listing',
+      currentFolder: 'home_videos',
+      total: 0,
+      processed: 0,
+      updated: 0,
+      skipped: 0,
+      failed: 0
+    });
+    try {
+      const res = await applyOneYearCacheToStorageFolders(ALL_MEDIA_STORAGE_FOLDERS, (progress) => {
+        setCacheProgress(progress);
+      });
+      if (res.failed === 0 && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('ld_storage_cache_1y_videos_v1', 'done');
+        } catch {
+          // ignore
+        }
+      }
+      showBanner(
+        res.failed > 0 && res.updated === 0 ? 'error' : 'success',
+        `Cache de 1 ano aplicado! ${res.updated} arquivo(s) atualizado(s), ${res.skipped} já estavam em cache${res.failed > 0 ? `, ${res.failed} com erro` : ''}.`
+      );
+    } catch (e: any) {
+      showBanner('error', `Erro ao aplicar cache de 1 ano: ${e?.message || 'falha desconhecida'}`);
+    } finally {
+      setTimeout(() => setCacheProgress(null), 5000);
     }
   };
 
@@ -921,6 +964,25 @@ export const HomeVideoManagerView: React.FC<HomeVideoManagerViewProps> = ({
 
             <button
               type="button"
+              disabled={Boolean(cacheProgress && cacheProgress.phase !== 'done')}
+              onClick={handleApplyOneYearCacheToAll}
+              className="px-3.5 py-2.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/35 disabled:opacity-50 border border-amber-400/50 text-amber-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              title="Aplica cache de 1 ano (public, max-age=31536000) em todos os vídeos e imagens já enviados no Firebase Storage"
+            >
+              {cacheProgress && cacheProgress.phase !== 'done' ? (
+                <Loader2 size={15} className="animate-spin text-amber-300" />
+              ) : (
+                <Zap size={15} className="text-amber-300" />
+              )}
+              <span>
+                {cacheProgress && cacheProgress.phase !== 'done'
+                  ? `Cache ${cacheProgress.processed}/${cacheProgress.total || '...'}`
+                  : 'Cache 1 Ano (Storage)'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               disabled={saving}
               onClick={() => handleSaveAndNotify()}
               className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider transition flex items-center gap-2 shadow-lg shadow-emerald-950/50 cursor-pointer"
@@ -930,6 +992,33 @@ export const HomeVideoManagerView: React.FC<HomeVideoManagerViewProps> = ({
             </button>
           </div>
         </div>
+
+        {cacheProgress && (
+          <div className="p-3.5 rounded-xl bg-amber-950/50 border border-amber-500/45 space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-amber-200 gap-2">
+              <span className="truncate">
+                {cacheProgress.phase === 'listing'
+                  ? `Listando arquivos em ${cacheProgress.currentFolder}/... (${cacheProgress.total} encontrados)`
+                  : cacheProgress.phase === 'updating'
+                  ? `Aplicando cache de 1 ano em ${cacheProgress.currentFolder}/ (${cacheProgress.processed}/${cacheProgress.total}) — ${cacheProgress.updated} atualizados, ${cacheProgress.skipped} já em cache`
+                  : `Concluído: ${cacheProgress.updated} atualizados, ${cacheProgress.skipped} já em cache${cacheProgress.failed > 0 ? `, ${cacheProgress.failed} falhas` : ''}`}
+              </span>
+              <span className="font-mono text-amber-300 shrink-0">
+                {cacheProgress.total > 0
+                  ? `${Math.round((cacheProgress.processed / cacheProgress.total) * 100)}%`
+                  : '...'}
+              </span>
+            </div>
+            {cacheProgress.total > 0 && (
+              <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-amber-500/30">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-150"
+                  style={{ width: `${Math.round((cacheProgress.processed / cacheProgress.total) * 100)}%` }}
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         {/* KPI Summary Cards */}
         <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">

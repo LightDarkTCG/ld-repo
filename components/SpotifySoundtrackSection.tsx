@@ -479,6 +479,7 @@ class GlobalSoundtrackController {
           : this.tracks[this.currentIndex].youtubeId;
 
       this.player = new window.YT.Player(targetEl, {
+        host: 'https://www.youtube-nocookie.com',
         height: '1',
         width: '1',
         videoId: initialVideoId,
@@ -489,7 +490,8 @@ class GlobalSoundtrackController {
           fs: 0,
           modestbranding: 1,
           playsinline: 1,
-          rel: 0
+          rel: 0,
+          origin: window.location.origin
         },
         events: {
           onReady: (event: any) => {

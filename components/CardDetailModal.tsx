@@ -29,6 +29,7 @@ import { useCards, cleanCardCode, getBaseCardCode, getCardDisplayPriority, defau
 import { compareCardCodes } from '../deckUtils';
 import { auth, storage } from '../firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { buildCachedUploadMetadata } from '../storageCacheService';
 import { useAuth, isUserAdmin, canUserEditCardLore } from '../authService';
 import { useUserAlbum } from '../albumService';
 import {
@@ -434,7 +435,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({ card: initialC
     if (fileToUpload) {
       setIsUploading(true);
       const fileRef = ref(storage, `wb_images/${Date.now()}_${fileToUpload.name}`);
-      await uploadBytes(fileRef, fileToUpload);
+      await uploadBytes(fileRef, fileToUpload, buildCachedUploadMetadata(fileToUpload));
       const url = await getDownloadURL(fileRef);
       updatedCard.imageUrl = url;
       setIsUploading(false);

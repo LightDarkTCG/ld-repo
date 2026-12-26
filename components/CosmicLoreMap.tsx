@@ -3309,11 +3309,11 @@ export const CosmicLoreMap: React.FC<CosmicLoreMapProps> = ({
     if (!url) return { isIframe: false, src: '' };
     if (url.includes('youtube.com/watch?v=')) {
       const videoId = url.split('v=')[1]?.split('&')[0];
-      return { isIframe: true, src: `https://www.youtube.com/embed/${videoId}` };
+      return { isIframe: true, src: `https://www.youtube-nocookie.com/embed/${videoId}` };
     }
     if (url.includes('youtu.be/')) {
       const videoId = url.split('youtu.be/')[1]?.split('?')[0];
-      return { isIframe: true, src: `https://www.youtube.com/embed/${videoId}` };
+      return { isIframe: true, src: `https://www.youtube-nocookie.com/embed/${videoId}` };
     }
     if (url.includes('drive.google.com/file/d/')) {
       const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/);

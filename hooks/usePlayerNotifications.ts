@@ -4,10 +4,14 @@ import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Participant, TournamentData } from '../tournamentService';
 import { subscribeMarketplaceListings } from '../storeService';
-import { MarketplaceListing } from '../types';
+import { MarketplaceListing, AlbumVerificationRequest } from '../types';
 import { normalizeWishlistCode, WantedCardItem } from '../wishlistService';
+import { subscribePendingVerificationRequests } from '../rarePrintService';
+
+const ADMIN_EMAIL = 'viniciuspdiasuzumaki@gmail.com';
 
 export type PlayerNotificationType =
+  | 'rare_print_verification'
   | 'league_challenge'
   | 'tournament_match'
   | 'wishlist_match';
@@ -19,9 +23,10 @@ export interface PlayerNotificationItem {
   subtitle: string;
   badgeLabel: string;
   timestampMs: number;
-  priority: number; // 1 = highest (challenge/live), 2 = match, 3 = wishlist
+  priority: number; // 0 = admin approval, 1 = challenge/live, 2 = match, 3 = wishlist
   tournamentId?: string;
   listingId?: string;
+  verificationRequestId?: string;
   isLive?: boolean;
 }
 
@@ -73,15 +78,31 @@ const writeStoredIds = (uid: string, ids: Set<string>) => {
 export function usePlayerNotifications(user: User | null | undefined) {
   const uid = user?.uid || '';
   const emailLower = (user?.email || '').trim().toLowerCase();
+  const isAdminUser = emailLower === ADMIN_EMAIL;
 
   const [tournaments, setTournaments] = useState<TournamentData[]>([]);
   const [wishlistCards, setWishlistCards] = useState<WantedCardItem[]>([]);
   const [marketplaceListings, setMarketplaceListings] = useState<MarketplaceListing[]>([]);
+  const [pendingVerifications, setPendingVerifications] = useState<AlbumVerificationRequest[]>([]);
   const [readIds, setReadIds] = useState<Set<string>>(() => (uid ? readStoredIds(uid) : new Set()));
 
   useEffect(() => {
     setReadIds(uid ? readStoredIds(uid) : new Set());
   }, [uid]);
+
+  // 0. Admin-only: Subscribe to pending rare print / unique card verification requests
+  useEffect(() => {
+    if (!uid || !isAdminUser) {
+      setPendingVerifications([]);
+      return;
+    }
+
+    const unsub = subscribePendingVerificationRequests((reqs) => {
+      setPendingVerifications(reqs);
+    });
+
+    return () => unsub();
+  }, [uid, isAdminUser]);
 
   // 1. Subscribe to tournaments (for league challenges + active/scheduled player matches)
   useEffect(() => {
@@ -153,6 +174,23 @@ export function usePlayerNotifications(user: User | null | undefined) {
     if (!uid) return [];
 
     const items: PlayerNotificationItem[] = [];
+
+    // 0. Admin Pending Rare-Print / 1-of-1 Card Verification Requests
+    if (isAdminUser && pendingVerifications.length > 0) {
+      for (const req of pendingVerifications) {
+        const copiesLabel = (req.maxPrintCopies || 1) === 1 ? 'Cópia Única' : `Tiragem Rara (${req.maxPrintCopies})`;
+        items.push({
+          id: `rare_verify:${req.id}`,
+          type: 'rare_print_verification',
+          title: `${req.userName} pediu aprovação: ${req.cardName}`,
+          subtitle: `${copiesLabel} • ${req.cardCode}${req.proofNote ? ` • "${req.proofNote}"` : ' • Clique para aprovar ou recusar'}`,
+          badgeLabel: 'Aprovar Carta Única',
+          timestampMs: req.requestedAt ? new Date(req.requestedAt).getTime() || Date.now() : Date.now(),
+          priority: 0,
+          verificationRequestId: req.id,
+        });
+      }
+    }
 
     // A. League Challenges & Active/Scheduled Tournament Matches
     for (const tournament of tournaments) {
@@ -298,7 +336,7 @@ export function usePlayerNotifications(user: User | null | undefined) {
     });
 
     return items;
-  }, [uid, emailLower, tournaments, wishlistCards, marketplaceListings]);
+  }, [uid, emailLower, isAdminUser, pendingVerifications, tournaments, wishlistCards, marketplaceListings]);
 
   const unreadCount = useMemo(
     () => notifications.reduce((acc, item) => (readIds.has(item.id) ? acc : acc + 1), 0),
@@ -342,5 +380,6 @@ export function usePlayerNotifications(user: User | null | undefined) {
     isUnread,
     markAsRead,
     markAllAsRead,
+    pendingRareVerificationsCount: pendingVerifications.length,
   };
 }
